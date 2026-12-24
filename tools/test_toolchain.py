@@ -42,14 +42,14 @@ class RegistryTests(unittest.TestCase):
         # R270 (J2): mold joins - its UI is the generator menu (__gen),
         # the anchor registry is its contract
         self.assertEqual(sorted(report),
-                         ['blocks','cake','mirror','mold','mold_blank','plot','range','scale','texture','twist'])
+                         ['blocks','cake','filefix','mirror','mold','mold_blank','plot','range','scale','texture','twist'])
         for tool, spec in toolchain.TOOL_REGISTRY.items():
             self.assertIsInstance(spec['title'], str)
             self.assertGreater(len(spec['params']), 0)
             self.assertLessEqual(len(spec['params']),
                                  toolchain.MAX_PARAMS_PER_STEP)
             for name, pspec in spec['params'].items():
-                self.assertIn(pspec['type'], ('int', 'number', 'enum'))
+                self.assertIn(pspec['type'], ('int', 'number', 'enum', 'tag'))
                 if pspec['type'] in ('int', 'number'):
                     self.assertLess(pspec['min'], pspec['max'])
                     if 'default' in pspec:
@@ -176,20 +176,18 @@ class ValidationTests(unittest.TestCase):
         self.assertTrue(any('"start" (40) muss <= "end" (10)' in e
                             for e in errors), errors)
 
-    def test_multi_output_tool_rejected_in_chains(self):
-        """Cake (PART=BOTH -> 2 Dateien) hat in Ketten noch keine Semantik."""
+    def test_unknown_multi_output_contract_not_silently_accepted(self):
         original = toolchain.TOOL_REGISTRY
         patched = dict(original)
-        patched['cake'] = {'title': 'Cake', 'outputs': 2, 'params': {},
-                           'rules': []}
+        patched['mirror'] = {'title': 'Unknown multi-output adapter', 'outputs': 2,
+                             'params': {}, 'rules': []}
         try:
             toolchain.TOOL_REGISTRY = patched
-            preset = {'schema': toolchain.SCHEMA, 'name': 'Mit Cake',
-                      'steps': [{'tool': 'cake', 'params': {}}]}
+            preset = {'schema': toolchain.SCHEMA, 'name': 'Unknown',
+                      'steps': [{'tool': 'mirror', 'params': {}}]}
             ok, errors = toolchain.validate_preset(preset)
             self.assertFalse(ok)
-            self.assertTrue(any('mehrere Ausgaben' in e for e in errors),
-                            errors)
+            self.assertTrue(any('mehrere Ausgaben' in e for e in errors), errors)
         finally:
             toolchain.TOOL_REGISTRY = original
 
@@ -424,7 +422,7 @@ class MenuRegistryTests(unittest.TestCase):
     def test_build_registry_finds_all_mods_tools(self):
         registry = toolchain.build_registry(toolchain.load_menu_data())
         self.assertEqual(sorted(registry),
-                         ['blocks','cake','mirror','mold','plot','range','scale','texture','twist'])
+                         ['blocks','cake','filefix','mirror','mold','plot','range','scale','texture','twist'])
         self.assertEqual(registry['cake']['outputs'], 1)   # U46: one explicit half
         for name in ('range', 'scale', 'texture', 'twist', 'mirror', 'plot'):
             self.assertEqual(registry[name]['outputs'], 1)
@@ -436,14 +434,13 @@ class MenuRegistryTests(unittest.TestCase):
                           'min': -720, 'max': 720, 'step': 5})
         self.assertEqual(registry['scale']['params']['scale_x']['min'], 25)
         self.assertEqual(registry['scale']['params']['scale_x']['max'], 300)
-        self.assertEqual(registry['range']['params']['range_floor']['max'], 10)
-        # Dynamische Menue-Grenze (total_layers): keine statische Pruefung.
+        self.assertEqual(registry['range']['params']['range_floor']['max'], 999999)
+        # Do not use a stale total_layers preview as the window limit.
         start = registry['range']['params']['range_start']
         # R286 + 26.25 Range-Error-Fix: Range-Start ab Schicht 1 (input_min: 1)
         # - der Regression (input_min: 2 durch Commit 442e17d) widerrufen.
         self.assertEqual(start['min'], 1)
-        self.assertNotIn('max', start)
-        self.assertIn('note', start)
+        self.assertEqual(start['max'], 999999)
 
     def test_anchor_registry_has_no_drift_against_menu(self):
         """CI-Waechter: aendert jemand die LCD-Bereiche, schlaegt das an."""
@@ -472,24 +469,23 @@ class MenuRegistryTests(unittest.TestCase):
         self.assertFalse(ok)
         self.assertTrue(any('ueber Maximum 720' in e for e in errors), errors)
 
-    def test_cake_is_rejected_in_chains_via_menu_registry(self):
+    def test_cake_both_is_allowed_via_menu_registry(self):
         registry = toolchain.build_registry(toolchain.load_menu_data())
         preset = {'schema': toolchain.SCHEMA, 'name': 'Mit Cake',
                   'steps': [{'tool': 'cake',
                              'params': {'pitch': 15.0, 'part':'BOTH'}}]}
         ok, errors = toolchain.validate_preset(preset, registry=registry)
-        self.assertFalse(ok)
-        self.assertTrue(any('part' in e for e in errors), errors)
+        self.assertTrue(ok, errors)
 
     def test_corrected_anchor_bounds_follow_the_menu(self):
         """Anker wurden an die Menue-Wahrheit angeglichen (frueher falsch:
         seed 0..999999, floor 0..50, start ab 1)."""
         tex = toolchain.TOOL_REGISTRY['texture']['params']['seed']
-        self.assertEqual((tex['min'], tex['max']), (1, 999))
+        self.assertEqual((tex['min'], tex['max']), (0, 999))
         rng = toolchain.TOOL_REGISTRY['range']['params']
-        self.assertEqual(rng['floor']['max'], 10)
+        self.assertEqual(rng['floor']['max'], 999999)
         self.assertEqual(rng['start']['min'], 1)
-        self.assertEqual(rng['end']['min'], 2)
+        self.assertEqual(rng['end']['min'], 1)
         ok, _ = toolchain.validate_preset(preset_range_texture())
         self.assertTrue(ok)
 
@@ -797,7 +793,7 @@ class TestR285JobList(unittest.TestCase):
         self.assertTrue(ok, errors)
         ok, errors = toolchain.validate_chain(
             [{'tool': 'cake', 'params': {'part':'BOTH'}}])
-        self.assertFalse(ok)                         # 2 Ausgaben: Kettensperre
+        self.assertTrue(ok, errors)                  # BOTH branches downstream
 
     def test_preset_jobs_roundtrip(self):
         jobs = [{'tool': 'scale', 'params': {'x': 110, 'y': 110}},

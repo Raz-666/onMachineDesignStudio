@@ -60,7 +60,7 @@ def reference_audit(plant, posture='gerade', quantity=1):
                 same_assembled_result_verified=False, print_ready=False,
                 automatic_substitutions=False, native_adaptation_accepted_as_replica=False,
                 source=dict(file='docs-notes/imported-26.34/botanicals_modul.original.py.txt',
-                            sha256=hashlib.sha256(SOURCE.read_bytes()).hexdigest(),
+                            sha256=hashlib.sha256((SOURCE if SOURCE.is_file() else Path(__file__).with_name('botanicals_modul.py')).read_bytes()).hexdigest(),
                             scope='uploaded catalogue draft, NOT an official original-set inventory',
                             catalogue_calls_plant_adapted='adaptiert' in variant.name),
                 catalogue_bom=parts, catalogue_part_count=sum(totals.values()),

@@ -3,7 +3,7 @@
 **Shutdown register:** `docs/SHUTDOWN_REGISTER.md` — every crash site,
 its cause, its fix and the test that holds it, in one table.
 
-*Stand: R2-2026-11-26.68 (R285). Auto-checked against reality by
+*Stand: R2-2026-12-12.110 (R285). Auto-checked against reality by
 
 > **26.67 Smooth SD:** separate FIFO-Dateierstellung und bestaetigter SD-Start,
 > langsame Haftbasis mit 2mm Brim, Messlinien auf L2, echte Pause/Abbruch/Z/Fan.
@@ -64,7 +64,7 @@ and runs during a print; developer checks in group E ship in the complete update
 | File | Lines | What it does |
 |---|---|---|
 | `tools/r2_postproc.py` | 35 606 | **The engine.** One systemd service, four jobs: (1) the *layer reader* — tags every new g-code with `LAYER_MARK`/`APPLY_TYPE` markers, a `;TYPE:` map and a `_FILE_INFO` block, so the LCD, the menus and the live tuning know what is printing before layer 1; (2) **every generator** (range, labels, plotter, cable ties, angles, lithos, gaskets, frames, bricks, kits, figures, colorpic, string art, geometry, scale/taper/twist, mirror, OBJ export, cake cut, spray stencils) — the LCD only sets variables, the real work happens here, off the print thread; (3) the *watcher* — folder watching, preview pushes, queue handling, the recovery tick; (4) **HOST_CHECK** (throttle, load vs cores, swap *activity*, hidepid honesty) and the MCU auto-recovery. Streaming, one line in / one line out — no full-file buffers (a full buffer is what kills the Pi's RAM and then the print). **R286 CONF-Dynamik:** jedes getaggte Feature trägt `CONF` — Slicer-Tag = autoritativ (1.0); abgeleitetes Feature = `0.5+0.5·Abdeckung−0.08·Konflikte`, Floor 0.3, Cap 1.0, Ziel 1.0 (fester 0.7 nur als Basis-Referenz). **Ableitung:** Ironing (S2: SURFACE-TOP + INFILL im selben Layer) und PRIME-TOWER (S5: ≥4 dichte Schichten ab L1, kein Sparse-Infill) werden als INFERENCE abgeleitet, nicht nur aus dem Slicer-Tag gelesen; Reihenfolge der Features = weiches Signal. **R286 MCU-OPTIMIZATION:** `_GenE.line()` verschmilzt kollineare Folge-Moves (gleiche Richtung, Feed, E-per-mm) zu einem G1 — reduziert MCU-Command-Count beim Druck. **R287 PIC-Vorschau:** nach jedem erfolgreichen Processing wird (best-effort, nicht breakend) automatisch ein Bildvorschau-G-Code mit `_PIC`-Suffix im selben Ordner erzeugt; der Watcher scannt `_PIC`-Dateien nicht (PIC-Skip in Processing + Census). **R286/R290 Nozzle-Clean:** der Düsenreinigungs-Switch (`nozzle_clean_on`, Default ON) löst `_PURGE_SMART` → `_NOZZLE_WIPE` im Print-Start aus; eine separate 11b-Duplikat-Block wurde entfernt. **R231 make_range-End-Clamp:** `end = min(end_raw, len(marks))` sichert, dass `range end>total` auf kleinen Dateien sicher refuset (Regression-Fix, R2-2026-11-26.6). |
-| `tools/r2_postproc_next.py` | same as active engine | Compatibility copy, byte-identical to `r2_postproc.py`. There is one engine; legacy switches are no-ops. Both files are updated and parity-checked together. |
+| `tools/r2_postproc_next.py` | compatibility entry | Loads the canonical `r2_postproc.py` implementation. It is not a second engine or fallback; legacy engine selections are ignored. Both files must be shipped together. |
 | `tools/toolchain.py` | 1 256 | **The chain engine (R259).** `plan_chain()` turns a preset file (JSON, `presets/toolchain/` + the gcodes `Toolchain/` folder) into a validated step plan - tool registry, parameter schema, file-name globbing, honest refusals (unknown tool, missing file, empty plan = `[]`). `run_chain()` executes it streaming: per-step temp workspace (`§22.4` - a step's temp is deleted the moment the next step adopts it), optional `validator`, `output_mode='save'`, `cancel_check`, the `on_output` gate (every artifact passes through it before it becomes the next step's input) and `on_step` progress (R261: fires at step START, cosmetic - a broken hook can never kill a chain). |
 | `tools/toolchain_steps.py` | 304 | **The real adapters.** Each supported tool as one `Step` (command, param mapping, produces/consumes). The registry is the single place that decides what is chainable - and what is not (the cake cutter refuses: it is a hand-over cut, not a file-to-file transform). |
 | `tools/r2_collect.py` | 383 | **The evidence pack ('Doctor').** Builds ONE support file: build stamps, host (RAM/swap/disk/load/top/throttled/dmesg), the three services + journals, the watcher state files, variables.cfg, printer.cfg, a compact incident digest out of klippy.log (events, the worst Reactor stalls WITH stacks, MCU statistics around each shutdown), the last 3 MB of the raw log, the newest MCU snapshot, the gcodes inventory. Writes gcodes/crash_archive/R2-DOCTOR-<stamp>.txt + a .txt.gcode twin (Mainsail only lists printable files) - the post-processor skips every R2-DOCTOR-* name. Idle-gated, read-only, no sudo. Started by the LCD (System > Diagnostics), by the watcher (doctor_nonce) or by hand. |
@@ -101,15 +101,16 @@ thread's reactor.
 | File | Produces |
 |---|---|
 | `tools/make_manual_pdf.py` | `MANUAL.pdf` (127 pages, R2-2026-11-26.34) — the illustrated handbook (incl. §5.17–5.22 Twist/Geometry/STL/Mirror/Toolchain/Casting molds + updated §25 index). |
-| `tools/make_texture_pdf.py` | `TEXTURING.pdf` (64 pages) — the full pattern catalog, every pattern sampled from the real pattern functions, plus the preset mapping. |
+| `tools/make_texture_pdf.py` | `TEXTURING.pdf` — illustrated catalog of 113 implemented patterns and 216 library presets, plus seam patterns and usage. |
 | `tools/make_feature_pdf.py` | `FEATURE_TAGGING.pdf` (14 pages) — the `;TYPE:`/layer-marker system in depth. |
 | `tools/make_displays_pdf.py` | `DISPLAYS_WEB_UI.pdf` (11 pages) — behaviour with other displays / Mainsail / web UI. |
 | `tools/make_cakesplit_pdf.py` | `CUTSPLIT.pdf` (7 pages) — the cut & split methodology. |
-| `tools/make_scale_pdf.py` | `SCALE.pdf` (7 pages, R2-2026-11-26.34) — Pre-Print modifier **Scale X/Y & Z-Taper** mathematics & blind operation (D4/D6): anisotropic XY affine map, extruding-span Z-taper (`ezmin..ezmax`), directional extrusion factor `k_E(θ, z) = (L'/L)·(w'/w)`, G2/G3 chord flattening, 6 live LCD rows, rotary-click & mental-math guide, and 2 figures + 5 benchmark runs from real `apply_scale()` calls. |
-| `tools/make_twist_pdf.py` | `TWIST.pdf` (6 pages, R2-2026-11-26.34) — Pre-Print modifier **Twist** mathematics & blind operation (D4/D6): `SO(2)` helical Z-rotation, Euclidean isometry proof (`det R = +1 -> E verbatim`), circumscribed-circle bed guard `2·R_circ`, overhang shift nomogram `|DEG|_max ≈ 63·H/r`, 3 live LCD rows, and 2 figures + 5 benchmark runs (`ΔE = 0.00000`) from real `apply_twist()` calls. |
+| `tools/make_scale_pdf.py`, `tools/make_scale_quickguide.py` | `SCALE.pdf` — current Scale X/Y guide, all height controls, workflow, naming, area-based extrusion and four images generated from actual `apply_scale()` output. |
+| `tools/make_giftbox_pdf.py` | `GIFTBOX.pdf` — all four implemented package styles and their presets, actual layout schematics and folding workflow. |
+| `tools/make_twist_pdf.py` | `TWIST.pdf` — Twist controls, signed and zero angles, constant-height versus changing-height extrusion, bed guard and illustrated examples from actual `apply_twist()` runs. |
 | `tools/make_mirror_pdf.py` | `MIRROR.pdf` (5 pages, R2-2026-11-26.34) — Pre-Print modifier **Mirror** mathematics & blind operation (D4/D6): in-place reflection `2·c - p`, bbox self-invariance proof, `det M = -1` arc chirality reversal, R239 compact KAMP `POLYGON=` mirroring, R224 selective `OBJ=<name>` multi-object flip, 3 live LCD rows, and 2 figures + 5 benchmark runs from real `apply_mirror()` calls. |
 | `tools/make_range_pdf.py` | `RANGE.pdf` (6 pages, R2-2026-11-26.34) — Pre-Print modifier **Range / Stop** mathematics & blind operation (D4/D6): runtime `Stop@` vs. `make_range()` excerpt, global `dz` bed-anchoring, R224 seamless in-window replacement (`inside=1`), `FOOTPRINT` convex hull vs. `OUTLINE` flood-filled mask + bossed holes, `O(1 Layer)` streaming, 15 live LCD rows, caliper-to-layer mental math, and 2 figures + 5 benchmark runs from real `make_range()` calls. |
-| `tools/make_toolchain_pdf.py` | `TOOLCHAIN.pdf` (8 pages, R2-2026-11-26.34) — Pre-Print modifier **Toolchain & Live-Offset** mathematics & blind operation (D4/D6): operator composition `(T_n ∘ ... ∘ T_1)(G_0)`, commutator `[R(α), S]` non-commutativity proof (`Scale -> Twist != Twist -> Scale`), canonical 5-stage order, `r2-toolchain/1` schema & §22.4 atomic `Vnn_` handoff, distinction from live `Offset X/Y/Z` (`SET_GCODE_OFFSET`), live LCD tables, and 2 figures + 4 chain runs from real `toolchain.run_chain()` calls. |
+| `tools/make_toolchain_pdf.py` | `TOOLCHAIN.pdf` — effect-chain ordering, actual adapter examples, branch jobs and validated private handoff; documents height-dependent Twist flow. |
 | `tools/make_molds_pdf.py` | `MOLDS.pdf` (11 pages, R2-2026-11-26.34) — the casting-mold generator methodology & parameter reference (D3/D6): 2D silhouette rasterization, mating-face-up Y-mirror + dowel registry math, undercut proof, cell-quantized draft erosion curve, 3-/4-part sector cuts & 25 mm bridge cap, STANDARD/FINE/FUZZY surfaces, MEDALLION/PLAQUE/BAR parametric blanks + flush relief-seat boss math, 34 live LCD rows read from `menus/lcd_menues.cfg`, and 4 figures + 5 benchmark rows computed live from `make_mold()` / `make_mold_blank()` at build time. |
 | `tools/make_stencil_pdf.py` | `STENCIL.pdf` (6 pages, R2-2026-11-26.34) — the spray-stencil generator methodology & parameter reference (D3/D6): percentile tone-band partition `B_k`, R267 `< 2 %` plate-reduction guard, 8-neighbour flood-fill island detection `_stencil_bridges267()` + `3× nozzle` (`1.2 mm`) horizontal keeper bridges, congruent `4× D4.2 mm` M4 registration holes (`ΔXY = 0.0000 mm`), `Negativ = ON` silhouette plate, live LCD rows from `menus/lcd_menues.cfg`, and 2 figures + 5 benchmark sets computed live from `make_stencil()`. |
 | `tools/make_lithophane_pdf.py` | `LITHOPHANE.pdf` (7 pages, R2-2026-11-26.34) — the lithophane & relief-stamp generator methodology & parameter reference (D3/D6): Beer-Lambert transmission `I(t) = I_0·e^(-μ·t)` across `0.70..3.00 mm`, `_litho_grid()` 7-stage pipeline, `STANDING` single-track `ribbon()` (`0` retracts/travels) + R214 breakaway triangular stands `LITHO_STAND_L/R`, `FLAT` nested terrace plateaus with `OFF/LAST/EACH` M600 color swaps (`PURGE_TOWER`) & `Contour 0..3` outline rings, R168 `_StampFit168` snap-in relief stamps (`Vnn_Stempel` + `Vnn_Griff`), live LCD rows, and 2 figures + 6 benchmark runs computed live from `make_lithophane()`. |
@@ -232,7 +233,12 @@ reappears, one of these goes red instead of the user finding out mid-print.
 
 `testfixtures/` — small real-world g-code files the render harness needs
 (dialects, arc-fitted vases, marker-less files). `tools/r223_fixture.jpg`,
-`fonts_src/` — label font sources. None of it ships.
+`tools/fonts_src/` — original build-time label font sources. Not required on
+an installed Pi; complete source/update ZIPs retain them and the fixtures.
+Three TTF sources are losslessly XZ-packed with original/packed SHA256 and
+lengths in `packed-sources.json`; `make_label_fonts.py` validates and loads
+raw TTF or packed original bytes. Embedded runtime glyph tables are unchanged.
+See `docs-notes/RETRACT-PREFERENCES-26.92.md`.
 
 ---
 
@@ -345,7 +351,7 @@ the live print path.
 | `r2_audio_synth.py` / `r2_audio_play.sh` | genehmigte Klangfarbe, benannte Dialoge oder numerische Custom-Tunes, reine Host-Wiedergabe |
 | `botanicals_modul.py` | aktiver 25-Pflanzen-Katalog/Planer, keine organischen Meshes |
 | `r2_botanicals.py` | Bricks-Unterkategorie, Originaltreue erforderlich: Referenz-/Katalogberichte, keine automatischen Ersatz-STLs |
-| `r2_botanical_mesh.py` | historischer nativer R2-Eigenentwurf, erhalten aber nicht als Originalnachbau akzeptiert oder regulär exportiert |
+| `r2_botanical_mesh.py` | nativer R2-Eigenentwurf, separat als STL exportierbar; kein Originalnachbau, kein G-Code, Druckbarkeit ungeprüft |
 | `test_release35_geometry.py` | 75 Varianten: orientierte geschlossene Meshes, Plattenabstände, Röhren/Kits, 226 Presets und optionales Intro |
 | `r2_brick_fit.py` | gemeinsame düsenabhängige Passungsformeln für Bricks/Kit |
 | `gcode_to_blocks.py` | strict-modal Toolpath-Voxelisierung, STL-Modell statt direktem G-Code |
@@ -425,3 +431,66 @@ refresh scheduling. `r2_catalog_cli.py`: private optional setup and data admin.
 contracts plus old A38-06 busy-yield cancellation regression.
 Not yet complete: original assemblies/physical fit, automatic slicing/layout,
 RC kit BOMs, standalone minifigure inventories and all older C39/A38 tasks.
+
+## Ironing SD producer
+
+`tools/r2_iron_sd.py`: global FIFO schema 7, frozen versioned Iron cards,
+separately confirmed start, shared guarded SD lifecycle. Dense layer-major
+support and contacting brim; original measuring stripe, not full-card ironing.
+`IRON_SD_RESULT` reports completed snapshot values only, never applies overrides.
+Tests: `tools/test_release79_iron_sd.py`; setup: `docs-notes/IRON-SD-26.77.md`.
+No hardware/adhesion/assembly acceptance.
+
+## Shared SD calibration thermal regression
+
+`tools/test_release80_calibration_heat.py` exercises all six generated SD tools
+through pinned real Klipper dispatch/VirtualSD/PauseResume with simulated devices.
+Common live-temperature lock, S0 cancel and fail-closed positive-extrusion window;
+no geometry or native non-calibration temperature policy change. See
+`docs-notes/CALIBRATION-HEAT-26.78.md`. No hardware acceptance.
+
+## Shared SD calibration stop latch
+
+`tools/test_release81_calibration_stop.py`: native-cancel failure injection for
+all six generated SD tools, heaters off before fallible cancel, latched stop
+until normal software return, blocked resume/helpers and guarded M24 heat gates.
+Real pinned dispatch/VirtualSD/PauseResume, simulated devices and explicit
+negative mutations. `docs-notes/CALIBRATION-STOP-26.79.md`; no hardware certificate.
+
+## Transactional SD calibration cleanup
+
+`tools/test_release82_calibration_cleanup.py`: all-six cleanup fault injection
+and saved restore retry, release only after all motionless restore commands
+succeed, blocked resume/live controls/watchertick auto-retry. Exact historical
+.79 cleanup fixture proves the premature unlock. Pinned Klipper readers with
+simulated devices, no hardware acceptance. `docs-notes/CALIBRATION-CLEANUP-26.80.md`.
+
+## SD calibration motion/flow live setters
+
+`tools/test_release83_calibration_motion.py`: ten guarded setters/twelve command
+variants across six real pinned SD tools, paused/running/heat gates/fault latches,
+state and preference immutability, normal non-calibration compatibility, LCD
+routing, and two exact historical negative witnesses. Devices simulated.
+`docs-notes/CALIBRATION-MOTION-26.81.md`; not global console access control.
+
+
+## Shared SD Z gate for dedicated and legacy LCD controls
+
+`tools/test_release84_calibration_z.py`: four historical BABYSTEP aliases route
+through FLOW_SD_Z during active calibration/either failure latch. Six native
+readers, bounded accepted Z on next dispatched extrusion, heat/phase/step/offset
+and fault-retry checks, historical negative witnesses and exact normal-body
+compatibility. Recording/status doubles for devices, no physical approval.
+`docs-notes/CALIBRATION-Z-26.82.md`; not a global native-console lock.
+
+
+## Motionless LCD belt tension estimate
+
+`tools/test_release85_belt_tension.py`: known span/mass plus three externally
+measured fundamental frequencies, independent Decimal SI oracle, permutations,
+square scaling, wrong-unit/mean counter-mutations, atomic invalid-input rejection,
+fresh sample/result lifecycle, LCD-only entry and empty/20-column rendering,
+shipped browser evaluator vs Jinja on empty/populated/extreme snapshots.
+Native pinned dispatch, device/status doubles; no sensor or force measurement.
+RAM-only calculator cannot alter six SD calibration snapshots/preferences.
+`docs-notes/BELT-TENSION-26.83.md`. Real manufacturer/meter acceptance remains open.

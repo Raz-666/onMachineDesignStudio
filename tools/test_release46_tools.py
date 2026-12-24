@@ -204,8 +204,15 @@ class AdaptersTests(unittest.TestCase):
         self.assertNotIn('[menu __main __preprint __mods __poff]',menu)
         registry=chain.build_registry(chain.load_menu_data())
         self.assertTrue({'blocks','cake','plot','mold'}<=registry.keys())
-        self.assertFalse(chain.validate_chain([{'tool':'cake','params':{'part':'BOTH'}}])[0])
-        self.assertFalse(chain.validate_chain([{'tool':'mold','params':{'part':'BOTH'}}])[0])
+        for tool in ('cake','mold'):
+            params={'part':'BOTH'}
+            self.assertEqual(2,chain.effective_outputs(tool,params,registry))
+            ok,errors=chain.validate_chain([{'tool':tool,'params':params}],registry)
+            self.assertTrue(ok,errors)
+        # An unrelated multi-output tool is still rejected, not accidentally
+        # treated as branch-aware merely because it returns several files.
+        unsafe=deepcopy(registry);unsafe['mirror']['outputs']=2
+        self.assertFalse(chain.validate_chain([{'tool':'mirror','params':{}}],unsafe)[0])
         self.assertFalse(chain.validate_chain([{'tool':'plot','params':{}},{'tool':'blocks','params':{}}])[0])
         for t in ('blocks','cake','plot'):self.assertIsNotNone(system_step_runner(t,{}))
         with tempfile.TemporaryDirectory() as d:
@@ -217,6 +224,51 @@ class AdaptersTests(unittest.TestCase):
             with self.assertRaises(ValueError):freeze_plot(src,dest,{},BED)
             src.write_text('_PLOT_START EXTRUDE=0\nG0 X179 Y20\n')
             with self.assertRaises(ValueError):freeze_plot(src,dest,dict(x=5),BED)
+
+    def test_cake_both_branches_pass_through_following_twist(self):
+        import toolchain_steps
+        from test_toolchain_steps import layered_fixture
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d);src=root/'source.gcode'
+            src.write_text(layered_fixture(total_layers=10,x0=30,y0=30))
+            before=src.read_bytes()
+            steps=[{'tool':'cake','params':{'part':'BOTH','zoff':1.0,'reorient':0}},
+                   {'tool':'twist','params':{'deg':15}}]
+            preset={'schema':chain.SCHEMA,'name':'Cake both and twist','steps':steps}
+            plan,errors=chain.plan_chain(preset,src.name)
+            self.assertEqual([],errors)
+            workspace=root/'workspace';workspace.mkdir()
+            outputs=toolchain_steps.run_branching_chain(plan,str(workspace),str(src),bed=(0,0,220,220))
+            self.assertEqual(2,len(set(outputs)))
+            self.assertEqual(before,src.read_bytes())
+            first=list((workspace/'step1branch1').glob('*.gcode'))
+            self.assertEqual(2,len(first))
+            self.assertEqual({'CutU','CutL'}, {ppth.name.split('-')[1].split('.')[0] for ppth in first})
+            for n,path in enumerate(outputs,1):
+                p=Path(path)
+                self.assertEqual(workspace/('step2branch%d'%n),p.parent)
+                self.assertIsNone(chain.default_validator(str(p)))
+                self.assertIn('R216 twist: 15 deg',p.read_text())
+                self.assertIn('cake cut',p.read_text().lower())
+            self.assertEqual([src],list(root.glob('*.gcode')))  # no public branch output
+
+            # A failure on the later branch raises rather than reporting a
+            # complete set. Private intermediate artifacts are not publication.
+            workspace2=root/'fail-workspace';workspace2.mkdir()
+            actual=toolchain_steps.system_step_runner;seen=[]
+            def broken(tool,*args,**kwargs):
+                runner=actual(tool,*args,**kwargs)
+                if tool!='twist':return runner
+                def invoke(*args):
+                    seen.append(1)
+                    if len(seen)==2:raise RuntimeError('second branch failed')
+                    return runner(*args)
+                return invoke
+            with patch.object(toolchain_steps,'system_step_runner',side_effect=broken):
+                with self.assertRaisesRegex(RuntimeError,'second branch failed'):
+                    toolchain_steps.run_branching_chain(plan,str(workspace2),str(src),bed=(0,0,220,220))
+            self.assertEqual(2,len(seen));self.assertEqual(before,src.read_bytes())
+            self.assertEqual([src],list(root.glob('*.gcode')))
 
     def test_blocks_cake_and_plot_adapters_execute_actual_engines(self):
         from test_toolchain_steps import layered_fixture
@@ -260,7 +312,24 @@ class AdaptersTests(unittest.TestCase):
         self.assertNotIn('VARIABLE=frame_jobs_nonce',render(body,p,dict(ACTION='add',CONFIRM=1)))
         p['gcode_macro _FRAME_PLATE_UI']['pending']=True
         self.assertNotIn('VARIABLE=frame_jobs_nonce',render(body,p,dict(ACTION='add',CONFIRM=1)))
-        self.assertIn('VARIABLE=frame_jobs_nonce',render(body,p,dict(ACTION='status')))
+        # While pending, status reports the pending state synchronously and
+        # neither clears it nor queues a second status or generation job.
+        before=deepcopy(p)
+        for action in ('status','add','remove','clear','build'):
+            output=render(body,p,dict(ACTION=action,CONFIRM=1))
+            self.assertIn('wartet auf Speicherung oder globale Queue',output)
+            self.assertNotIn('frame_jobs_nonce',output)
+            self.assertNotIn('_GEN_QUEUE_INTAKE',output)
+            self.assertNotIn('SAVE_VARIABLE',output)
+            self.assertNotIn('SET_GCODE_VARIABLE',output)
+            self.assertEqual(before,p)
+        # Once the pending operation clears, status is refreshed through the
+        # ordinary nonce-based status channel and does not build a frame.
+        p['gcode_macro _FRAME_PLATE_UI']['pending']=False
+        status=render(body,p,dict(ACTION='status'))
+        self.assertIn("VARIABLE=frame_jobs_action VALUE='\"status\"'",status)
+        self.assertIn('VARIABLE=frame_jobs_nonce',status)
+        self.assertNotIn('_GEN_QUEUE_INTAKE',status)
 
     def test_blocks_macro_rejects_output_injection(self):
         from test_release39_calibration_feedback import config,render
@@ -270,7 +339,7 @@ class AdaptersTests(unittest.TestCase):
         self.assertNotIn('VARIABLE=blocks_nonce',render(body,p,dict(SRC='evil;G28.gcode')))
 
     def test_engines_identical(self):
-        self.assertEqual((ROOT/'tools/r2_postproc.py').read_bytes(),(ROOT/'tools/r2_postproc_next.py').read_bytes())
+        self.assertIn('R2_POSTPROC_COMPAT_SHIM = 1', (ROOT/'tools/r2_postproc_next.py').read_text())
 
 
 if __name__=='__main__':unittest.main(verbosity=2)

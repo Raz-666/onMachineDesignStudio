@@ -1,0 +1,40 @@
+[
+  {
+    "state": "before",
+    "check": "R135 menu inventory: NOTHING lost - every vanished path is a documented merge/rename, every new one planned (golden = pre-.104, 1657 paths)",
+    "passed": false,
+    "unplanned_paths": [
+      "__main __maint __belt __tension",
+      "__main __maint __belt __tension __calculate",
+      "__main __maint __belt __tension __delta",
+      "__main __maint __belt __tension __estimate",
+      "__main __maint __belt __tension __f1",
+      "__main __maint __belt __tension __f2",
+      "__main __maint __belt __tension __f3",
+      "__main __maint __belt __tension __guide",
+      "__main __maint __belt __tension __guide __compare",
+      "__main __maint __belt __tension __guide __mass",
+      "__main __maint __belt __tension __guide __model",
+      "__main __maint __belt __tension __guide __safe",
+      "__main __maint __belt __tension __guide __samples",
+      "__main __maint __belt __tension __guide __span",
+      "__main __maint __belt __tension __mass",
+      "__main __maint __belt __tension __median",
+      "__main __maint __belt __tension __new",
+      "__main __maint __belt __tension __no_target",
+      "__main __maint __belt __tension __reset",
+      "__main __maint __belt __tension __span",
+      "__main __maint __belt __tension __spread",
+      "__main __maint __belt __tension __target",
+      "__main __maint __belt __tension __target_frequency",
+      "__main __maint __belt __tension __target_value",
+      "__main __maint __belt __tension __warning"
+    ]
+  },
+  {
+    "state": "after",
+    "check": "R135 menu inventory: NOTHING lost - every vanished path is a documented merge/rename, every new one planned (golden = pre-.104, 1657 paths)",
+    "passed": true,
+    "unplanned_paths": []
+  }
+]

@@ -1,0 +1,41 @@
+{
+  "same_complete_original_inventory": true,
+  "old_proof": "set69-final-independent-check.json",
+  "new_proof": "set71-lily-independent-check.json",
+  "all_15_actual_gcode_hashes_equal": true,
+  "old_hashes": {
+    "V0001_Bricks_C15_P0001.gcode": "dbf35a92e0d9b5f633e4c4371347687cfdd179d444bcdcb201fbc50a011df200",
+    "V0001_Bricks_C2_P0002.gcode": "937845320e1f3c2c465698803a49bddea2259f3b293cf19c5c13b783a122335b",
+    "V0001_Bricks_C10_P0003.gcode": "752e0a9dbcace5a0984bdacbcdc8ac4c27602d6593bf01de58e903fb2b8905b7",
+    "V0001_Bricks_C84_P0004.gcode": "bb3867042b2cdae0e7d034cacd02b544241954f26ef43b43a0731ba2795955a9",
+    "V0001_Bricks_C288_P0005.gcode": "af5fc603f56d46c10a757ff8618cab091850da015f6bc82c0129bed8b285666e",
+    "V0001_Bricks_C2_P0006.gcode": "fa569a3903cbe1e081fb36f52266d3de46093d91761df8f366946b3c81fb8379",
+    "V0001_Bricks_C10_P0007.gcode": "5b6a3eaa5261eabafd253a61c7cf0223ac325d4f559d6c0d75cb993613aef2cd",
+    "V0001_Bricks_C10_P0008.gcode": "8001aac1bd4039e1c500714933a59f8ec3352a391d56f85fc203b847b09bd5bc",
+    "V0001_Bricks_C226_P0009.gcode": "5668d6ac8a58875c18feccd90003e75915ad2e7be4f081142e479e5500798b1a",
+    "V0001_Bricks_C226_P0010.gcode": "27940042bec52294987b8f54944919c4949a8f9e23b15a57224abd6d4fb8ef77",
+    "V0001_Bricks_C19_P0011.gcode": "8044ecc66d73c7ddf0d32957120827b23f51628325286e92b625df8921fce736",
+    "V0001_Bricks_C84_P0012.gcode": "75deb17ded76ab53eecad7b40fcec5cfb36b18afdf2fab82e6e92e3e5e94ccc5",
+    "V0001_Bricks_C10_P0013.gcode": "a766e86c2ca96268e942a8906e651f0f8298d1daeeed61b727dec70afee1db4a",
+    "V0001_Bricks_C19_P0014.gcode": "9346922e5db987be321ef5c72ed1e635663abdd3b0210ad12babe3d2f93c5039",
+    "V0001_Bricks_C2_P0015.gcode": "c16d84ba22654ccdce267920c3dfe9f653b0ca578a23705ea4b310e6cb10695c"
+  },
+  "new_hashes": {
+    "V0001_Bricks_C15_P0001.gcode": "dbf35a92e0d9b5f633e4c4371347687cfdd179d444bcdcb201fbc50a011df200",
+    "V0001_Bricks_C2_P0002.gcode": "937845320e1f3c2c465698803a49bddea2259f3b293cf19c5c13b783a122335b",
+    "V0001_Bricks_C10_P0003.gcode": "752e0a9dbcace5a0984bdacbcdc8ac4c27602d6593bf01de58e903fb2b8905b7",
+    "V0001_Bricks_C84_P0004.gcode": "bb3867042b2cdae0e7d034cacd02b544241954f26ef43b43a0731ba2795955a9",
+    "V0001_Bricks_C288_P0005.gcode": "af5fc603f56d46c10a757ff8618cab091850da015f6bc82c0129bed8b285666e",
+    "V0001_Bricks_C2_P0006.gcode": "fa569a3903cbe1e081fb36f52266d3de46093d91761df8f366946b3c81fb8379",
+    "V0001_Bricks_C10_P0007.gcode": "5b6a3eaa5261eabafd253a61c7cf0223ac325d4f559d6c0d75cb993613aef2cd",
+    "V0001_Bricks_C10_P0008.gcode": "8001aac1bd4039e1c500714933a59f8ec3352a391d56f85fc203b847b09bd5bc",
+    "V0001_Bricks_C226_P0009.gcode": "5668d6ac8a58875c18feccd90003e75915ad2e7be4f081142e479e5500798b1a",
+    "V0001_Bricks_C226_P0010.gcode": "27940042bec52294987b8f54944919c4949a8f9e23b15a57224abd6d4fb8ef77",
+    "V0001_Bricks_C19_P0011.gcode": "8044ecc66d73c7ddf0d32957120827b23f51628325286e92b625df8921fce736",
+    "V0001_Bricks_C84_P0012.gcode": "75deb17ded76ab53eecad7b40fcec5cfb36b18afdf2fab82e6e92e3e5e94ccc5",
+    "V0001_Bricks_C10_P0013.gcode": "a766e86c2ca96268e942a8906e651f0f8298d1daeeed61b727dec70afee1db4a",
+    "V0001_Bricks_C19_P0014.gcode": "9346922e5db987be321ef5c72ed1e635663abdd3b0210ad12babe3d2f93c5039",
+    "V0001_Bricks_C2_P0015.gcode": "c16d84ba22654ccdce267920c3dfe9f653b0ca578a23705ea4b310e6cb10695c"
+  },
+  "not_a_main_update_archive_comparison": true
+}

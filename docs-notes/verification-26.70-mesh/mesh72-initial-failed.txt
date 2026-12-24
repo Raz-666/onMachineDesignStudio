@@ -1,0 +1,103 @@
+test_cancellation_still_escapes (__main__.ExactMeshCertificate.test_cancellation_still_escapes) ... ok
+test_forged_subthreshold_target_is_rejected (__main__.ExactMeshCertificate.test_forged_subthreshold_target_is_rejected) ... FAIL
+test_input_representation_and_order_are_preserved (__main__.ExactMeshCertificate.test_input_representation_and_order_are_preserved) ... FAIL
+test_mixed_large_and_tiny_moves_have_no_unlogged_coordinates (__main__.ExactMeshCertificate.test_mixed_large_and_tiny_moves_have_no_unlogged_coordinates) ... FAIL
+test_no_broad_weld_or_new_gap_allowance (__main__.ExactMeshCertificate.test_no_broad_weld_or_new_gap_allowance) ... ok
+test_omitted_tiny_move_cannot_authenticate (__main__.ExactMeshCertificate.test_omitted_tiny_move_cannot_authenticate) ... FAIL
+test_roundoff_only_pair_has_complete_certificate (__main__.ExactMeshCertificate.test_roundoff_only_pair_has_complete_certificate) ... FAIL
+test_small_moves_count_against_unchanged_certificate_budget (__main__.ExactMeshCertificate.test_small_moves_count_against_unchanged_certificate_budget) ... FAIL
+
+======================================================================
+FAIL: test_forged_subthreshold_target_is_rejected (__main__.ExactMeshCertificate.test_forged_subthreshold_target_is_rejected)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/onMachineDesignStudio/tools/test_release72_bricks_mesh_identity.py", line 87, in test_forged_subthreshold_target_is_rejected
+    self.assertTrue(tiny)
+AssertionError: [] is not true
+
+======================================================================
+FAIL: test_input_representation_and_order_are_preserved (__main__.ExactMeshCertificate.test_input_representation_and_order_are_preserved)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/onMachineDesignStudio/tools/test_release72_bricks_mesh_identity.py", line 115, in test_input_representation_and_order_are_preserved
+    actual, receipt = self.check_certificate(raw)
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/onMachineDesignStudio/tools/test_release72_bricks_mesh_identity.py", line 35, in check_certificate
+    self.assertEqual(normalized(actual), expected)
+AssertionError: Lists differ: [[(0.0, 4e-16, 0.0), (4.0, 0.003, 0.0), (0.0, 4.0[115 chars].0)]] != [[(0.0, 0.0, 0.0), (4.0, 0.003, 0.0), (0.0, 4.0, [113 chars].0)]]
+
+First differing element 0:
+[(0.0, 4e-16, 0.0), (4.0, 0.003, 0.0), (0.0, 4.0, 0.0)]
+[(0.0, 0.0, 0.0), (4.0, 0.003, 0.0), (0.0, 4.0, 0.0)]
+
+- [[(0.0, 4e-16, 0.0), (4.0, 0.003, 0.0), (0.0, 4.0, 0.0)],
+?         ^^^^^
+
++ [[(0.0, 0.0, 0.0), (4.0, 0.003, 0.0), (0.0, 4.0, 0.0)],
+?         ^^^
+
+-  [(4.0, 0.003, 0.0), (0.0, 4e-16, 0.0), (4.0, -4.0, 0.0)],
+?                            ^
+
++  [(4.0, 0.003, 0.0), (0.0, 8e-16, 0.0), (4.0, -4.0, 0.0)],
+?                            ^
+
+   [(0.0, 0.0, 0.0), (-4.0, 0.0, 3.0), (0.0, 0.0, 4.0)]]
+
+======================================================================
+FAIL: test_mixed_large_and_tiny_moves_have_no_unlogged_coordinates (__main__.ExactMeshCertificate.test_mixed_large_and_tiny_moves_have_no_unlogged_coordinates)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/onMachineDesignStudio/tools/test_release72_bricks_mesh_identity.py", line 62, in test_mixed_large_and_tiny_moves_have_no_unlogged_coordinates
+    _, receipt = self.check_certificate(mixed_scale_seam())
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/onMachineDesignStudio/tools/test_release72_bricks_mesh_identity.py", line 35, in check_certificate
+    self.assertEqual(normalized(actual), expected)
+AssertionError: Lists differ: [[(0.0, 4e-16, 0.0), (4.0, 0.003, 0.0), (0.0, 4.0[115 chars].0)]] != [[(0.0, 0.0, 0.0), (4.0, 0.003, 0.0), (0.0, 4.0, [113 chars].0)]]
+
+First differing element 0:
+[(0.0, 4e-16, 0.0), (4.0, 0.003, 0.0), (0.0, 4.0, 0.0)]
+[(0.0, 0.0, 0.0), (4.0, 0.003, 0.0), (0.0, 4.0, 0.0)]
+
+- [[(0.0, 4e-16, 0.0), (4.0, 0.003, 0.0), (0.0, 4.0, 0.0)],
+?         ^^^^^
+
++ [[(0.0, 0.0, 0.0), (4.0, 0.003, 0.0), (0.0, 4.0, 0.0)],
+?         ^^^
+
+-  [(4.0, 0.003, 0.0), (0.0, 4e-16, 0.0), (4.0, -4.0, 0.0)],
+?                            ^
+
++  [(4.0, 0.003, 0.0), (0.0, 8e-16, 0.0), (4.0, -4.0, 0.0)],
+?                            ^
+
+   [(0.0, 0.0, 0.0), (-4.0, 0.0, 3.0), (0.0, 0.0, 4.0)]]
+
+======================================================================
+FAIL: test_omitted_tiny_move_cannot_authenticate (__main__.ExactMeshCertificate.test_omitted_tiny_move_cannot_authenticate)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/onMachineDesignStudio/tools/test_release72_bricks_mesh_identity.py", line 78, in test_omitted_tiny_move_cannot_authenticate
+    self.assertTrue(tiny)
+AssertionError: [] is not true
+
+======================================================================
+FAIL: test_roundoff_only_pair_has_complete_certificate (__main__.ExactMeshCertificate.test_roundoff_only_pair_has_complete_certificate)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/onMachineDesignStudio/tools/test_release72_bricks_mesh_identity.py", line 68, in test_roundoff_only_pair_has_complete_certificate
+    self.assertTrue(receipt['used'])
+AssertionError: False is not true
+
+======================================================================
+FAIL: test_small_moves_count_against_unchanged_certificate_budget (__main__.ExactMeshCertificate.test_small_moves_count_against_unchanged_certificate_budget)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/onMachineDesignStudio/tools/test_release72_bricks_mesh_identity.py", line 96, in test_small_moves_count_against_unchanged_certificate_budget
+    with self.assertRaisesRegex(CatalogError, 'nachweisbudget'):
+AssertionError: CatalogError not raised
+
+----------------------------------------------------------------------
+Ran 8 tests in 0.006s
+
+FAILED (failures=6)

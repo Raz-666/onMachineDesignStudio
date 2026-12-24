@@ -1,0 +1,198 @@
+[
+  {
+    "file": "ANGLES.pdf",
+    "bytes": 269566,
+    "sha256": "853350104664ff6c5f7b2b2c67f3ecfb61d769c9993e60bf3a511382a468350d",
+    "pages": 6,
+    "stamp": "R2-2026-11-30.84"
+  },
+  {
+    "file": "BRICKS.pdf",
+    "bytes": 225070,
+    "sha256": "3beaa44ac3cac5472f567683f87c39858d39655b831fddc0e5ace087d3cfed51",
+    "pages": 13,
+    "stamp": "R2-2026-11-30.84"
+  },
+  {
+    "file": "CABLETIES.pdf",
+    "bytes": 249879,
+    "sha256": "51f0fe80ccd3a34628b68a0c5541d2f262e423bed6c78c1b2dcc5835bb6911cf",
+    "pages": 6,
+    "stamp": "R2-2026-11-30.84"
+  },
+  {
+    "file": "COLORPIC.pdf",
+    "bytes": 240929,
+    "sha256": "12cbad3e46842165ad985dc5a957010ae1aa0727f7854d40b9b02040d9bf4fc6",
+    "pages": 5,
+    "stamp": "R2-2026-11-30.84"
+  },
+  {
+    "file": "CREATIVE_POSSIBILITIES.pdf",
+    "bytes": 75399,
+    "sha256": "9aedc56d4a58ccfd20f9818d26d76cecda2a014146eb89ab5fe28c5aa91b017e",
+    "pages": 11,
+    "stamp": "R2-2026-11-30.84"
+  },
+  {
+    "file": "CUTSPLIT.pdf",
+    "bytes": 83374,
+    "sha256": "e13d392a77702a645419241f15c9977a7e32adcca61f13c6561c447fc88558c2",
+    "pages": 7,
+    "stamp": "R2-2026-11-30.84"
+  },
+  {
+    "file": "DISPLAYS_WEB_UI.pdf",
+    "bytes": 78916,
+    "sha256": "fafa5aec44bc39c345d77b83ab30d50cadec900bd61482697d51ea9c88eff848",
+    "pages": 12,
+    "stamp": "R2-2026-11-30.84"
+  },
+  {
+    "file": "FEATURE_TAGGING.pdf",
+    "bytes": 84733,
+    "sha256": "59ccd80a4fd45b38f46c9b485a314d8968f8eccc3129fbd0a5f9e81146ebdb59",
+    "pages": 14,
+    "stamp": "R2-2026-11-30.84"
+  },
+  {
+    "file": "FRAMES.pdf",
+    "bytes": 191326,
+    "sha256": "0ee3ce1a963d5fb70ca888a5b4ed7b0b4eae4ad44042c8db9c02aa52d1c275be",
+    "pages": 6,
+    "stamp": "R2-2026-11-30.84"
+  },
+  {
+    "file": "GASKETS.pdf",
+    "bytes": 344120,
+    "sha256": "5efc19fdadaed2e253bf6f594ffa34dd5c9dad524b799e3b32af0bc981443870",
+    "pages": 5,
+    "stamp": "R2-2026-11-30.84"
+  },
+  {
+    "file": "GENERATORS_TOOLS.pdf",
+    "bytes": 84003,
+    "sha256": "55e1f9e914235c5cdaa44f9c7a5668f226ab3d526edf34c049cc4d1f658b7a90",
+    "pages": 15,
+    "stamp": "R2-2026-11-30.84"
+  },
+  {
+    "file": "GEOMETRY.pdf",
+    "bytes": 252249,
+    "sha256": "9131bd38d4bc96f370b2d0cffb7030017262d051f19ce07fea22c3e4b6b61cf0",
+    "pages": 5,
+    "stamp": "R2-2026-11-30.84"
+  },
+  {
+    "file": "KALIBRIERUNG.pdf",
+    "bytes": 170008,
+    "sha256": "217e67429dfda2658b9e3e491158092666834c248a09bbf507e38e5bc2fc7f2c",
+    "pages": 21,
+    "stamp": "R2-2026-11-30.84"
+  },
+  {
+    "file": "LABELS.pdf",
+    "bytes": 235299,
+    "sha256": "2fdba12b3098dc14e6fdbd336a1cc4191e40bcc1dab972859ea60dbf65c90137",
+    "pages": 6,
+    "stamp": "R2-2026-11-30.84"
+  },
+  {
+    "file": "LITHOPHANE.pdf",
+    "bytes": 218720,
+    "sha256": "a07b5fdd15887470ce3449a5d557e61eb9c6e6f359a25275517f80e6642db3fd",
+    "pages": 7,
+    "stamp": "R2-2026-11-30.84"
+  },
+  {
+    "file": "MANUAL.pdf",
+    "bytes": 419612,
+    "sha256": "3caa7ddc506ab44be79e770aa6067e21a11c64d390960e9a944917fcbf3cf19c",
+    "pages": 140,
+    "stamp": "R2-2026-11-30.84"
+  },
+  {
+    "file": "MIRROR.pdf",
+    "bytes": 153913,
+    "sha256": "6489854085287588780a2724867dbb0c149b44e6b2ab89afd8aba59bc50f7595",
+    "pages": 5,
+    "stamp": "R2-2026-11-30.84"
+  },
+  {
+    "file": "MOLDS.pdf",
+    "bytes": 233266,
+    "sha256": "27ab41d288b88235f1e1f82a5a154239c2031f38603005360ebd9e1ca89ad581",
+    "pages": 11,
+    "stamp": "R2-2026-11-30.84"
+  },
+  {
+    "file": "PLOTTER.pdf",
+    "bytes": 199541,
+    "sha256": "3db3059f50a94b3b7e8e09028fc49b23135aa473f3bbe0d37920d7a3ee9f9cbf",
+    "pages": 5,
+    "stamp": "R2-2026-11-30.84"
+  },
+  {
+    "file": "POSTPROCESSING.pdf",
+    "bytes": 171035,
+    "sha256": "0cb32bcdcdadd64c0a007e3d36213936d4630e14b961a10a2750f2ffe2a7b710",
+    "pages": 16,
+    "stamp": "R2-2026-11-30.84"
+  },
+  {
+    "file": "PREPRINT_LIVETUNING.pdf",
+    "bytes": 251595,
+    "sha256": "67b0fa2bfa9a0467504e3abb78bb07b7d13636451f0b25025af1dd70946717b6",
+    "pages": 22,
+    "stamp": "R2-2026-11-30.84"
+  },
+  {
+    "file": "RANGE.pdf",
+    "bytes": 180482,
+    "sha256": "7dcaeeb393b3ac9ae61d7410031a98c16f69091ff76c755b72debcb60e9f8f19",
+    "pages": 6,
+    "stamp": "R2-2026-11-30.84"
+  },
+  {
+    "file": "SCALE.pdf",
+    "bytes": 185711,
+    "sha256": "ac3402625f8fe8b01341a88e5d8d9fccb8c5975bcb99ce6f285bff0598b47fce",
+    "pages": 7,
+    "stamp": "R2-2026-11-30.84"
+  },
+  {
+    "file": "STENCIL.pdf",
+    "bytes": 288732,
+    "sha256": "45646fd0222d25a7f13ec2aae1a552277be5d1f32ef4d440cdebc9e03ad78435",
+    "pages": 7,
+    "stamp": "R2-2026-11-30.84"
+  },
+  {
+    "file": "STRINGART.pdf",
+    "bytes": 364829,
+    "sha256": "9b602989c96d8b0e41ec4f14f5bb77a105686a92b4fece339bdc24f5791b4039",
+    "pages": 6,
+    "stamp": "R2-2026-11-30.84"
+  },
+  {
+    "file": "TEXTURING.pdf",
+    "bytes": 5709677,
+    "sha256": "d8faf1e72950c9271ce5874d3db05d44d0325e6110cc355b2416a77903069514",
+    "pages": 127,
+    "stamp": "R2-2026-11-30.84"
+  },
+  {
+    "file": "TOOLCHAIN.pdf",
+    "bytes": 192314,
+    "sha256": "f4dcbb9032b0bb7f4ba0947a763626fc0c18a3611c2a7c3923feff2f9c2ba038",
+    "pages": 9,
+    "stamp": "R2-2026-11-30.84"
+  },
+  {
+    "file": "TWIST.pdf",
+    "bytes": 206941,
+    "sha256": "657ffdab04270200f53146c1a3a95f0d1e0d83839bf18600263f4c4b87daf3b9",
+    "pages": 6,
+    "stamp": "R2-2026-11-30.84"
+  }
+]

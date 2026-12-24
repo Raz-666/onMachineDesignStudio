@@ -1,3 +1,6 @@
+> Aktueller konsolidierter Status nach .96: [AKTUELLE-AUFGABEN.md](AKTUELLE-AUFGABEN.md).
+> Aeltere Staende unten sind Historie, keine erneute Offen-/Fertigmeldung.
+
 # Aufgabenregister – Abgleich zum Sicherungsstand 26.31
 
 Stand: 2026-11-30. Referenznummern: `Aufgaben-Register.docx` (81 Positionen).

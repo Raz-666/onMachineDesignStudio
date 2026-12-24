@@ -11,11 +11,11 @@ positive-length part of the interval may be an exterior/hole boundary.
 No mesh edits, new coordinates, new closing edges, projection, epsilon buffer,
 endpoint snapping or guessed cap. Unproved/ambiguous interfaces remain failed.
 """
-from collections import defaultdict
+from collections import defaultdict,deque
 from r2_bricks_seams import MAX_OPEN_ENDS
 
 
-def resolve(points,directed,log,join):
+def resolve(points,directed,log,join,_allow_chains=True):
     from shapely.geometry import LineString,Point
     from r2_bricks_sections import oriented_union
     balance=[0]*len(points)
@@ -39,7 +39,17 @@ def resolve(points,directed,log,join):
             n=len(candidates);candidates.append((number,i,j));uses[i].append(n);uses[j].append(n)
     # All currently unbalanced ends must be explained without moving any end.
     # Multiple coincident source segments are distinct and therefore ambiguous.
-    if any(len(uses[k])!=1 for k in ends):return None
+    if any(len(uses[k])!=1 for k in ends):
+        if not _allow_chains:return None
+        merged,chains=_collinear_chains(points,directed,log)
+        if not chains:return None
+        result=resolve(points,merged,log,join,_allow_chains=False)
+        if result is None:return None
+        shape,records=result
+        for record in records:
+            key=tuple(map(tuple,record['source_edge_mm']))
+            if key in chains:record['source_edge_chain_mm']=chains[key]
+        return shape,records
     byedge=defaultdict(list)
     for n in sorted({uses[k][0]for k in ends}):
         number,i,j=candidates[n];byedge[number].append((i,j))
@@ -61,3 +71,37 @@ def resolve(points,directed,log,join):
         log.tick()
         if not result.covers(interval)or interval.intersection(result.boundary).length>0:return None
     return result,records
+
+
+def _collinear_chains(points,directed,log):
+    """Coalesce only exact unbranched source segments; preserve their evidence.
+
+    No new line geometry: GEOS must cover each intermediate point exactly,
+    with the point strictly between the two endpoints. Any branching,
+    duplicate incidence, turn or backtrack prevents a merge. The independent
+    actual-byte source gate still sees the ORIGINAL unmerged triangles.
+    """
+    from shapely.geometry import LineString,Point
+    incoming=defaultdict(set);outgoing=defaultdict(set)
+    edges={i:(a,b,[(a,b)])for i,(a,b)in enumerate(directed)}
+    for i,(a,b)in enumerate(directed):outgoing[a].add(i);incoming[b].add(i)
+    queue=deque(range(len(points)));next_id=len(directed)
+    while queue:
+        log.work('pair');v=queue.popleft()
+        if len(incoming[v])!=1 or len(outgoing[v])!=1:continue
+        i=next(iter(incoming[v]));j=next(iter(outgoing[v]))
+        if i==j:continue
+        a,_,left=edges[i];_,b,right=edges[j]
+        if a==b or points[v]in(points[a],points[b]):continue
+        if not LineString([points[a],points[b]]).covers(Point(points[v])):continue
+        outgoing[a].remove(i);incoming[v].remove(i)
+        outgoing[v].remove(j);incoming[b].remove(j)
+        del edges[i];del edges[j]
+        edges[next_id]=(a,b,left+right)
+        outgoing[a].add(next_id);incoming[b].add(next_id);next_id+=1
+        queue.extend((a,b))
+    merged=[];chains={}
+    for a,b,path in edges.values():
+        merged.append((a,b))
+        if len(path)>1:chains[(tuple(points[a]),tuple(points[b]))]=[[points[x],points[y]]for x,y in path]
+    return merged,chains

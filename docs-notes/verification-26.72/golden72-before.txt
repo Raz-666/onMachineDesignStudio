@@ -1,0 +1,14 @@
+[meta] .r2pending-wne_q2yu.r2tmp: thumbnail + time + filament added
+[meta] .r2pending-imm_u8nb.r2tmp: thumbnail + time + filament added
+[meta] .r2pending-b_5ox2rr.r2tmp: thumbnail + time + filament added
+[meta] .r2pending-00d2lt0l.r2tmp: thumbnail + time + filament added
+[meta] .r2pending-yem8m8at.r2tmp: thumbnail + time + filament added
+[meta] .r2pending-sjdyyikh.r2tmp: thumbnail + time + filament added
+[meta] .r2pending-9wjm_7ev.r2tmp: thumbnail + time + filament added
+[meta] .r2pending-pti94zcx.r2tmp: thumbnail + time + filament added
+[meta] .r2pending-yq436j86.r2tmp: thumbnail + time + filament added
+[meta] .r2pending-2ht6aih4.r2tmp: thumbnail + time + filament added
+[meta] .r2pending-6czwygr7.r2tmp: thumbnail + time + filament added
+[meta] .r2pending-mflc84ot.r2tmp: thumbnail + time + filament added
+[meta] .r2pending-_4i0wth7.r2tmp: thumbnail + time + filament added
+PASS23/23 .71 frozen bytes+summaries reproduced; only POSTPROC_RELEASE reset in memory; no geometry or motion golden relaxed

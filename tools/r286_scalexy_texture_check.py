@@ -76,10 +76,15 @@ from collections import Counter
 from pathlib import Path
 _libtext = (Path(__file__).resolve().parent.parent/'macros/17_generator.cfg').read_text()
 _lib = ast.literal_eval(re.search(r'^variable_texture_lib: (.+)$',_libtext,re.M)[1])
+_seamlib = ast.literal_eval(re.search(r'^variable_texture_lib_seam: (.+)$',_libtext,re.M)[1])
 _counts = Counter(v['texture_pattern'] for v in _lib.values())
-check('3b >=2 echte Presets je Muster',
-      set(_counts)==set(T.PATTERN_NAMES) and min(_counts.values())>=2,
-      '(%d Presets / %d Muster)' % (len(_lib),len(_counts)))
+_seamcounts = Counter(v['texture_pattern'] for v in _seamlib.values())
+check('3b >=2 echte Presets je Muster, Z-Naht getrennt',
+      set(_counts).isdisjoint(_seamcounts) and
+      set(_counts) | set(_seamcounts) == set(T.PATTERN_NAMES) and
+      min(_counts.values()) >= 2 and min(_seamcounts.values()) >= 2 and
+      all(k.startswith('SEAM_') for k in _seamcounts),
+      '(%d normale / %d Z-Naht-Presets)' % (len(_lib), len(_seamlib)))
 
 
 # ---- 4. nahtlose Muster ----
@@ -191,10 +196,12 @@ check('7b apply_scale Signatur (mid_x/mid_y/pos/curve)',
       all(k in _sig_scale for k in ('scale_xy_mid_x', 'scale_xy_mid_y',
                                     'scale_xy_mid_pos', 'scale_xy_curve')),
       _sig_scale)
-check('7c Caller r2_postproc + r2_postproc_next synchron',
-      all(k in r2_post and k in r2_next for k in (
-          'scale_xy_mid_x', 'scale_xy_mid_y', 'scale_xy_mid_pos', 'scale_xy_curve')),
-      '(4 Parameter in beiden Dateien)')
+check('7c Caller und Legacy-Shim synchron',
+      all(k in r2_post for k in (
+          'scale_xy_mid_x', 'scale_xy_mid_y', 'scale_xy_mid_pos', 'scale_xy_curve'))
+      and 'R2_POSTPROC_COMPAT_SHIM = 1' in r2_next
+      and "exec(_compat_loader.get_code('r2_postproc'), globals())" in r2_next,
+      '(4 Parameter im kanonischen Caller; Legacy-Shim lädt dieselbe Engine)')
 check('7d LCD __scale Menü mid_x/mid_y/pos/mid_curve',
       all(k in lcd and k in r2_post for k in (
           'scale_xy_mid_x', 'scale_xy_mid_y',

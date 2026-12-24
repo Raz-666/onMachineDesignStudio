@@ -1,0 +1,115 @@
+[
+  {
+    "options": {},
+    "file": "Iron-V0001a-Cards--N3.gcode",
+    "bytes": 40477,
+    "sha256": "d6949c5cd3905cba63caf37b1b70f63b52ef7400c1d6c328a5f7b713fe50115a",
+    "print_stats": "complete",
+    "layers": 2,
+    "measuring_cards": 3,
+    "stripe_rows_per_card": 27,
+    "actual_dispatched_moves": 724,
+    "result": {
+      "cards": 3,
+      "values": [
+        [
+          10.0,
+          20.0
+        ],
+        [
+          15.0,
+          30.0
+        ],
+        [
+          20.0,
+          40.0
+        ]
+      ],
+      "job": "cd450aa1d70d19522b972ec727c1bbc171911f1a432f2d9a7869e09a7ed04aa3"
+    },
+    "heaters_off": true,
+    "mcr_restored": 0.37,
+    "report_only": true,
+    "hardware_acceptance": false
+  },
+  {
+    "options": {
+      "cards": 6,
+      "base": 3
+    },
+    "file": "Iron-V0002a-Cards--N6.gcode",
+    "bytes": 163602,
+    "sha256": "80113d7f82c95f1ef013054767c5430b166795224461810a923a54e7aeed3560",
+    "print_stats": "complete",
+    "layers": 4,
+    "measuring_cards": 6,
+    "stripe_rows_per_card": 27,
+    "actual_dispatched_moves": 3007,
+    "result": {
+      "cards": 6,
+      "values": [
+        [
+          10.0,
+          20.0
+        ],
+        [
+          15.0,
+          30.0
+        ],
+        [
+          20.0,
+          40.0
+        ],
+        [
+          25.0,
+          50.0
+        ],
+        [
+          30.0,
+          60.0
+        ],
+        [
+          35.0,
+          70.0
+        ]
+      ],
+      "job": "2541d13ee55322b2364dc3337fa9be4787335cefa7d01885863867da4fd48774"
+    },
+    "heaters_off": true,
+    "mcr_restored": 0.37,
+    "report_only": true,
+    "hardware_acceptance": false
+  },
+  {
+    "options": {
+      "cards": 1,
+      "base": 2,
+      "layer": 0.16,
+      "depth": 17.3,
+      "f1": 12.345,
+      "s1": 37.333
+    },
+    "file": "Iron-V0003a-Cards--N1.gcode",
+    "bytes": 17842,
+    "sha256": "beee332ff47742d090a66b75a2defa2e0454ab21ae865fa80af8e4ddd520c736",
+    "print_stats": "complete",
+    "layers": 3,
+    "measuring_cards": 1,
+    "stripe_rows_per_card": 19,
+    "actual_dispatched_moves": 284,
+    "result": {
+      "cards": 1,
+      "values": [
+        [
+          12.345,
+          37.333
+        ]
+      ],
+      "job": "f704a268c288750f7170c92d3bbfd041efb10af32d7e680d3f932bef7e17aa86"
+    },
+    "heaters_off": true,
+    "mcr_restored": 0.37,
+    "report_only": true,
+    "hardware_acceptance": false
+  }
+]

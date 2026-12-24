@@ -22,6 +22,30 @@ class CatalogError(ValueError):
     pass
 
 
+class CatalogSourceMissing(CatalogError):
+    """All supported original-geometry locations were checked and absent."""
+    pass
+
+
+class CatalogMappingUnavailable(CatalogError):
+    """No metadata mapping and the same-number candidate could not be used."""
+    pass
+
+
+class CatalogInventoryUnavailable(CatalogError):
+    """An explicitly selected set has no known inventory, not a part number."""
+    pass
+
+
+def require_part_inventory(row):
+    """Reject the typed unknown-inventory request wherever geometry is read."""
+    if row.get('inventory_unavailable') is True:
+        number = identifier(row.get('source_set', ''))
+        if row.get('part_num') != 'SET-' + number:
+            raise CatalogError('Invalid unknown-inventory marker')
+        raise CatalogInventoryUnavailable('Set %s: Stueckliste unbekannt; keine Teilezahlen geraten' % number)
+
+
 def atomic(path, data):
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -67,11 +91,13 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
 class HTTP:
     HOSTS = {'rebrickable.com', 'library.ldraw.org', 'api.github.com'}
 
-    def __init__(self, root=None, config=None, tick=lambda: None):
+    def __init__(self, root=None, config=None, tick=lambda: None, stale_on_error=False):
+        self.stale_on_error = bool(stale_on_error)
         self.root = Path(root or local_root()) / 'http'
         self.config = settings() if config is None else config
         self.tick = tick
         self.last = 0
+        self.stale_urls = set()
 
     def get(self, url, force=False, missing=False):
         parsed = urllib.parse.urlsplit(url)
@@ -79,8 +105,25 @@ class HTTP:
                 or parsed.username or parsed.password or parsed.port not in (None, 443)):
             raise CatalogError('Catalogue URL refused')
         p = self.root / (hashlib.sha256(url.encode()).hexdigest() + '.bin')
-        if not force and p.is_file() and time.time()-p.stat().st_mtime < 86400:
-            return p.read_bytes()
+        def cached():
+            # Never follow a cache symlink or read an unbounded response.
+            try:
+                import stat
+                fd=os.open(p,os.O_RDONLY|getattr(os,'O_NOFOLLOW',0))
+                with os.fdopen(fd,'rb') as stream:
+                    st=os.fstat(stream.fileno())
+                    if not stat.S_ISREG(st.st_mode) or st.st_size>32*1024*1024:return None
+                    data=stream.read(32*1024*1024+1)
+                    if len(data)>32*1024*1024:return None
+                    return data,st.st_mtime
+            except OSError:return None
+        saved=None if force else cached()
+        if saved is not None and time.time()-saved[1] < 86400:
+            return saved[0]
+        def offline_copy():
+            if saved is None or not self.stale_on_error:return None
+            self.stale_urls.add(url)
+            return saved[0]
         headers = {'User-Agent': 'R2-Catalog/26.40'}
         if parsed.hostname == 'rebrickable.com':
             if not parsed.path.startswith('/api/v3/lego/'):
@@ -114,9 +157,14 @@ class HTTP:
             data = b''.join(chunks)
         except urllib.error.HTTPError as exc:
             if missing and exc.code == 404:
-                return None  # no sticky missing marker for transient/network errors
+                return None  # a verified 404 must not be disguised as a cached hit
+            if exc.code in (408,425,429) or 500<=exc.code<=599:
+                old=offline_copy()
+                if old is not None:return old
             raise CatalogError('Catalogue HTTP %d - old cache retained' % exc.code) from None
         except (OSError, urllib.error.URLError):
+            old=offline_copy()
+            if old is not None:return old
             raise CatalogError('Catalogue network failed - old cache retained') from None
         atomic(p, data)
         return data
@@ -185,10 +233,17 @@ class Store:
         old=self.db.execute('SELECT quantity,payload FROM baskets WHERE domain=? AND id=? AND color=?',
                             (domain,str(ident),str(color))).fetchone()
         data=json.loads(old[1]) if old else dict(payload)
+        if old and (bool(data.get('inventory_unavailable')) != bool(payload.get('inventory_unavailable')) or
+                    (data.get('inventory_unavailable') and data.get('source_set') != payload.get('source_set'))):
+            raise CatalogError('Set request marker conflicts with an existing part')
         origins=dict(data.get('contributions',{}))
         source='set:'+payload['source_set'] if payload.get('source_set') else 'catalogue'
         origins[source]=origins.get(source,0)+int(quantity)
         data['contributions']=origins
+        if payload.get('inventory_source_status') in ('cached-offline-may-be-outdated', 'bundled-107-may-be-outdated'):
+            cached_sets = set(data.get('cached_inventory_sets', []))
+            cached_sets.add(payload['source_set'])
+            data['cached_inventory_sets'] = sorted(cached_sets)
         self.db.execute('INSERT OR REPLACE INTO baskets VALUES (?,?,?,?,?)',
                         (domain,str(ident),str(color),(old[0] if old else 0)+int(quantity),json.dumps(data)))
 

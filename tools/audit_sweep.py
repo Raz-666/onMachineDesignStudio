@@ -238,7 +238,7 @@ run(pp.make_labels, 'labels-round-rand', texts=['RUND'], shape='ROUND', corner=6
 _d = tempfile.mkdtemp(prefix='audit_')
 _p, _i = pp.make_labels(['RANGE SRC'], out_dir=_d, bed=BED)
 # make_range writes next to its source and has its own return signature
-_r = pp.make_range(_p, 2, 5)
+_r = pp.make_range(_p, 2, 4) # fixture has four layers; out-of-range is rejected
 check_file('range', _r if isinstance(_r, str) else _r[0])
 
 # ---- lithophane with a synthetic image ----

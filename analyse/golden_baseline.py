@@ -115,6 +115,9 @@ def collect(engine='stable'):
         results[name], metrics[name] = entry['result'], entry['metrics']
     return ({'format': 1, 'engine': str(ENGINES[engine].relative_to(ROOT)),
              'engine_sha256': digest(ENGINES[engine]),
+             # For the legacy entry point this identifies the source that it
+             # executes, not just the small compatibility file.
+             'implementation_sha256': digest(ENGINES['stable']),
              'parameters': {'dry': False, 'verbose': False, 'retract_rewrite': False},
              'cases': results}, metrics)
 
@@ -210,7 +213,8 @@ def main():
             or not REFERENCE_ENGINE.is_file()
             or reference.get('engine_sha256') != digest(REFERENCE_ENGINE)):
         errors.append('pinned pre-migration reference engine identity does not match backup')
-    print('candidate:', actual['engine'], 'sha256:', actual['engine_sha256'])
+    print('candidate:', actual['engine'], 'sha256:', actual['engine_sha256'],
+          'implementation sha256:', actual.get('implementation_sha256', 'not recorded'))
     print('environment:', platform.platform(), 'Python', platform.python_version(), 'pid isolation: one process per case')
     for name in CASES:
         print(name, json.dumps(metrics[name], sort_keys=True))

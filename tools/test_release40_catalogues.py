@@ -68,6 +68,22 @@ class CatalogTests(unittest.TestCase):
         self.assertIn('3626',[r['id'] for r in self.store.page('bricks','parts')['rows']])
         self.assertEqual(len(h.calls),5)
 
+    def test_known_botanical_sets_visible_offline_without_inventing_inventory(self):
+        sent=[]
+        data=service.push_ui(self.store,'bricks','botanicals',0,'',sent.append)
+        self.assertEqual(len(lego._bundled_botanical_snapshot()['names']),data['total'])
+        ids=[]
+        for n in range((data['total']+7)//8):
+            ids.extend(r['id'] for r in service.push_ui(self.store,'bricks','botanicals',n,'',sent.append)['rows'])
+        self.assertEqual(set(lego._bundled_botanical_snapshot()['names']) | set(lego.BOTANICALS_SETS),set(ids))
+        self.assertTrue(self.store.item('bricks','botanicals','40460-1')['local_index_only'])
+        self.assertEqual([],self.store.basket('bricks'))
+        # A real refreshed entry must not be overwritten by the offline index.
+        with self.store.db:self.store.put('bricks','botanicals','40460-1','Real name',{'set_num':'40460-1','source':'remote'})
+        service.push_ui(self.store,'bricks','botanicals',0,'',sent.append)
+        self.assertEqual('remote',self.store.item('bricks','botanicals','40460-1')['source'])
+        self.assertEqual(0,self.store.db.execute("SELECT count(*) FROM items WHERE kind LIKE 'inventory-%'").fetchone()[0])
+
     def test_refresh_error_rolls_back_entire_previous_snapshot(self):
         h=rb_fixture();lego.refresh(self.store,h);h.pages[lego.BASE+'parts/?page=2']=core.CatalogError('HTTP 429')
         with self.assertRaises(core.CatalogError):lego.refresh(self.store,h,True)
@@ -111,6 +127,103 @@ class CatalogTests(unittest.TestCase):
         self.assertEqual((row['id'],row['color'],row['quantity']),('3001','4',6))
         self.assertEqual(row['data']['source_set'],'40460-1')
         self.assertEqual(self.store.page('bricks','inventory-40460-1')['total'],2)
+
+    def test_set_uses_committed_inventory_only_when_source_unavailable(self):
+        lego.add_set(self.store, self.inventory(), '40460-1')
+        self.store.clear('bricks')
+        url = lego.BASE+'sets/40460-1/parts/?page_size=1000&inc_minifig_parts=1'
+        for error in (core.CatalogError('Catalogue network failed - old cache retained'),
+                      core.CatalogError('Rebrickable key missing - run catalogue setup in terminal')):
+            self.store.clear('bricks')
+            result = lego.add_set(self.store, FakeHTTP({url:error}), '40460-1', 2)
+            self.assertTrue(result['cached_inventory'])
+            row = self.store.basket('bricks')[0]
+            self.assertEqual(6, row['quantity'])
+            self.assertEqual('cached-offline-may-be-outdated', row['data']['inventory_source_status'])
+        self.store.clear('bricks')
+        self.store.add('bricks', '3001', 4, 1, {'part_num': '3001'})
+        lego.add_set(self.store, FakeHTTP({url:core.CatalogError('Catalogue network failed')}), '40460-1')
+        self.assertEqual(['40460-1'], self.store.basket('bricks')[0]['data']['cached_inventory_sets'])
+        self.store.clear('bricks')
+        with self.assertRaises(core.CatalogError):
+            lego.add_set(self.store, FakeHTTP({url:core.CatalogError('Invalid catalogue JSON')}), '40460-1')
+        self.assertEqual([], self.store.basket('bricks'))
+        with self.assertRaises(core.CatalogError):
+            lego.add_set(self.store, FakeHTTP({lego.BASE+'sets/other-1/parts/?page_size=1000&inc_minifig_parts=1':core.CatalogError('Catalogue network failed')}), 'other-1')
+
+    def test_original_snapshot_is_offline_selectable_without_guessing(self):
+        url = lego.BASE+'sets/40460-1/parts/?page_size=1000&inc_minifig_parts=1'
+        unavailable = FakeHTTP({url:core.CatalogError('Rebrickable key missing - run catalogue setup in terminal')})
+        result = lego.add_set(self.store, unavailable, '40460-1')
+        snapshot = lego._bundled_botanical_snapshot()['requested']['40460-1']
+        expected = sum(row['quantity'] for row in snapshot)
+        actual = self.store.basket('bricks')
+        self.assertTrue(result['cached_inventory'])
+        self.assertEqual(expected, sum(row['quantity'] for row in actual))
+        self.assertTrue(all(row['data']['inventory_source_status'] == 'bundled-107-may-be-outdated' for row in actual))
+        self.assertTrue(all('40460-1' in row['data']['cached_inventory_sets'] for row in actual))
+        # Unknown inventory is a typed set request, never a fabricated part.
+        missing = lego.BASE+'sets/11515-1/parts/?page_size=1000&inc_minifig_parts=1'
+        result = lego.add_set(self.store, FakeHTTP({missing:core.CatalogError('Catalogue network failed')}), '11515-1')
+        self.assertTrue(result['inventory_unknown'])
+        marker = next(row for row in self.store.basket('bricks') if row['id']=='SET-11515-1')
+        self.assertTrue(marker['data']['inventory_unavailable'])
+        with self.assertRaises(core.CatalogInventoryUnavailable):
+            lego.part_mesh(None, marker['data'])
+
+    def test_known_unknown_set_handles_404_or_empty_without_masking_bad_data(self):
+        parts=lego.BASE+'sets/11515-1/parts/?page_size=1000&inc_minifig_parts=1'
+        children=lego.BASE+'sets/11515-1/sets/?page_size=1000'
+        for pages in ({parts:core.CatalogError('Catalogue HTTP 404 - old cache retained')},
+                      {parts:{'results':[],'next':None},children:{'results':[],'next':None}}):
+            self.store.clear('bricks')
+            self.assertTrue(lego.add_set(self.store,FakeHTTP(pages),'11515-1')['inventory_unknown'])
+        self.store.clear('bricks')
+        with self.assertRaises(core.CatalogError):
+            lego.add_set(self.store,FakeHTTP({parts:core.CatalogError('Invalid catalogue JSON')}),'11515-1')
+        self.assertEqual([],self.store.basket('bricks'))
+
+    def test_unknown_set_is_selectable_and_ui_never_calls_it_a_part(self):
+        token=service.put_token(self.store.root,'views',dict(domain='bricks',kind='botanicals',
+                                rows=[dict(id='11515-1',title='Unknown inventory',data={})]))
+        url=lego.BASE+'sets/11515-1/parts/?page_size=1000&inc_minifig_parts=1'
+        sent=[]
+        service.run_action(dict(catalog_action='set',catalog_token=token,catalog_slot=0,catalog_count=2),
+            self.root,sent.append,store=self.store,http=FakeHTTP({url:core.CatalogError('Catalogue network failed')}))
+        self.assertIn('Stueckliste unbekannt', '\n'.join(sent))
+        sent=[]
+        service.run_action(dict(catalog_action='list'),self.root,sent.append,store=self.store,http=FakeHTTP())
+        self.assertIn('2x Set 11515-1: Stueckliste unbekannt','\n'.join(sent))
+        self.assertIn('2x 11515-1 BOM unbekannt','\n'.join(sent))
+
+    def test_offline_set_selection_reports_stale_inventory_in_ui(self):
+        token = service.put_token(self.store.root, 'views', dict(domain='bricks', kind='botanicals',
+                                  rows=[dict(id='40460-1', title='Tulips', data={})]))
+        url = lego.BASE+'sets/40460-1/parts/?page_size=1000&inc_minifig_parts=1'
+        sent = []
+        service.run_action(dict(catalog_action='set', catalog_token=token, catalog_slot=0),
+                           self.root, sent.append, store=self.store,
+                           http=FakeHTTP({url:core.CatalogError('Catalogue network failed')}))
+        self.assertIn('gespeicherte Setliste verwendet; sie kann veraltet sein', '\n'.join(sent))
+        self.assertGreater(len(self.store.basket('bricks')), 0)
+
+    def test_service_reports_empty_job_not_printed_parts(self):
+        token=service.put_token(self.store.root,'snapshots',dict(domain='bricks',parts=[dict(id='absent',color='4',quantity=1,data={'part_num':'absent'})]))
+        folder=self.root/'fixture';folder.mkdir()
+        gcode=folder/'Bricks-Empty.gcode';gcode.write_text('PRINT_START\nPRINT_END\n')
+        manifest=folder/'manifest.json';manifest.write_text(json.dumps(dict(status='NO_PARTS',empty_job=True)))
+        from test_catalog_preparation_queue import SETTINGS
+        values=dict(catalog_action='gcode',catalog_snapshot=token,catalog_gcode_request=repr(SETTINGS))
+        sent=[]
+        with patch('r2_bricks_gcode.build',return_value=[str(gcode),str(manifest)]):
+            service.run_action(values,self.root,sent.append,store=self.store,http=FakeHTTP())
+        self.assertIn('Leerdatei mit Start/Purge/Ende', '\n'.join(sent))
+        self.assertNotIn('G-Code 1 Platten', '\n'.join(sent))
+        sent=[];values['catalog_action']='practical'
+        with patch('r2_practical.build',return_value=[str(manifest)]):
+            service.run_action(values,self.root,sent.append,store=self.store,http=FakeHTTP(),submit_plates=lambda *a,**k:None)
+        self.assertIn('Leerdatei mit Start/Purge/Ende', '\n'.join(sent))
+        self.assertNotIn('Platten einzeln dauerhaft gespeichert', '\n'.join(sent))
 
     def test_inventory_cap_prevents_partial_add(self):
         self.store.add('bricks','old',0,9999,{})
@@ -297,17 +410,27 @@ class CatalogTests(unittest.TestCase):
         clear=render(cfg,macro_printer(),dict(ACTION='clear',CONFIRM='1'))
         self.assertIn('cat_bricks_clear_'+'b'*64,clear)
 
-    def test_menu_legacy_hidden_separate_rc_and_botanicals_and_all_rows(self):
+    def test_menu_generic_separate_rc_and_botanicals_and_all_rows(self):
         cfg=config('menus/lcd_menues.cfg')
-        for suffix in ('cat','fig','create','q','botanicals'):
-            self.assertEqual(cfg['menu __main __gen __bricks __'+suffix]['enable'],'{False}')
+        for suffix in ('cat','create','q'):
+            row=cfg['menu __main __gen __bricks __'+suffix]
+            self.assertNotEqual(row.get('enable'),'{False}')
+            self.assertIn('Generic',row['name'])
+        figures=cfg['menu __main __gen __bricks __fig']
+        self.assertNotEqual(figures.get('enable'),'{False}')
+        self.assertIn('Generic',figures['name'])
+        for path in ('__main __gen __bricks __usr','__main __gen __bricks __fig __usr'):
+            self.assertNotEqual(cfg['menu '+path].get('enable'),'{False}')
+        self.assertIn('GEN_FIGURES CONFIRM=1',cfg['menu __main __gen __bricks __fig __go']['gcode'])
+        self.assertIn('BRICK_CREATE CONFIRM=1',cfg['menu __main __gen __bricks __create']['gcode'])
+        self.assertIn('GEN_BOTANICALS',cfg['menu __main __gen __bricks __botanicals']['enable'])
         for root in ('__main __gen __bricks __online','__main __gen __rc'):
             for i in range(8):self.assertIn('menu '+root+' __view __p'+str(i),cfg)
         self.assertIn('menu __main __gen __bricks __originals',cfg)
         engine=(ROOT/'tools/r2_postproc.py').read_text()
         self.assertIn('_catalog_poll(catalog_state, rv, directory, _spawn_job,',engine)
         self.assertIn("catalog_state.update(started=True, nonce=_np.get('catalog_nonce')",engine)
-        self.assertEqual((ROOT/'tools/r2_postproc.py').read_bytes(),(ROOT/'tools/r2_postproc_next.py').read_bytes())
+        self.assertIn('R2_POSTPROC_COMPAT_SHIM = 1', (ROOT/'tools/r2_postproc_next.py').read_text())
 
     def test_http_scope_key_no_redirect_no_sticky_error_marker(self):
         http=core.HTTP(self.root,config={'rebrickable_key':'LOCAL_FIXTURE_ONLY'})

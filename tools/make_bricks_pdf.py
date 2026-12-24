@@ -408,10 +408,10 @@ def _fig_kit_and_figures(kit_plates_paths, prs_fig, out_png):
     dr.rounded_rectangle((770, 18, 1500, 562), radius=10,
                          fill='#f8fafd', outline='#bfd0e6', width=2)
     dr.text((788, 28),
-            'B. System-Figur (make_figures, PARTS): 5 steckbare Bauteile',
+            'B. Generic Figur (make_figures, PARTS): 5 Bauteile',
             fill='#1c4e8c', font=f_title)
     dr.text((788, 52),
-            'R132-Feldlösung: Arme liegen flach -> Schulterzapfen & Ø 2,4-Greifhand drucken sauber rund!',
+            'Arme liegen flach. Montage, Beweglichkeit und Passung müssen getestet werden.',
             fill='#475569', font=f_sm)
 
     fx0, fy0, fw, fh = 788, 84, 694, 425
@@ -445,7 +445,7 @@ def _fig_kit_and_figures(kit_plates_paths, prs_fig, out_png):
                 dr.line((fpx(x0, y0), fpx(x1, y1)), fill='#e06d00', width=2)
 
     dr.text((788, 526),
-            'G-Code-Objekte: LEGS · TORSO · ARM1 · ARM2 · HEAD (klebefrei @ 100 %)',
+            'G-Code-Objekte: LEGS · TORSO · ARM1 · ARM2 · HEAD (Passung ungeprüft)',
             fill='#334155', font=f_sm)
 
     im.save(out_png)
@@ -499,9 +499,98 @@ def build_pdf(out_pdf):
         doc = Doc(
             out_pdf,
             kopf='R2-D2 Macro System · Generator Klemmbausteine / Bricks (D3)',
-            titel='Bricks-Quellkatalog, RC und historische native Generatoren',
+            titel='Bricks-Quellkatalog, RC und generische Generatoren',
         )
         st = doc.story
+        st += H1('Generic-Formen am Display')
+        st += P('Bricks > Generic Katalog bietet separat erzeugte Standardformen. '
+                'Anzahl, Generic-Liste, Einstellungen und Generic erzeugen gehoeren '
+                'zu diesem eigenen Auftrag, nicht zum Original-Katalogkorb. '
+                'Die Ausgabe kennzeichnet die Geometrie als generisch und nicht '
+                'als verifiziertes Original. Passung und Verwendung als Ersatz '
+                'muss der Nutzer testen. Zweimal erzeugen legt den Auftrag in die '
+                'FIFO; kein Druckstart. Wiederholte gleiche Codes werden bis '
+                'zur Gesamtgrenze von 120 zusammengefasst; die Bettgroesse kann '
+                'weniger zulassen. Ein angeforderter Brim von 0 schaltet den '
+                'Brim nicht ab, der Generator haelt rund 1 mm Mindestbreite ein. '
+                'Generic Figuren erzeugt stilisierte Einzelteile oder eine '
+                'einteilige Figur; Montage, Beweglichkeit und Passung sind nicht '
+                'verifiziert und muessen praktisch getestet werden. Generic-Presets '
+                'speichern Einstellungen, nicht die Teileliste. Figuren- und Kit-Presets '
+                'veraendern weder die gemeinsame Schichthoehe noch die Kit-Quelle.')
+        st += H1('Fehlteile und RAM am Display')
+        st += P('Bricks > Fehlteile anzeigen und Botanicals > Fehlteile anzeigen zeigen '
+                'wartende und fehlende Positionen seitenweise; alle Positionen und Gruende stehen im Ergebnisbericht. '
+                'Bricks > Katalog > Jobs: RAM-Reserve fuer Praxis einstellbar, Standard 256 MB. '
+                'Gleichnummerige LDraw-Quellen ohne Katalogzuordnung sind im Manifest unbestaetigt gekennzeichnet. '
+                'Auch bei dauerhaft fehlender Katalogzuordnung kann Praxis eine begrenzt bekannte Alternative verwenden; '
+                'angeforderte und verwendete Nummer, ungepruefte Zuordnung und Passung stehen im README und Manifest. '
+                'Dies beweist weder Fehlen des Originals noch Passung. '
+                'Ein optionales geprueftes Drittanbieter-Beziehungsarchiv erweitert Kandidaten: '
+                'Setup versucht den Download fuer den r2-postproc-Dienstbenutzer; ein erforderlicher '
+                'Benutzerwechsel braucht sudo ohne Passwortabfrage. Alternativ als Dienstbenutzer '
+                'python3 tools/r2_part_alternates.py --archive DATEI ausfuehren. Bestehende abweichende '
+                'Dateien werden nicht ueberschrieben. Nur gerichtete P/M/A-Beziehungen, bis zu vier '
+                'Kandidaten, kein Download im Auftrag. '
+                'Fuer die Drittanbieterdaten gelten gesonderte Bedingungen. '
+                'Gen queue zeigt noch nicht eingeplante Teile getrennt von echten Plattenjobs. '
+                'Nicht verfuegbare Originalgeometrie steht bei Fehlteilen; unklare Zuordnungen und Verarbeitungsfehler getrennt bei Wart/Fehl.')
+        st += H1('Einzelne Platten und Fehlteile')
+        st += P('Strenge Bricks-Auftraege erhalten bei ausreichendem Queueplatz je Exemplar einen '
+                'eigenen Plattenjob mit Kopie der Originalquellen. Die Platte wird im jeweiligen '
+                'Job erzeugt. Fehlende Quellen stehen im Teileplan und andere Teile laufen weiter. '
+                'Sehr grosse Listen nutzen den gestaffelten Gesamtplan. Kein automatischer Druckstart.')
+        st += H1('26.107: Quellen, Bundles und wiederaufnehmbare Produktion')
+        st += P('56 von61 eingefrorenen Stuecklisten verfuegbar, nicht56 fertige Drucksets. '
+                'Drei Bundles aus ihren echten Kindsets expandiert; fuenf Inventare weiter unbekannt. '
+                'Separates CC-BY-Quellpaket, fester SHA256 und Provenienz je Datei. '
+                'Host: python3 tools/r2_practical.py setup --sources. Keine LCD-Installation.')
+        st += P('Neue Platten mit maximal acht Kopien. Vollstaendige alte Jobs werden nur nach '
+                'BOM-, Kopien-, Profil- und Dateihashpruefung wiederverwendet. Privater exakter '
+                'Slicer-Cache fuer Wiederholungen, kein ausfuehrbarer Teilsatz. Neue Praxisplatten '
+                'tragen den SHA-256 ihrer privat kopierten gesamten Platten-STL im G-Code; '
+                'dies belegt weder Originalitaet noch Passung einzelner Teile. Das zusaetzliche '
+                'JSON ist best effort; alte und wiederaufgenommene Ausgaben koennen den Vermerk '
+                'nicht enthalten. Kein Autostart, keine physische Passungsfreigabe. '
+                'PRACTICAL-PRINTING-26.107.md.')
+        st += H1('26.106: Praxis-G-Code aus gelieferten STL und Minifig')
+        st += P('Ein echter CuraEngine-Slicer mit abloesbaren PLA-Stuetzen ergaenzt den strengen '
+                'Originalpfad. 32607/93061 verwenden die gelieferten STL. Keine Skalierung oder '
+                'Bohrungsoffsets. Kleine Details koennen entfallen, Dekor wird einfarbig. '
+                'Duesen0.2/0.4/0.6, fuer kleine Anschluesse0.2 empfohlen. Kein automatischer Druckstart.')
+        st += P('Einmal am Host: python3 tools/r2_practical.py setup --sources. Minifig-ZIP mit '
+                'import-minifig importieren. LCD: Teileliste / Praxis-GCode 2x bzw. '
+                'Bricks / Minifig aus ZIP / Minifig-GCode 2x. Die LP-Familie hat neun Einzelteile '
+                '(zwei Haende), nicht15. Minifig-Quelle thall72, CC-BY-NC-SA4.0, nichtkommerziell.')
+        st += P('Micro-Orchid6569161-1: vollstaendige Stueckliste39 Teile auf sieben Farbplatten erzeugt. '
+                'Weitere Sets in Produktion, nicht61 fertige Saetze. Stuetzen aus Bohrungen/Gelenken '
+                'entfernen, Passprobe vor Serien. Keine physische Passungs-/Montagefreigabe. '
+                'Details: PRACTICAL-PRINTING-26.106.md. Aeltere Stichtage unten sind Historie.')
+        st += H1('26.105: Duesen0.2/0.4/0.6 und Anzeige im LCD')
+        st += P('Direktpfade nutzen1.08*Duese als Linienbreite, auch Blocks ohne '
+                '0.4-mm-Untergrenze. Standard bei0.2:0.12-mm-Schicht, max0.16. '
+                'LCD zeigt Konfigduese und empfiehlt0.2 fuer Feinteile. Physisch '
+                'umruesten und kalibrieren, kein Software-Hardwarewechsel. '
+                'Blocks-Z-Baender exakt, Waende eingerueckt, Kettenduese weitergereicht. '
+                'Uploads mit PNG-Endung sind echte STL/ZIP, noch keine Druckfreigabe. '
+                'Botanicals:1 erzeugtes Komplettpaket/61 Eintraege,20 bekannte Sets '
+                'mit32607/93061,13 Inventare fehlen. Nur Micro Orchid hatte zuletzt '
+                'diese zwei Restteile. Details: PARTS-NOZZLE-DISPLAY-26.105.md.')
+        st += H1('26.104: 0.2-mm-Duese fuer feine Teile empfohlen')
+        st += P('Fuer feine Bricks-/Botanicals-/Klemmbauteil-Details wird eine physische '
+                '0.2-mm-Duese als zu kalibrierende Option empfohlen. Das ist keine Druck-/Passungs-'
+                'oder Montageabnahme. Fit-Rechner: Schicht 0.08 bis 0.16 mm, z.B. 0.12 als '
+                'Pruefwunsch. Historische 0.3-mm-Lily-Dateien NICHT umetikettieren: vollstaendig '
+                'neu erzeugen und unabhaengig pruefen. Orchid32607/93061 weiterhin gesperrt, '
+                'keine Geometrie/Toleranz ersetzt. Blocks-Direktdruck noch nicht fuer 0.2 mm '
+                'qualifiziert; begrenztes Occupancy-STL und Saeulendruck sind kein Vollabschluss. '
+                'Forma/Sculta nur recherchiert, nicht als Produktionsbackend integriert. '
+                'Details: docs-notes/PARTS-NOZZLE-BLOCKS-26.104.md.')
+        st += H1('Botanicals und Bricks: Teilauftraege')
+        st += P('Am Display Pflanze, Haltung und Menge waehlen und Teile erzeugen zweimal bestaetigen. '
+                'Verfuegbare Teile werden als Plattenjobs vorbereitet. Fehlende Teile mit Nummer, Menge '
+                'und Grund stehen im Ergebnisbericht. Der Botanicals-Katalog ist ein nicht verifizierter '
+                'Entwurf und keine bestaetigte Original-Setliste. Kein automatischer Druckstart.')
         st += H1('26.65: Exakte Schnitte disjunkter Maskenkomponenten')
         st += P('Vorhandene disjunkte Polygonkomponenten werden konservativ raeumlich abgefragt und exakt '
                 'paarweise geschnitten. Unveraenderte native Paar- und Gesamtbudgets, begrenzte exakte '
@@ -769,14 +858,11 @@ def build_pdf(out_pdf):
             'einmal pro Farbgruppe per M600.'
         )
         st += P(
-            '<b>2. System-Figuren (make_figures):</b> Druckt 1 bis 24 klassisch proportionierte '
-            'Spielfiguren (bei <b>Scale = 100 %</b> passen Füße auf Systemnoppen, Hüte auf die '
-            'Ø 4,89-mm-Kopfnoppe und die Ø 2,4-mm-Greifhände um Stangen). Im Modus '
-            '<b>PARTS</b> entstehen 5 klebefrei rastende Einzelteile (<b>LEGS</b>, trapezförmiger '
-            '<b>TORSO</b> 15,43 -> 10,59 mm, <b>ARM1</b>, <b>ARM2</b>, <b>HEAD</b>). Entscheidend '
-            'ist der Feld-Fix R132: Die Arme liegen beim Drucken flach auf der Seite, sodass '
-            'sowohl der Ø 3,94-mm-Schulterzapfen als auch das Greifmaul als saubere vertikale '
-            'Zylinder ohne Stützmaterial entstehen!'
+            '<b>2. Generic Figuren (make_figures):</b> Erzeugt 1 bis 24 stilisierte Figuren, '
+            'soweit sie auf das Druckbett passen. PARTS erzeugt fünf Teile (LEGS, TORSO, ARM1, '
+            'ARM2, HEAD), SINGLE einen zusammenhängenden Körper. Das ist kein verifiziertes '
+            'Original. Montage, Beweglichkeit und Passung müssen bei jedem Maßstab getestet werden. '
+            'Die Arme liegen im PARTS-Modus beim Druck flach.'
         )
         st += [IMG(fig2, width_mm=162)]
         st += CAP(
@@ -816,7 +902,7 @@ def build_pdf(out_pdf):
              '0× M600 · inkl. Slopes'],
             ['6. Figuren PARTS vs SINGLE', '1× PARTS (5-tlg.) / 2× SINGLE',
              '%s / %s' % (i_fig['file'], i_figs['file']),
-             '5 Teile bzw. 2 Figuren', 'Klebefrei @ 100 % Maßstab'],
+             '5 Teile bzw. 2 Figuren', 'Passung ungetestet'],
         ]
         st += TBL(
             ['Szenario', 'Parameter', 'Erzeugte Datei(en)', 'Umfang / Maß', 'Farbwechsel / Ergebnis'],

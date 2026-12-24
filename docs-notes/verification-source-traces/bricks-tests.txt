@@ -1,0 +1,10 @@
+.s.................................................................................................................test-1 GENERATED 1 positions 2 instances
+.missing-1 MISSING_INVENTORY 0 positions 0 instances
+.test-1 BLOCKED 1 positions 2 instances
+......................................................./home/user/onMachineDesignStudio/.venv/lib/python3.11/site-packages/shapely/decorators.py:184: DeprecationWarning: The 'resolution' argument is deprecated. Use 'quad_segs' instead
+  result = func(*args, **kwargs)
+................................................................................................................................................................................................................................................
+----------------------------------------------------------------------
+Ran 412 tests in 24.128s
+
+OK (skipped=1)

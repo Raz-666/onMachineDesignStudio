@@ -8,7 +8,11 @@ name: tests
 # Original Bricks G-code additionally uses Shapely/GEOS for 2D offsets/holes.
 # On Debian/Pi use python3-shapely via apt; no runtime pip or auto installer.
 
-on: [push, pull_request]
+# Release validation can be explicitly started for the current branch/ref.
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
 
 # Frequent safety commits must not run obsolete megatests in parallel.
 concurrency:
@@ -29,11 +33,67 @@ jobs:
         # R224 (.136v field review): pillow was missing - the render suite
         # died at its first image test (ModuleNotFoundError: PIL) although
         # it passed locally
-        run: pip install jinja2 pillow "shapely>=1.8,<3"
+        run: pip install jinja2 pillow pypdf reportlab "shapely>=1.8,<3"
              
+
+      - name: Full source review capacity (including evidence and manifest)
+        run: python3 tools/build_review_bundle.py check
 
       - name: Host voice and imported generator contracts
         run: |
+          trap 'echo "::error title=Host contract failed::$BASH_COMMAND"' ERR
+          python3 tools/test_task_consolidation.py
+          python3 tools/test_job_safety_and_menu_sync.py
+          python3 tools/test_archive_concurrency.py
+          python3 tools/test_root_file_links.py
+          python3 tools/test_unified_postproc.py
+          python3 tools/test_print_core_docs.py
+          python3 tools/test_held_workflow.py
+          python3 tools/test_feature_modal_oracles.py
+          python3 tools/test_generator_selection_safety.py
+          python3 tools/test_preview_lifecycle.py
+          python3 tools/test_watcher_status_probe.py
+          python3 tools/test_live_priority_archive.py
+          python3 tools/test_thermal_archive_block.py
+          python3 tools/test_live_accel_atomic.py
+          python3 tools/test_accel_priority.py
+          python3 tools/test_machine_limit_sync.py
+          python3 tools/test_live_menu_usability.py
+          python3 tools/test_availability_audit.py
+          python3 tools/test_resource_inventory.py
+          python3 tools/test_resource_paths.py
+          PYTHONPATH="tools${PYTHONPATH:+:$PYTHONPATH}" python3 -m unittest test_bricks_queue.BricksQueueTests test_parts_atomic_output.PartsAtomicOutput test_queue_intake.IntakeTests.test_preset_shelves_are_not_worker_settings_but_other_invalid_values_fail
+          python3 tools/test_shape_stencil_regressions.py
+          python3 tools/test_live_feature_sliced.py
+          python3 tools/test_range_texture_handoff.py
+          PYTHONPATH="tools${PYTHONPATH:+:$PYTHONPATH}" python3 -m unittest test_range_openings_integration test_range_openings_geometry test_coin_passage test_coin_rewrite test_coin_path test_coin_geometry test_coin_clearance test_coin_cavity test_coin_top_slot test_coin_surface
+          python3 tools/test_texture_contour_normals.py
+          python3 tools/test_texture_geometry_safety.py
+          python3 tools/test_transform_safety.py
+          python3 tools/test_motion_fix_safety.py
+          python3 tools/test_image_tones.py
+          python3 tools/test_cancel_safety.py
+          python3 tools/test_filament_pause_handoff.py
+          python3 tools/test_mold_pdf_roles.py
+          python3 tools/test_check_changed.py
+          python3 tools/test_archive_organization.py
+          python3 tools/test_pdf_version_parity.py
+          python3 tools/r232_preset_audit.py
+          python3 tools/test_image_selection_block.py
+          R2_TEST_ENGINE=active python3 tools/test_image_pick_next.py
+          python3 tools/test_image_pick_ack.py
+          python3 tools/test_image_map_provenance.py
+          python3 tools/test_image_decode_safety.py
+          python3 tools/test_shutdown_watchdog_safety.py
+          python3 tools/test_crash_archive_genfiles.py
+          python3 tools/test_sd_file_guard.py
+          python3 tools/test_queue_lifecycle_block.py
+          PYTHONPATH="tools${PYTHONPATH:+:$PYTHONPATH}" python3 -m unittest test_queue_automatic_retry
+          python3 tools/test_update_transaction.py
+          PYTHONPATH="tools${PYTHONPATH:+:$PYTHONPATH}" python3 -m unittest test_service_unit_installation
+          python3 tools/test_file_fix_paths.py
+          python3 tools/test_release_regressions.py
+          python3 tools/test_release31_regressions.py
           python3 tools/test_audio_voice.py
           python3 tools/test_release34_integrations.py
           python3 tools/test_release35_geometry.py
@@ -44,6 +104,8 @@ jobs:
           python3 tools/test_release47_bricks.py
           python3 tools/test_release48_textures.py
           python3 tools/test_release49_bricks_gcode.py
+          python3 tools/test_bricks_empty_job.py
+          PYTHONPATH="tools${PYTHONPATH:+:$PYTHONPATH}" python3 -m unittest test_bricks_partial_queue test_catalog_unknown_mapping test_part_alternates test_catalog_report_integrity test_catalog_preparation_queue test_strict_source_queue test_large_practical_feed test_catalog_ui_improvements
           python3 tools/test_release50_bricks_orientation.py
           python3 tools/test_release51_bricks_support.py
           python3 tools/test_release52_bricks_whole_job.py
@@ -61,12 +123,59 @@ jobs:
           python3 tools/test_release63_bricks_edge_index.py
           python3 tools/test_release64_bricks_overlay_budget.py
           python3 tools/test_release64_package.py
+          python3 tools/test_release_preflight.py
           python3 tools/test_release65_bricks_component_overlays.py
           python3 tools/test_release65_host_fixture.py
           python3 tools/test_release66_smooth_retraction.py
           python3 tools/test_release67_smooth_sd.py
           python3 tools/test_release68_bricks_interfaces.py
           python3 tools/test_release68_bricks_hole_overlays.py
+          python3 tools/test_release69_bricks_source_reference.py
+          python3 tools/test_release70_bricks_disjoint_unions.py
+          python3 tools/test_release71_bricks_material_cells.py
+          python3 tools/test_release72_bricks_mesh_identity.py
+          python3 tools/test_release73_bricks_support_offsets.py
+          python3 tools/test_release74_review_capacity.py
+          python3 tools/test_release75_bricks_source_trace.py
+          python3 tools/test_release76_pa_sd.py
+          python3 tools/test_release77_retract_sd.py
+          python3 tools/test_release78_temp_sd.py
+          python3 tools/test_release79_iron_sd.py
+          python3 tools/test_release80_calibration_heat.py
+          python3 tools/test_release81_calibration_stop.py
+          python3 tools/test_release82_calibration_cleanup.py
+          python3 tools/test_release83_calibration_motion.py
+          python3 tools/test_release84_calibration_z.py
+          python3 tools/test_release85_belt_tension.py
+          python3 tools/test_release86_calibration_tower_hooks.py
+          python3 tools/test_release87_calibration_layer_plans.py
+          python3 tools/test_release88_unretract_extra.py
+          python3 tools/test_release89_live_retraction.py
+          python3 tools/test_release90_retraction_interceptor.py
+          python3 tools/test_release91_apply_retraction.py
+          python3 tools/test_release92_drive_profile.py
+          python3 tools/test_release93_retraction_start.py
+          python3 tools/test_release94_persist_retraction.py
+          python3 tools/test_release95_retract_toggle.py
+          python3 tools/test_release96_clear_overrides.py
+          python3 tools/test_release97_material_profiles.py
+          python3 tools/test_release98_retraction_priority.py
+          python3 tools/test_release99_smooth_context.py
+          python3 tools/test_release100_pa_context.py
+          python3 tools/test_release101_retract_context.py
+          python3 tools/test_release102_flow_context.py
+          python3 tools/test_release103_temp_context.py
+          python3 tools/test_release104_iron_context.py
+          python3 tools/test_release105_profile_load.py
+          python3 tools/test_release106_profile_writers.py
+          python3 tools/test_profile_validation.py
+          python3 tools/test_baseline_validation.py
+          python3 tools/test_opt_keep_current.py
+          python3 tools/test_release107_nozzle_parts.py
+          python3 tools/test_release108_practical.py
+          python3 tools/test_release109_production_resume.py
+          python3 tools/test_packed_font_sources.py
+          python3 tools/test_override_flow_regressions.py
           python3 tools/test_release38_originals_and_sources.py
           python3 tools/test_release43_flow_sd.py
           python3 tools/test_release42_flow_queue.py
@@ -113,6 +222,10 @@ jobs:
 
           R2_TEST_ENGINE=active python3 tools/test_stl_extrusion_state.py
           python3 tools/test_stl_mesh.py
+          python3 tools/test_postproc_c1_c5_and_jobs.py
+          python3 tools/test_obj_queue.py
+          python3 tools/test_bricks_plate_jobs.py
+          python3 tools/test_generated_preview_protection.py
           python3 tools/test_contour_mesh.py
           python3 tools/test_gcode_contours.py
           python3 tools/test_path_evidence.py
@@ -137,8 +250,6 @@ jobs:
           python3 tools/test_model_export.py
           python3 tools/test_toolchain.py
           python3 tools/test_toolchain_steps.py
-
-          python3 tools/r91_simulate.py
 
       - name: Streaming simulations (watcher RSS stays flat)
         run: python3 tools/r91_simulate.py

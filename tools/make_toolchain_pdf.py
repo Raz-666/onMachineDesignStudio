@@ -375,7 +375,7 @@ def build_pdf(out_pdf):
         param_labels = [
             'From=10..40, Floor=2, Top=2',
             'X=125 %, Y=125 % (s²=1,5625)',
-            'DEG=+60° (E verbatim)',
+            'DEG=+60° (E höhenabhängig)',
             'AXIS=X (In-Place-Flip)',
         ]
 
@@ -413,7 +413,7 @@ def build_pdf(out_pdf):
         )
         st = doc.story
         st += P('26.46: zusätzliche echte Add-Adapter für Blocks, Cut und Plot; Mold/Blank Mold unter Pre-Print &gt; Tools. '
-                'Cut/Mold verlangen eine explizite Einzelhälfte. BOTH/Sektorsätze werden abgelehnt, nicht abgeschnitten. '
+                'Cut/Mold BOTH und Sektorsätze verzweigen nach dem gemeinsamen Vorlauf in einzelne Queue-Jobs. '
                 'Plot ist terminal und benötigt eine reine Pen-Datei. Blocks druckt nur vollständig nach unten gestützte '
                 'Voxelspalten. Allgemeine Modell-/Mehrfachdatei-Ketten bleiben offen. Offset liegt im Elternmenü Pre-Print.')
 
@@ -424,9 +424,9 @@ def build_pdf(out_pdf):
                 ['G-Code-Makro / Engine', 'TOOLCHAIN_APPLY  ->  toolchain.py + toolchain_steps.py'],
                 ['Preset-Schema & Limit', 'r2-toolchain/1 (.json), 1..16 Schritte, strikt OHNE Dateinamen'],
                 ['Verfügbare Ketten-Werkzeuge', ', '.join(tcs.SYSTEM_TOOLS)],
-                ['Zwischenstands-Regel (§22.4)', 'V01 -> V02 -> ... -> Enddatei bleibt, Vorstufen atomar gelöscht'],
+                ['Zwischenstands-Regel', 'Jede Stufe nutzt die vorige Ausgabe; private Vorstufen werden entfernt'],
                 ['Ergänzung: Offset X/Y/Z', 'Pre-Print > Offset X/Y/Z (±5,00 mm Live-Kinematikversatz)'],
-                ['Ausgabeordner & Namensschema', 'Toolchain/V<nn>_<Stamm>_TC_<PresetTag>.gcode'],
+                ['Ausgabeordner & Namensschema', 'Toolchain/<Basis>-<neuester Marker>-<ältere Marker>.gcode'],
             ],
             [58 * mm, 104 * mm],
         )[0]
@@ -442,7 +442,7 @@ def build_pdf(out_pdf):
                 'Einzeljobs abzuwarten und drei halbfertige Zwischendateien von der SD-Karte '
                 'putzen zu müssen.',
                 'Toolchain (R259–R261 / R270) führt beliebig kombinierte Preset-Ketten als '
-                'einen einzigen Hintergrundjob aus. Weil Matrizen-Multiplikation im Allgemeinen '
+                'zunächst als Hintergrundjob aus; Verzweigungen werden zu eigenen Queue-Jobs. Weil Matrizen-Multiplikation im Allgemeinen '
                 'NICHT kommutativ ist, entscheidet die Reihenfolge der Schritte über die '
                 'entstehende Geometrie! Dieses Fachheft beweist die Kompositionsgesetze '
                 'mathematisch und zeigt die blinde Bedienung per .json-Klick am Drucker.',
@@ -504,9 +504,10 @@ def build_pdf(out_pdf):
             'um 90° gedreht (bleibt ein 40×40-mm-Quadrat) und <i>danach</i> in X auf 160 % '
             'und in Y auf 65 % gezogen -> sie misst wieder <b>64×26 mm</b>, während die '
             '45°-Mittelschicht zu einer Raute geschert wird!',
-            '<b>Multiplikation der Extrusionsfaktoren:</b> Da Twist und Mirror ΔE = 1:1 '
-            'durchreichen (k_E = 1), stammt die gesamte Flow-Anpassung ausschließlich aus '
-            'den Scale- und Texture-Schritten: <b>k_E^gesamt = ∏ k_E,i</b>.',
+            '<b>Extrusion bei Ketten:</b> Mirror und Twist erhalten die E-Menge bei '
+            'Bewegung auf gleicher Höhe. Bei Twist mit gleichzeitigem Höhenwechsel '
+            'wird die abgelegte Extrusion anhand der XY-Sehnenlängen angepasst; '
+            'Scale und Texture können E ebenfalls verändern.',
         )
         st += H2('Die kanonische Gold-Reihenfolge für mehrstufige Ketten', '2.2')
         st += FORMULA(
@@ -529,17 +530,27 @@ def build_pdf(out_pdf):
             'kategorisch zurückgewiesen. Dadurch funktioniert ein einziges Preset (z. B. '
             '„+15 % + 45°-Twist") auf jeder beliebigen G-Code-Datei.',
             '<b>Verfügbare System-Adapter (SYSTEM_TOOLS):</b> Aktuell sind <b>%d</b> echte '
-            'Engines angebunden: <b>%s</b>. <b>Cut &amp; Split (cake)</b> ist bewusst '
-            'nur als konkrete Einzelhälfte erlaubt; <b>PART=BOTH</b> bleibt gesperrt, da es zwei Dateien erzeugt '
-            '(Baumverzweigung statt linearer Kette); ebenso verlangt <b>mold</b> in einer '
-            'Kette eine einzelne Hälfte (<b>part=TOP</b> oder <b>BOTTOM</b>, nicht BOTH).'
+            'Engines angebunden: <b>%s</b>. Cake, Mold und Blank Mold können '
+            'mit BOTH und weiteren Schritten verzweigen. Bei einfachen Hälften '
+            'entsteht jede Hälfte im eigenen Job. Bei Mold und Blank Mold werden die '
+            'Teile nur gezählt und anschließend einzeln erzeugt. AUTO und VSPLIT '
+            'bleiben für beide Seiten erhalten. Blank Mold erzeugt gewollt seinen eigenen '
+            'Grundkörper. Texture unterstützt alle Engine-Muster sowie FUZZY, BUMPS '
+            'und DISPLACE. Bei MAP bindet die Queue das gewählte Bild separat und '
+            'kopiert es für jeden Zweig; das Preset enthält keinen Dateinamen. '
+            'Das MAP-Bild darf höchstens 16 MiB groß sein. Wird die Quelle, '
+            'das Bild oder das Preset während der Queue-Annahme verändert, '
+            'wird der Auftrag nicht gespeichert: Datei neu auswählen und starten. '
+            'Scale übernimmt bis zu drei zusätzliche aktivierte Höhenpunkte mit X/Y und eigener Eingangskurve sowie die obere Endkurve in den Kettenschritt. '
+            'Die Enddatei trägt die Werkzeugmarker neuester zuerst; bei sehr langer '
+            'Historie ersetzt Hist mit Kurzhash die ältesten Marker.'
             % (len(tcs.SYSTEM_TOOLS), ', '.join(tcs.SYSTEM_TOOLS)),
             '<b>Atomare Stufen-Übergabe (§20.3 / §22.4):</b> Schritt i schreibt '
             '<b>V0i_&lt;Stamm&gt;_...gcode</b>; erst wenn <b>default_validator()</b> '
             'bestätigt, dass die Datei existiert, lesbar und nicht leer ist, startet '
             'Schritt i+1. Und erst wenn Schritt i+1 seine eigene Ausgabe validiert hat, '
             'wird die Vorstufe V0i gelöscht! Bricht Schritt 3 z. B. am Bettwächter ab, '
-            'bleibt V02 zur Diagnose erhalten und die Originaldatei war nie in Gefahr.',
+            'werden private Zwischenstände gelöscht; die eigene Quellkopie bleibt vom Original getrennt.',
             '<b>Umlaut-Sicherheit (R260):</b> Deutsche Preset- und Dateinamen wie '
             '„Größer Rahmen" sind erlaubt und werden für den Ausgabepfad deterministisch '
             'über <b>_TRANSLIT</b> (ä->ae, ö->oe, ü->ue, ß->ss) umgeschrieben.',
@@ -639,7 +650,7 @@ def build_pdf(out_pdf):
             '(1 gelöschte Datei bei 2er-Ketten, 3 gelöschte Dateien bei der 4er-Kette). '
             'Bei der Referenz-Jobliste <b>scale+twist</b> beträgt ΣΔE\' / ΣΔE exakt '
             '<b>1,10² = 1,210</b>, weil Schritt 1 mit 1,21 skaliert und Schritt 2 (Twist) '
-            'isometrisch mit Faktor 1,000 folgt.'
+            'in diesem Beispiel auf konstanter Höhe isometrisch folgt; bei höhenveränderlichen Extrusionszügen kann der Faktor abweichen.'
         )
 
         doc.render()

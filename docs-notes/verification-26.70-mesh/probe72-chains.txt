@@ -1,0 +1,2 @@
+32607 edges 116 candidates 0 work 140
+93061 edges 204 candidates 0 work 252

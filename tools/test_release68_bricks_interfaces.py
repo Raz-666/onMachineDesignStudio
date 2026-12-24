@@ -52,7 +52,7 @@ class EmbeddedSourceInterfaces(unittest.TestCase):
             plan,receipt=real_choose(*args,**kwargs)
             plan['source_seams']['exact_internal_source_interfaces']=[{'unverified':True}]
             return plan,receipt
-        with tempfile.TemporaryDirectory() as output,patch.object(orientation,'choose',side_effect=unverified):
+        with tempfile.TemporaryDirectory() as output,patch.object(orientation,'choose',side_effect=unverified),patch('r2_bricks_source_check.verify_plate',return_value=None):
             with self.assertRaises(BricksJobError) as error:
                 build(source(prism(box(0,0,8,8))),basket(),output,**settings())
             report=json.loads(Path(error.exception.report).read_text())

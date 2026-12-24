@@ -1,0 +1,1061 @@
+{
+  "description": "Unveränderte Git-Blob-IDs der vom Root verschobenen Dateien; kein SHA-256.",
+  "before_commit": "61d9007928b222c7209519bda8890b2619578fe4",
+  "files": [
+    {
+      "old": "Bricks-26.55-ARBEITSSTAND.zip",
+      "new": "releases/archiv/bricks-zwischenstaende/Bricks-26.55-ARBEITSSTAND.zip",
+      "git_blob": "470fc975d5f4fc6d1219eda5cf4597310f0c7791"
+    },
+    {
+      "old": "Bricks-26.56-ARBEITSSTAND.zip",
+      "new": "releases/archiv/bricks-zwischenstaende/Bricks-26.56-ARBEITSSTAND.zip",
+      "git_blob": "6f3b31437adafea55c5dd635942f34ab937bfb73"
+    },
+    {
+      "old": "Bricks-26.57-ARBEITSSTAND.zip",
+      "new": "releases/archiv/bricks-zwischenstaende/Bricks-26.57-ARBEITSSTAND.zip",
+      "git_blob": "f089db337c4177944eb62fc8b355d14c77ff5eab"
+    },
+    {
+      "old": "Bricks-26.58-ARBEITSSTAND.zip",
+      "new": "releases/archiv/bricks-zwischenstaende/Bricks-26.58-ARBEITSSTAND.zip",
+      "git_blob": "7a375873f3b12c51b48fcd6c5a00e053b9bc04d2"
+    },
+    {
+      "old": "Bricks-26.59-ARBEITSSTAND.zip",
+      "new": "releases/archiv/bricks-zwischenstaende/Bricks-26.59-ARBEITSSTAND.zip",
+      "git_blob": "f727e4e3d4879e2379c57e0f24fc1a35446ac95b"
+    },
+    {
+      "old": "Bricks-26.60-ARBEITSSTAND.zip",
+      "new": "releases/archiv/bricks-zwischenstaende/Bricks-26.60-ARBEITSSTAND.zip",
+      "git_blob": "283a1b714162edc77851b1c560971e6beb7c2fe0"
+    },
+    {
+      "old": "Bricks-26.61-ARBEITSSTAND.zip",
+      "new": "releases/archiv/bricks-zwischenstaende/Bricks-26.61-ARBEITSSTAND.zip",
+      "git_blob": "4514a9dbad6652ff4303b6f5a8cabbedf9a07314"
+    },
+    {
+      "old": "Bricks-26.62-ARBEITSSTAND.zip",
+      "new": "releases/archiv/bricks-zwischenstaende/Bricks-26.62-ARBEITSSTAND.zip",
+      "git_blob": "e4e821d12ff19a201aa756987e9c818f545efcba"
+    },
+    {
+      "old": "Bricks-26.63-ARBEITSSTAND.zip",
+      "new": "releases/archiv/bricks-zwischenstaende/Bricks-26.63-ARBEITSSTAND.zip",
+      "git_blob": "feef7ac6b64ee2c7e415e576affbbf35b11dc392"
+    },
+    {
+      "old": "aufgabenstand-nach-26.96-01.zip",
+      "new": "releases/archiv/arbeitsstaende/aufgabenstand-nach-26.96-01.zip",
+      "git_blob": "16b2363211b7a6ed2d267ea6be8d637add2e2c1d"
+    },
+    {
+      "old": "aufgabenstand-nach-26.96-01.zip.sha256",
+      "new": "releases/archiv/arbeitsstaende/aufgabenstand-nach-26.96-01.zip.sha256",
+      "git_blob": "2268b17a3bac1e89dc190c32fba0e51378977ac7"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-26.1.zip",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-26.1.zip",
+      "git_blob": "106813a0d1c7dc5f38b9925c0e856b27fb88b645"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-26.10.zip",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-26.10.zip",
+      "git_blob": "15a7b77b6c363c6b9c83d21abea5bcf389916df4"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-26.11.zip",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-26.11.zip",
+      "git_blob": "91915e3e3577fa3acffdbe0c82f9843df0d03f21"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-26.12.zip",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-26.12.zip",
+      "git_blob": "4e83391d1d8312029583dad2d6ea4639e99e0659"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-26.13.zip",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-26.13.zip",
+      "git_blob": "2b17899aad75f79d0380b7e8c3481b70fd84d322"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-26.14.zip",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-26.14.zip",
+      "git_blob": "043e5b42a39bc40712abff2786500e575e6b5948"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-26.15.zip",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-26.15.zip",
+      "git_blob": "d8baeee2881be699541688e02734d604d7e63daa"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-26.16.zip",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-26.16.zip",
+      "git_blob": "43b0668112e8d886ed6684d0b372f05f40d4f43d"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-26.17.zip",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-26.17.zip",
+      "git_blob": "2137cee76c35d13985c6482d00983c7f54e768c4"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-26.18.zip",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-26.18.zip",
+      "git_blob": "e2ea999d956d60468298bf1bb3dd995e5606a8da"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-26.19.zip",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-26.19.zip",
+      "git_blob": "5fe004f4318512c43e4bd2cc0a7611632bf5654c"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-26.2.zip",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-26.2.zip",
+      "git_blob": "adae4d52ac4cf077dd8ad611b9fe3bd43f73ce55"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-26.20.zip",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-26.20.zip",
+      "git_blob": "37cfbb92ed2b7d1d1995d475ea2c86d057503ded"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-26.21.zip",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-26.21.zip",
+      "git_blob": "46a297d896ed95fecc5e96c7a90a9fbacea84d36"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-26.22.zip",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-26.22.zip",
+      "git_blob": "1fcf0057dd7f060bae23e04827fc91f15d38830f"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-26.23.zip",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-26.23.zip",
+      "git_blob": "4d18377d3951be6c9b502cc07436dd2827b78157"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-26.24.zip",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-26.24.zip",
+      "git_blob": "0153860a8692f8ac723ab99a425e9a7fae7ba4c6"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-26.25.zip",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-26.25.zip",
+      "git_blob": "765781508f08dbc428f2cef3b5a1418418d27044"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-26.26.zip",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-26.26.zip",
+      "git_blob": "d361a1a5dd265da5de5b891ea73e249812423c41"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-26.27.zip",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-26.27.zip",
+      "git_blob": "dffc2b36307f8354d987d4153f66a351a44cf199"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-26.28.zip",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-26.28.zip",
+      "git_blob": "43aa3d8008cb7ebfd7a96e6550151657828bff9d"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-26.29.zip",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-26.29.zip",
+      "git_blob": "9583d986b14eebe5114e6335376df66ffad140d0"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-26.3.zip",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-26.3.zip",
+      "git_blob": "b392efd51faaac94e9ff04c884ade0f9de7903d0"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-26.30.zip",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-26.30.zip",
+      "git_blob": "b35c2b1f67215e7ec31651cac72a301329ccce2b"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-26.31.zip",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-26.31.zip",
+      "git_blob": "60921ee93bb973724abe0dba223019f7a712f286"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-26.32.zip",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-26.32.zip",
+      "git_blob": "5b43dd69c7d9092871e8eb51e9472dba3a168ed1"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-26.33.zip",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-26.33.zip",
+      "git_blob": "637ca9aec12f393fba64cf8e0aa3fd233ceefd7c"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-26.34.zip",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-26.34.zip",
+      "git_blob": "597a891fcc53dee6abaa6846ad6ab74789428b40"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-26.35.zip",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-26.35.zip",
+      "git_blob": "e4ec7fbb5146865e6781047e4a2f110372c6b515"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-26.36.zip",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-26.36.zip",
+      "git_blob": "b1f49742c28e72cb4b6c4e6144c942c0328d6877"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-26.37.zip",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-26.37.zip",
+      "git_blob": "7ec7a9d2c7d8633e5d3bb9d955cb4d03e7c3631d"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-26.38.zip",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-26.38.zip",
+      "git_blob": "1a1d3c0fc296360f81cc900050009e4ab3516804"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-26.39.zip",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-26.39.zip",
+      "git_blob": "4043bd6162cef7d6c7ec13f1cba39eafd2efbc03"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-26.4.zip",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-26.4.zip",
+      "git_blob": "f3dc84a6422e218282e1dc89c1c90a1b21789993"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-26.40.zip",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-26.40.zip",
+      "git_blob": "58113b26d18d2ef656a860eb5e8d799dd3eaea47"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-26.41.zip",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-26.41.zip",
+      "git_blob": "03f5a8a034cef91c9ceb39d367ccb97d84ffb0d4"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-26.42.zip",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-26.42.zip",
+      "git_blob": "69eee015d51084c5d6774653d2ba73b63d4b7aae"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-26.43.zip",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-26.43.zip",
+      "git_blob": "879766070f94448dee146d4a4f5adc2979596917"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-26.44.zip",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-26.44.zip",
+      "git_blob": "874e7bd8f02308e32a3d603ad1d19c173d582a11"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-26.45.zip",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-26.45.zip",
+      "git_blob": "91266ed0062e32a38aa411f7cb93b3896818cc33"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-26.46.zip",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-26.46.zip",
+      "git_blob": "10ac4f32ed987b7ae8e1bc69ffb0e70fa0a479e0"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-26.47.zip",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-26.47.zip",
+      "git_blob": "6587fac386453ac21160be4eca129f1b6192c09a"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-26.48.zip",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-26.48.zip",
+      "git_blob": "921fd2cbdf50f7d264c685e77ac5b268d70167b1"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-26.49.zip",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-26.49.zip",
+      "git_blob": "9c3f8bd3c5b1ba61690a271bc02532a55ac15e99"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-26.5.zip",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-26.5.zip",
+      "git_blob": "bc50e4e6ac633f6f909fe52ca2754f71ad53eef7"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-26.50.zip",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-26.50.zip",
+      "git_blob": "4747114ada2864e5ef404a9806cabad0cc5b1413"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-26.51.zip",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-26.51.zip",
+      "git_blob": "e79cf5c51c4e3b9905fc8b2ae1ec90ffbad09020"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-26.52.zip",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-26.52.zip",
+      "git_blob": "24d5cab635a928b8a4bf2247ec7f7e9d5c0c3b10"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-26.53.zip",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-26.53.zip",
+      "git_blob": "a335f5bde2fbea666235102bfdf3559f83264126"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-26.54.zip",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-26.54.zip",
+      "git_blob": "0d3d0f72dee74d2d7e97fda119914272dedc6111"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-26.6.zip",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-26.6.zip",
+      "git_blob": "682e3c6a0d40b7c5ee0cf8470832471d4f959f72"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-26.64.zip",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-26.64.zip",
+      "git_blob": "8020cf13459b5dd80eed5bcc5ef53d5b87be5f38"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-26.64.zip.sha256",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-26.64.zip.sha256",
+      "git_blob": "6e3174659b65d0f66cd571e5feab0c9519dcb560"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-26.65.zip",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-26.65.zip",
+      "git_blob": "e8e1a6d8684943017faab4af5f2495f8b539bc1c"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-26.65.zip.sha256",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-26.65.zip.sha256",
+      "git_blob": "1c406b8be6b6e0d071ae84786b7eb9fdce9fbf66"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-26.66.zip",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-26.66.zip",
+      "git_blob": "8e498804afae34c295b9e7aeb52fb3b2b8d6ca31"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-26.66.zip.sha256",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-26.66.zip.sha256",
+      "git_blob": "ee9bc8abc399d378ce609c44cd234b92f9ec3e07"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-26.67.zip",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-26.67.zip",
+      "git_blob": "662e84d2a7830c9e8612fe6fc921cdd684b7fd4a"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-26.67.zip.sha256",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-26.67.zip.sha256",
+      "git_blob": "9bc2e850904acd71921855cae01fb786be9d2f7f"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-26.68.zip",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-26.68.zip",
+      "git_blob": "b4e8adcea1ac363d5ad3bc7ef14160abd0fb73b7"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-26.68.zip.sha256",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-26.68.zip.sha256",
+      "git_blob": "0b84310660fa1cdd7c33fb1d4f5353a096324816"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-26.69.zip",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-26.69.zip",
+      "git_blob": "f6364e42d86aa550dffc6f578e384dd484a98b8b"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-26.69.zip.sha256",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-26.69.zip.sha256",
+      "git_blob": "1f782e1b61ed2eeb76f3e68601240f0f92d603fe"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-26.7.zip",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-26.7.zip",
+      "git_blob": "335fe2a2b26ab2297148818752f45c15f347cc13"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-26.70.zip",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-26.70.zip",
+      "git_blob": "d9b5fad04da4c3ddabb5a75491e5ad24261618ed"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-26.70.zip.sha256",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-26.70.zip.sha256",
+      "git_blob": "151d8befe2af28a718f0cae8c3c3c7769fe1b624"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-26.71.zip",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-26.71.zip",
+      "git_blob": "f73fcd3273a3e402a704d0dda80fa8a10201ae0d"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-26.71.zip.sha256",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-26.71.zip.sha256",
+      "git_blob": "21f0670b9fb85d44bb7db54a29b4729afb923499"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-26.72.zip",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-26.72.zip",
+      "git_blob": "e5c663bd26ec8fae630b4ecf8ae003d5a135978e"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-26.72.zip.sha256",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-26.72.zip.sha256",
+      "git_blob": "3e60205d6687df41ea719c097b27525143424e11"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-26.73.zip",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-26.73.zip",
+      "git_blob": "d8d9af2c3630d20247e3c3741cd08cf7a80a3d60"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-26.73.zip.sha256",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-26.73.zip.sha256",
+      "git_blob": "5458d9425d9162c4748e5319ae23e83d153da3f2"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-26.8.zip",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-26.8.zip",
+      "git_blob": "1e7645b460ede6d3e864dd6b972d01df1a046010"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-26.9.zip",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-26.9.zip",
+      "git_blob": "6be3cc7db2b2b6ff098451b9b01df39758cc6fbd"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-30.100.zip",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-30.100.zip",
+      "git_blob": "9ba56098c616a1e6da1b5f064dff87979b9244da"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-30.100.zip.sha256",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-30.100.zip.sha256",
+      "git_blob": "47a7f776e00fc7fd2a1fd9f09403c3fa382610f8"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-30.101.zip",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-30.101.zip",
+      "git_blob": "4915a673be2fd82a0e79071ddc9076263a98e6e2"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-30.101.zip.sha256",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-30.101.zip.sha256",
+      "git_blob": "80ff936a413aadfa7a963cf433425bbdafe875c8"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-30.102.zip",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-30.102.zip",
+      "git_blob": "cca82d39a8a0b2ee57167b8e97056c023e2e3731"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-30.102.zip.sha256",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-30.102.zip.sha256",
+      "git_blob": "3da3f6661113b4ec282e4a1323de5f5d853781b9"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-30.103.zip",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-30.103.zip",
+      "git_blob": "51a04396790b4cf5fa6b3cfce893c444bfc42734"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-30.103.zip.sha256",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-30.103.zip.sha256",
+      "git_blob": "e348fb801c26a53424a1d8e2528dacf18810ee0a"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-30.104.zip",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-30.104.zip",
+      "git_blob": "7b8a1ac8274cf666853d9599567d5b1e37b2ef27"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-30.104.zip.sha256",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-30.104.zip.sha256",
+      "git_blob": "ff35a39f30f456bf90b46dcb19187ba54f9410eb"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-30.105.zip",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-30.105.zip",
+      "git_blob": "0317afcae4ef6b20a1bc0f043a9054dec962ff93"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-30.105.zip.sha256",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-30.105.zip.sha256",
+      "git_blob": "5998656a1c9d91bd159c89d94a3d4e4999ed1c97"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-30.106.zip",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-30.106.zip",
+      "git_blob": "5623ae080739da86bbc1e61c9c985dbd51cab62f"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-30.106.zip.sha256",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-30.106.zip.sha256",
+      "git_blob": "d8c435167f0321f3dee9a5b680322fd95e6accc2"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-30.107.zip",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-30.107.zip",
+      "git_blob": "67fd5986fb9b77cd178fd308163cae773a54337b"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-30.107.zip.sha256",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-30.107.zip.sha256",
+      "git_blob": "e46c619131d387a47bed1fe9fb00d0f1faad0a8e"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-30.107aa.zip",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-30.107aa.zip",
+      "git_blob": "9008360e286aeb678e3ae59febd1fa1a3db83e38"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-30.107aa.zip.sha256",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-30.107aa.zip.sha256",
+      "git_blob": "db12a1d934f416b452616e6c61207d7c31674e8f"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-30.107ab.zip",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-30.107ab.zip",
+      "git_blob": "35129944ab6cbf447f87fa05e772d6b91903b08c"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-30.107ab.zip.sha256",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-30.107ab.zip.sha256",
+      "git_blob": "fcd0ea124b4d21636bc5b4e8a9bf6bfac3f4abf3"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-30.107ac.zip",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-30.107ac.zip",
+      "git_blob": "65e3172929250e2f003256e31033cd58d6eba7c4"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-30.107ac.zip.sha256",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-30.107ac.zip.sha256",
+      "git_blob": "f8b2b1bee1f684ed235a98c915edf50d5e406601"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-30.107b.zip",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-30.107b.zip",
+      "git_blob": "9cd2a6d1708f1fb3954d613dff63cedfef1145e2"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-30.107b.zip.sha256",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-30.107b.zip.sha256",
+      "git_blob": "7b892205132e8a1ab81d3e9bb2fa458b92ab4d7b"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-30.107c.zip",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-30.107c.zip",
+      "git_blob": "aa52cd7d0a454c50073f8c8136d7447b0a6f9e9e"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-30.107c.zip.sha256",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-30.107c.zip.sha256",
+      "git_blob": "ea769bc67ec6eae0090cda30a44dc183f3126d98"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-30.107d.zip",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-30.107d.zip",
+      "git_blob": "bcb9f57ab5b3ab0e1e8b8be0dfc828d8f04570f4"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-30.107d.zip.sha256",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-30.107d.zip.sha256",
+      "git_blob": "c2df41a16643cb3a9e4f34106c9111c35344592e"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-30.107f.zip",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-30.107f.zip",
+      "git_blob": "15c55413e41ad9667aef8bd7a3aefe97a7700bd6"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-30.107f.zip.sha256",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-30.107f.zip.sha256",
+      "git_blob": "207fc80d7a655fd9ea41a5568f14f7000b8df004"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-30.107g.zip",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-30.107g.zip",
+      "git_blob": "1a109cfbe91e7cf3d211e65977322a8b7842bd70"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-30.107g.zip.sha256",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-30.107g.zip.sha256",
+      "git_blob": "f95bc051a641a12c95503156a3814142697c40c9"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-30.107h.zip",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-30.107h.zip",
+      "git_blob": "5b812867b72874a1ac0078aee7d764fef709165d"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-30.107h.zip.sha256",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-30.107h.zip.sha256",
+      "git_blob": "d8207e8fda04b5950b6a0cc2993f4d5bbef10c69"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-30.107i.zip",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-30.107i.zip",
+      "git_blob": "21d6aaf7ee9767c70abd8ecd09f388d441fbbbe8"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-30.107i.zip.sha256",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-30.107i.zip.sha256",
+      "git_blob": "2d04fad7b38ed23c32d10db6106f8063ecbde112"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-30.107j.zip",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-30.107j.zip",
+      "git_blob": "363c35eefb0c57681a9eb2afd76763a05f7fac26"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-30.107j.zip.sha256",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-30.107j.zip.sha256",
+      "git_blob": "398ef32ffd02d07eac8f9e1697922d5ed082b50d"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-30.107k.zip",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-30.107k.zip",
+      "git_blob": "8978b43b60fafceb80c117909c2d582141846293"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-30.107k.zip.sha256",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-30.107k.zip.sha256",
+      "git_blob": "98a0de85ffec3036a70a55b42f5ca0768f8f1a12"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-30.107l.zip",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-30.107l.zip",
+      "git_blob": "32159807fb98dca9f473cf4aaf78fc4971c56f3a"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-30.107l.zip.sha256",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-30.107l.zip.sha256",
+      "git_blob": "90a32edfe3ae05ac05671be9678cee9ed4c3f395"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-30.107m.zip",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-30.107m.zip",
+      "git_blob": "f1429863aea0e1b9c25503a5d79467868a260984"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-30.107m.zip.sha256",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-30.107m.zip.sha256",
+      "git_blob": "dd60c7e116e70f82f89d512715796f95d1b68896"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-30.107n.zip",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-30.107n.zip",
+      "git_blob": "2f56953c173c4008cd0697d9b3e81e632ce739fd"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-30.107n.zip.sha256",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-30.107n.zip.sha256",
+      "git_blob": "a3c0d8cda4d93010ff2f3d70f2591a6906d58c5f"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-30.107o.zip",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-30.107o.zip",
+      "git_blob": "7a0faefa0fc2a1563baa09a989d422dc23e1e459"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-30.107o.zip.sha256",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-30.107o.zip.sha256",
+      "git_blob": "354892badd6c395d375df6ecfe338c8e2a103aa5"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-30.107p.zip",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-30.107p.zip",
+      "git_blob": "df4f156b4d4921f426251eb298ed3ee540c4db12"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-30.107p.zip.sha256",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-30.107p.zip.sha256",
+      "git_blob": "eefd3a2d293403354057c81f700b55ee042be5cd"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-30.107q.zip",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-30.107q.zip",
+      "git_blob": "a96bb4e24c7015c60e87722cea0c3809f44b76e6"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-30.107q.zip.sha256",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-30.107q.zip.sha256",
+      "git_blob": "69c3d40dcf3015c3c0daca029b6d855170bca4c0"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-30.107r.zip",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-30.107r.zip",
+      "git_blob": "5e7ffa5c6aec8abd32d7b740e10d29f5ceebf9d3"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-30.107r.zip.sha256",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-30.107r.zip.sha256",
+      "git_blob": "79e705c54bfa244aee960f2d4d837e241e43d8ab"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-30.107s.zip",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-30.107s.zip",
+      "git_blob": "1a8a52797d0ff34108675b16041a1560de51d4b1"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-30.107s.zip.sha256",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-30.107s.zip.sha256",
+      "git_blob": "c786542a4c1889d098226f6ab62dea559a9914d8"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-30.107t.zip",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-30.107t.zip",
+      "git_blob": "f65ee46063794d738e54e87cb1cc2f0d8b55f558"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-30.107t.zip.sha256",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-30.107t.zip.sha256",
+      "git_blob": "f0a5d20d671e61cb67645abc4670a6f781afc311"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-30.107u.zip",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-30.107u.zip",
+      "git_blob": "c11103922ce2a5dfe3e2cd1271c0272d627968c7"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-30.107u.zip.sha256",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-30.107u.zip.sha256",
+      "git_blob": "ccdc86a2d51dcdcde9d6a0dcefbfb18ffc6f001c"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-30.107v.zip",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-30.107v.zip",
+      "git_blob": "9cf5f41d2c92925b2afb0f9e399b0b1cd84a05b1"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-30.107v.zip.sha256",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-30.107v.zip.sha256",
+      "git_blob": "445867e41fc591d97774ae744ba02784e2b718fe"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-30.107w.zip",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-30.107w.zip",
+      "git_blob": "95729e193d8a8f64393942ebc866b00b164c4f08"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-30.107w.zip.sha256",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-30.107w.zip.sha256",
+      "git_blob": "af575660b524b283655d9b2baa4a51da6f806e37"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-30.107x.zip",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-30.107x.zip",
+      "git_blob": "50725564c08be8468f7b6d4221da7574e691a3e1"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-30.107x.zip.sha256",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-30.107x.zip.sha256",
+      "git_blob": "9af1503c54b9e47ec63b3441b54d1f45eb73ad7a"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-30.107y.zip",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-30.107y.zip",
+      "git_blob": "5091253866f069bdba0b4d2fe6611c1a2a070c4c"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-30.107y.zip.sha256",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-30.107y.zip.sha256",
+      "git_blob": "5d7a55524d0e22cd674d4153403443a6bb9bc04d"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-30.107z.zip",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-30.107z.zip",
+      "git_blob": "aad4ff802c1027179155b9741f2a3a477ad4c77c"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-30.107z.zip.sha256",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-30.107z.zip.sha256",
+      "git_blob": "d32023972f848fc810f29500deb870a9a5e43fd0"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-30.74.zip",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-30.74.zip",
+      "git_blob": "cae42ebefd34a4367c8cdc9822a90f8081815ce5"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-30.74.zip.sha256",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-30.74.zip.sha256",
+      "git_blob": "df4dd43af336075c0b7dc71bae54963a3cca179e"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-30.75.zip",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-30.75.zip",
+      "git_blob": "318ff041d36c01d07b70d6c499a9c25ebe6a7056"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-30.75.zip.sha256",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-30.75.zip.sha256",
+      "git_blob": "12c69aed31a7941182265bf9f31432fb7a6037d4"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-30.76.zip",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-30.76.zip",
+      "git_blob": "fabc9710d5573da56364e89d995952c03b90cff9"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-30.76.zip.sha256",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-30.76.zip.sha256",
+      "git_blob": "637d7b1e4155ef68fa4e95cc4bf110c1fad6b078"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-30.77.zip",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-30.77.zip",
+      "git_blob": "c9f3c8a04a62a49364b147ad9b1d9c5e0ef2444a"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-30.77.zip.sha256",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-30.77.zip.sha256",
+      "git_blob": "47697423dbfeeb8da6246c066ea9dcc1ec884921"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-30.78.zip",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-30.78.zip",
+      "git_blob": "32b7ae29076d4eb22351d11d666fa7c45a8e164e"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-30.78.zip.sha256",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-30.78.zip.sha256",
+      "git_blob": "c93eaa13b9f75fd8969891642141164167acb558"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-30.79.zip",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-30.79.zip",
+      "git_blob": "cebee704e51557e02f6b11290353dbc3d17e9f2b"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-30.79.zip.sha256",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-30.79.zip.sha256",
+      "git_blob": "89022562d8fbdb42c41e61f3926587727d615369"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-30.80.zip",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-30.80.zip",
+      "git_blob": "337fb6080f277271388daf920ba9bb0b0f192cb7"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-30.80.zip.sha256",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-30.80.zip.sha256",
+      "git_blob": "0cd2fbe26d03319fa590514db62ad624146b58ad"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-30.81.zip",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-30.81.zip",
+      "git_blob": "b48ed816df2bf1d9289c16b696119d37bac22d23"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-30.81.zip.sha256",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-30.81.zip.sha256",
+      "git_blob": "501c4cedfc346f5e3b2aac37ede97a8743dbd38a"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-30.82.zip",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-30.82.zip",
+      "git_blob": "7bfa85a91c5d15fbc3f062188946a36cc53723ad"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-30.82.zip.sha256",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-30.82.zip.sha256",
+      "git_blob": "fe84cb922af583e22151017bcb1c82c4f7656ded"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-30.83.zip",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-30.83.zip",
+      "git_blob": "5934765993519c1b2c8becee9ecb9f220a89f788"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-30.83.zip.sha256",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-30.83.zip.sha256",
+      "git_blob": "90c59badc7d55af8b8358e0e980e66bd7114278a"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-30.84.zip",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-30.84.zip",
+      "git_blob": "375bc198a48196364b9dffabf4572a60afea313b"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-30.84.zip.sha256",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-30.84.zip.sha256",
+      "git_blob": "15c138021d6cb4fccc80be55546b280fdb6ad053"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-30.85.zip",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-30.85.zip",
+      "git_blob": "3d923cb34356f00b628983076fed637ea4f41526"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-30.85.zip.sha256",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-30.85.zip.sha256",
+      "git_blob": "328cc7c011a1ef5c3b6860e934f4b547c971df21"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-30.86.zip",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-30.86.zip",
+      "git_blob": "236b84201fa1a0ba99eda1675b25e141a8eeca32"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-30.86.zip.sha256",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-30.86.zip.sha256",
+      "git_blob": "6e1617e5eab98d27cbe220e214606967d593497b"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-30.87.zip",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-30.87.zip",
+      "git_blob": "b694123c804808d39a75d6d17525384c71360e59"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-30.87.zip.sha256",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-30.87.zip.sha256",
+      "git_blob": "aabc08d37ac5cc834eec02d68defb163de145678"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-30.88.zip",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-30.88.zip",
+      "git_blob": "d1d92bc1cb0725b9d3d231e354c7501140f5e489"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-30.88.zip.sha256",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-30.88.zip.sha256",
+      "git_blob": "a7e21ed3fe640b42b9343c7bbf86469b5c947db4"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-30.89.zip",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-30.89.zip",
+      "git_blob": "3c6e70f095b6abd4aafcc0a32bf37f0dda1e8ed2"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-30.89.zip.sha256",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-30.89.zip.sha256",
+      "git_blob": "e9f11db3d18f47abfd92498c077dfe968edc2854"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-30.90.zip",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-30.90.zip",
+      "git_blob": "fa69c4475ff8a17c95146bed28917a376a3e80e9"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-30.90.zip.sha256",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-30.90.zip.sha256",
+      "git_blob": "97331aa91ec4bad0eec2671f83f9184c2a30cb07"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-30.91.zip",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-30.91.zip",
+      "git_blob": "ae73128f332e532e9989cd547016cf0a2760d9d6"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-30.91.zip.sha256",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-30.91.zip.sha256",
+      "git_blob": "9d9bb75513846c6691d527ce5248ce0602d8a0ff"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-30.92.zip",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-30.92.zip",
+      "git_blob": "c11706fb111e96a38db56d586db2621812afd6dc"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-30.92.zip.sha256",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-30.92.zip.sha256",
+      "git_blob": "a0c4015c86530aba5e5606fd03de80ad88cd0a64"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-30.93.zip",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-30.93.zip",
+      "git_blob": "f1c06c79a254b7ae79cb7b47ca297b3301930e05"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-30.93.zip.sha256",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-30.93.zip.sha256",
+      "git_blob": "204a84c8410d90ef6006e7456e7a66be4e1ab2ad"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-30.94.zip",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-30.94.zip",
+      "git_blob": "b91e7127f77b1eba5df08b36fead8a6eda2b613e"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-30.94.zip.sha256",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-30.94.zip.sha256",
+      "git_blob": "bd1f079866286e3d395c8d3dbe4e9bdc5bb39760"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-30.95.zip",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-30.95.zip",
+      "git_blob": "736b7985489d56a8d1ced30528c7464b4ec7843a"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-30.95.zip.sha256",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-30.95.zip.sha256",
+      "git_blob": "f9e8adca5f2af7d6031725501210ba80899e51d0"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-30.96.zip",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-30.96.zip",
+      "git_blob": "b7235456c3ddf6159a69e8a90c3a78722f854124"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-30.96.zip.sha256",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-30.96.zip.sha256",
+      "git_blob": "a5d15aa5a6d5b394f78e94b4c940bdd35a408fbd"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-30.97.zip",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-30.97.zip",
+      "git_blob": "6ee252b73682bbbd07d1e7119db7a3148e680637"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-30.97.zip.sha256",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-30.97.zip.sha256",
+      "git_blob": "5f7b606e847fd188a9f2b359637504d80c1b2756"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-30.98.zip",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-30.98.zip",
+      "git_blob": "1e13a267a2c4a98e73dbc2590db8b2c555e28877"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-30.98.zip.sha256",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-30.98.zip.sha256",
+      "git_blob": "45254e238397a2bd791fac5186b354e02f7abb1a"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-30.99.zip",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-30.99.zip",
+      "git_blob": "200077f143b90f17c9a9858aac569cba22bcb9bf"
+    },
+    {
+      "old": "klipper-e3-r2d2-UPDATE-R2-2026-11-30.99.zip.sha256",
+      "new": "releases/archiv/update-pakete/klipper-e3-r2d2-UPDATE-R2-2026-11-30.99.zip.sha256",
+      "git_blob": "474d0ee381a8fd3b10af0358ce23e85c030a4b30"
+    },
+    {
+      "old": "micro-peace-lily-6614217-1-26.69-nozzle-0.3mm.zip",
+      "new": "releases/archiv/druckpakete/micro-peace-lily-6614217-1-26.69-nozzle-0.3mm.zip",
+      "git_blob": "cfd678e2376beb3aa80e3ae06a5166a12ca9e577"
+    },
+    {
+      "old": "micro-peace-lily-6614217-1-26.69-nozzle-0.3mm.zip.sha256",
+      "new": "releases/archiv/druckpakete/micro-peace-lily-6614217-1-26.69-nozzle-0.3mm.zip.sha256",
+      "git_blob": "40aa46c96e40f49fdf35996afab5d43c08ad6e88"
+    },
+    {
+      "old": "micro-peace-lily-6614217-1-26.71-nozzle-0.3mm.zip",
+      "new": "releases/archiv/druckpakete/micro-peace-lily-6614217-1-26.71-nozzle-0.3mm.zip",
+      "git_blob": "1570dd7782c943b5b32eaef1d96f4ada50a2d0b4"
+    },
+    {
+      "old": "micro-peace-lily-6614217-1-26.71-nozzle-0.3mm.zip.sha256",
+      "new": "releases/archiv/druckpakete/micro-peace-lily-6614217-1-26.71-nozzle-0.3mm.zip.sha256",
+      "git_blob": "461f058fc271aaa6b7bf0201f1c8cd87f19b594a"
+    }
+  ]
+}

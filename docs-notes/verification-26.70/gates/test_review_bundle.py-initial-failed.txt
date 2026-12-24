@@ -1,0 +1,19 @@
+test_ignored_upload_and_archive_are_not_in_source_list (__main__.BundleTests.test_ignored_upload_and_archive_are_not_in_source_list) ... ok
+test_reproducible_archive_and_manifest_mutation (__main__.BundleTests.test_reproducible_archive_and_manifest_mutation) ... FAIL
+test_root_delivery_archives_excluded_without_losing_sources_or_fixtures (__main__.BundleTests.test_root_delivery_archives_excluded_without_losing_sources_or_fixtures) ... ok
+
+======================================================================
+FAIL: test_reproducible_archive_and_manifest_mutation (__main__.BundleTests.test_reproducible_archive_and_manifest_mutation)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/onMachineDesignStudio/tools/test_review_bundle.py", line 20, in test_reproducible_archive_and_manifest_mutation
+    self.assertEqual(hashlib.sha256(first.read_bytes()).hexdigest(), hashlib.sha256(second.read_bytes()).hexdigest())
+AssertionError: '4dc510f0f6feb9ef2d5804b6a97e5bf37ee748d7170e88580624d77171eb0cdc' != '2d962a1a2ad23c47e7d94350afac6a9ecef805af9477c305280cc02385de69a7'
+- 4dc510f0f6feb9ef2d5804b6a97e5bf37ee748d7170e88580624d77171eb0cdc
++ 2d962a1a2ad23c47e7d94350afac6a9ecef805af9477c305280cc02385de69a7
+
+
+----------------------------------------------------------------------
+Ran 3 tests in 15.343s
+
+FAILED (failures=1)

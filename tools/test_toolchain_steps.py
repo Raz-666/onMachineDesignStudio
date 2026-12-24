@@ -97,6 +97,73 @@ class SystemAdapterTests(unittest.TestCase):
                 continue
             self.assertIn(tool, menu)
 
+    def test_relocate_refuses_competing_destination_without_overwriting(self):
+        engine_out = os.path.join(self.base, 'engine.gcode')
+        dest = os.path.join(self.base, 'competing.gcode')
+        with open(engine_out, 'w') as f: f.write('engine')
+        with open(dest, 'w') as f: f.write('other writer')
+        with self.assertRaises(FileExistsError):
+            toolchain_steps._relocate(engine_out, dest)
+        with open(dest) as f: self.assertEqual('other writer', f.read())
+        with open(engine_out) as f: self.assertEqual('engine', f.read())
+
+    def test_texture_engine_loads_even_when_active_postprocessor_is_injected(self):
+        old_pp, old_tex = toolchain_steps._PP, toolchain_steps._TEX
+        try:
+            import r2_postproc
+            toolchain_steps._PP = r2_postproc
+            toolchain_steps._TEX = None
+            pp, texture = toolchain_steps._engines()
+            self.assertIs(pp, r2_postproc)
+            self.assertTrue(callable(texture.apply_texture))
+        finally:
+            toolchain_steps._PP, toolchain_steps._TEX = old_pp, old_tex
+
+    def test_scale_chain_preserves_zero_mid_position(self):
+        from unittest.mock import patch
+        import r2_postproc
+        captured = {}
+        def fake_scale(src, **kwargs):
+            captured.update(kwargs)
+            path = os.path.join(kwargs['out_dir'], 'engine.gcode')
+            with open(path, 'w') as f: f.write('output')
+            return path, {}
+        with patch.object(toolchain_steps, '_engines', return_value=(r2_postproc, None)), \
+             patch.object(r2_postproc, 'apply_scale', side_effect=fake_scale):
+            runner = toolchain_steps.system_step_runner(
+                'scale', {'x': 100, 'y': 100, 'mid_x': 150, 'mid_pos': 0},
+                bed=(0, 0, 220, 220))
+            runner({}, self.input_path, os.path.join(self.base, 'out.gcode'))
+        self.assertEqual(0, captured['scale_xy_mid_pos'])
+        self.assertEqual(1.5, captured['scale_xy_mid_x'])
+
+    def test_blank_both_produces_two_valid_branch_outputs(self):
+        plan=self._plan([{'tool':'mold_blank','params':{'part':'BOTH',
+            'shape':'MEDALLION','dia':20,'thick':4,'wall':5,'pocket_t':0}}])
+        workspace=os.path.join(self.base,'branches');os.mkdir(workspace)
+        outputs=toolchain_steps.run_branching_chain(plan,workspace,self.input_path,
+                                                    bed=(0,0,220,220))
+        self.assertEqual(2,len(outputs))
+        self.assertTrue(all(os.path.isfile(p) for p in outputs))
+        self.assertTrue(all(toolchain.default_validator(p) is None for p in outputs))
+
+    def test_mold_sector_parameters_and_all_results_forwarded(self):
+        from unittest.mock import patch
+        import r2_postproc
+        calls=[]
+        def fake_mold(src, **kw):
+            calls.append(kw)
+            for name in ('first.gcode','second.gcode','third.gcode'):
+                with open(os.path.join(kw['out_dir'],name),'w') as f: f.write('G1 X1 Y1 E1\n')
+            return os.path.join(kw['out_dir'],'first.gcode'), {'files':['first.gcode','second.gcode','third.gcode']}
+        plan=self._plan([{'tool':'mold','params':{'part':'TOP','sectors':1}}])
+        workspace=os.path.join(self.base,'branches');os.mkdir(workspace)
+        with patch.object(toolchain_steps,'_engines',return_value=(r2_postproc,None)), \
+             patch.object(r2_postproc,'make_mold',side_effect=fake_mold):
+            outputs=toolchain_steps.run_branching_chain(plan,workspace,self.input_path,bed=(0,0,220,220))
+        self.assertEqual(1,calls[0]['sectors'])
+        self.assertEqual(3,len(outputs))
+
     def test_unknown_tool_has_no_adapter(self):
         with self.assertRaises(ValueError):
             toolchain_steps.system_step_runner('unknown_tool', {})
@@ -126,16 +193,16 @@ class SystemAdapterTests(unittest.TestCase):
         with open(self.input_path, 'rb') as handle:   # Quelle unangetastet
             self.assertEqual(handle.read(), _before)
 
-    def test_mold_both_refused_in_chains(self):
+    def test_mold_both_allowed_for_branching_not_linear_adapter(self):
         """part=BOTH (2 Dateien) lehnt schon die Preset-Validierung ab -
         der Enum kennt nur TOP/BOTTOM; der Adapter prueft doppelt."""
         preset = {'schema': toolchain.SCHEMA, 'name': 'Mold BOTH',
                   'steps': [{'tool': 'mold',
                              'params': {'part': 'BOTH'}}]}
         ok, errors = toolchain.validate_preset(preset)
-        self.assertFalse(ok)
-        self.assertTrue(any('"part"' in e and 'enum' in e for e in errors),
-                        errors)
+        self.assertTrue(ok, errors)
+        # The legacy single-output adapter still refuses a multi-output call;
+        # the actual queue dispatches it through run_branching_chain instead.
         runner = toolchain_steps.system_step_runner(
             'mold', {'part': 'BOTH'})
         with self.assertRaises(ValueError) as ctx:
@@ -167,16 +234,16 @@ class SystemAdapterTests(unittest.TestCase):
         # der Relief-Sitz: der Boss druckt zentral ueber dem Bett-Zentrum
         self.assertIn(';LAYER_CHANGE', body)
 
-    def test_mold_blank_both_and_sectors_refused_in_chains(self):
+    def test_mold_blank_both_and_sectors_allowed_for_branching(self):
         """part=BOTH und sectors>0 bleiben in Ketten gesperrt (Stueck-
         bzw. Zwei-Dateien-Semantik) - Enum vorab, Adapter doppelt."""
         preset = {'schema': toolchain.SCHEMA, 'name': 'Blank BOTH',
                   'steps': [{'tool': 'mold_blank',
                              'params': {'part': 'BOTH'}}]}
         ok, errors = toolchain.validate_preset(preset)
-        self.assertFalse(ok)
-        self.assertTrue(any('"part"' in e and 'enum' in e for e in errors),
-                        errors)
+        self.assertTrue(ok, errors)
+        # The legacy single-output adapter still refuses a multi-output call;
+        # the actual queue dispatches it through run_branching_chain instead.
         runner = toolchain_steps.system_step_runner(
             'mold_blank', {'part': 'BOTH'})
         with self.assertRaises(ValueError) as ctx:
@@ -217,6 +284,17 @@ class SystemAdapterTests(unittest.TestCase):
         self.assertIn('G1', body)
         # Ausgabe ist ein echte Range-Extrakt: PRINT_END der Range-Engine.
         self.assertIn('R2-RANGE', body)
+
+    def test_zero_and_fractional_twist_work_as_repeated_chain_steps(self):
+        plan=self._plan([{'tool':'twist','params':{'deg':0}},
+                         {'tool':'twist','params':{'deg':.25}},
+                         {'tool':'twist','params':{'deg':0}}])
+        report=self._run(plan)
+        self.assertTrue(report['ok'],report['error'])
+        self.assertEqual(['success']*3,[step['state'] for step in report['steps']])
+        self.assertEqual(2,len(report['temp_deleted']))
+        with open(report['final_output'],encoding='utf-8') as stream:
+            self.assertIn('0.25 deg',stream.read())
 
     def test_full_chain_range_scale_twist(self):
         plan = self._plan([
@@ -281,15 +359,13 @@ class SystemAdapterTests(unittest.TestCase):
     def test_engine_guard_error_fails_the_chain_traceably(self):
         """Engine-Guard-Fehler wird zum fehlgeschlagenen Schritt mit
         Ursache im Bericht; Stufe 2 bleibt queued. Nebenerkenntnis
-        (verhalten wie geliefert, nicht geraten): make_range klemmt 'end'
-        auf die echte Schichtzahl der Datei — end=99 auf 6 Schichten
-        druckt 2..6; nur ein dadurch leeres Fenster (end <= start) ist
-        ein Fehler mit Klartext-Ursache."""
+        Das Range-Gate verweigert inzwischen ein Ende jenseits der
+        erkannten Schichtzahl statt den Bereich stillschweigend zu klemmen."""
         short_input = os.path.join(self.base, 'kurz.gcode')
         with open(short_input, 'w', encoding='utf-8') as handle:
             handle.write(layered_fixture(total_layers=2))
         plan = self._plan([
-            {'tool': 'range', 'params': {'start': 2, 'end': 3}},
+            {'tool': 'range', 'params': {'start': 3, 'end': 4}},
             {'tool': 'scale', 'params': {'x': 100, 'y': 100}},
         ], name='kurz.gcode')
         report = self._run(plan, input_path=short_input)
@@ -297,7 +373,7 @@ class SystemAdapterTests(unittest.TestCase):
         self.assertEqual(report['state'], 'failed')
         self.assertEqual([r['state'] for r in report['steps']],
                          ['failed', 'queued'])
-        self.assertIn('LAYERS', report['error'].upper())
+        self.assertIn('RANGE END 4 EXCEEDS DETECTED LAYER COUNT 2', report['error'].upper())
         # und der Gegenbeweis: dieselbe Kette auf der 6-Schicht-Datei
         # (end=3 passt) laeuft durch
         plan_ok = self._plan([
@@ -490,8 +566,7 @@ class SystemWiringTests(unittest.TestCase):
 
     def test_macro_and_lcd_and_pick_wired(self):
         macro = self._read('macros', '17_generator.cfg')
-        self.assertIn('SAVE_VARIABLE VARIABLE=toolchain_nonce '
-                      'VALUE={sv.toolchain_nonce|default(0)|int + 1}', macro)
+        self.assertIn('_GEN_QUEUE_INTAKE KIND=toolchain SOURCE=', macro)
         self.assertIn('_GEN_GO KEY=toolchain', macro)
         lcd = self._read('menus', 'lcd_menues.cfg')
         self.assertIn('[menu __main __preprint __mods __toolchain __go]',
@@ -548,3 +623,56 @@ class SystemWiringTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main(verbosity=2)
+
+class RealIndependentMoldPlates(unittest.TestCase):
+    def test_vsplit_auto_remains_vertical_when_each_side_is_run_independently(self):
+        import tempfile
+        from pathlib import Path
+        from r290_vsplit_check import write_cyl
+        with tempfile.TemporaryDirectory() as data:
+            source=write_cyl(data,'cyl.gcode');params={'part':'BOTH','plane':'AUTO','sectors':0}
+            plan=toolchain_steps.system_step_runner('mold',params,bed=(0,-3,244,238),plan_only=True)
+            self.assertEqual(2,plan({},source,str(Path(data)/'unused.gcode'))['plate_count'])
+            for index,side in enumerate(('LEFT','RIGHT')):
+                folder=Path(data)/str(index);folder.mkdir();dest=folder/'result.gcode'
+                toolchain_steps.system_step_runner('mold',params,bed=(0,-3,244,238),plate_index=index)({},source,str(dest))
+                with dest.open() as stream:head=''.join(stream.readline() for _ in range(20))
+                self.assertIn('R290 VSPLIT '+side+' PLATE',head)
+                self.assertEqual([dest],list(folder.iterdir()))
+
+    def test_real_sector_plate_selection_for_mold_and_blank(self):
+        import math,tempfile
+        from pathlib import Path
+        from r271_mold_check import write_shape
+        with tempfile.TemporaryDirectory() as data:
+            source=write_shape(data,'m.gcode',lambda z: 5 if z<8 else 5+10*math.sin(math.pi*min(1.,(z-8)/8)))
+            requests=[('mold',{'part':'BOTH','plane':'OFF','zoff':0,'sectors':1}),
+                      ('mold_blank',{'part':'BOTH','shape':'MEDALLION','dia':40,'thick':8,'pocket_t':0,'plane':'OFF','sectors':1})]
+            for tool,params in requests:
+                folder=Path(data)/tool;folder.mkdir()
+                info=toolchain_steps.system_step_runner(tool,params,bed=(0,-3,244,238),plan_only=True)({},source,str(folder/'plan.gcode'))
+                self.assertEqual(3,info['plate_count'])
+                output=folder/'result.gcode'
+                toolchain_steps.system_step_runner(tool,params,bed=(0,-3,244,238),plate_index=1)({},source,str(output))
+                self.assertGreater(output.stat().st_size,100)
+                self.assertFalse(list(folder.glob('*Form*.gcode')))
+
+    def test_forced_vsplit_is_forwarded_and_kept_for_selected_plates(self):
+        from unittest.mock import patch
+        import r2_postproc
+        seen=[]
+        def mold(src,**kwargs):
+            seen.append(kwargs)
+            if kwargs['plan_only']:return None,{'plate_count':2}
+            import os
+            path=os.path.join(kwargs['out_dir'],'plate.gcode')
+            with open(path,'w') as f:f.write('G1 X1 Y1 E1\n')
+            return path,{'files':['plate.gcode']}
+        import tempfile,os
+        with tempfile.TemporaryDirectory() as folder,patch.object(toolchain_steps,'_engines',return_value=(r2_postproc,None)),patch.object(r2_postproc,'make_mold',side_effect=mold):
+            source=os.path.join(folder,'src.gcode');open(source,'w').write('G1 X1 E1\n')
+            params={'part':'BOTH','layout':'VSPLIT'}
+            toolchain_steps.system_step_runner('mold',params,plan_only=True)({},source,os.path.join(folder,'plan.gcode'))
+            toolchain_steps.system_step_runner('mold',params,plate_index=1)({},source,os.path.join(folder,'result.gcode'))
+            self.assertEqual(['VSPLIT','VSPLIT'],[x['layout'] for x in seen])
+            self.assertEqual([None,1],[x['plate_index'] for x in seen])

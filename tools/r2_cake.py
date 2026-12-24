@@ -196,7 +196,7 @@ def _rewrite_metadata_line(line, n_layers, used_types):
     return line
 
 
-def _finalize_atomic(body_tmp, dst_path, meta_line, n_layers, used_types):
+def _finalize_atomic(body_tmp, dst_path, meta_line, n_layers, used_types, tick=None, stage=False):
     """Stream body_tmp into dst_path atomically with patched layer metadata."""
     out_dir = os.path.dirname(os.path.abspath(dst_path))
     fd, final_tmp = tempfile.mkstemp(prefix='.r2cake_', suffix='.tmp',
@@ -205,6 +205,8 @@ def _finalize_atomic(body_tmp, dst_path, meta_line, n_layers, used_types):
         with os.fdopen(fd, 'w', encoding='utf-8') as out, \
                 open(body_tmp, 'r', encoding='utf-8', errors='replace') as inp:
             for idx, raw in enumerate(inp):
+                if tick and idx % 512 == 0:
+                    tick()
                 if idx == 3 and meta_line:
                     out.write(meta_line)
                 if raw.endswith('\n'):
@@ -215,8 +217,26 @@ def _finalize_atomic(body_tmp, dst_path, meta_line, n_layers, used_types):
                         raw, n_layers, used_types))
             out.flush()
             os.fsync(out.fileno())
-        os.replace(final_tmp, dst_path)
-    except Exception:
+        if stage:
+            return final_tmp
+        # Never replace an existing file if another writer claimed the name
+        # after the initial check. Publish the completed temp inode atomically
+        # and follow the common B-collision naming convention.
+        from r2_output_names import b_suffix
+        candidate = dst_path
+        if tick:
+            tick()
+        for _ in range(10000):
+            try:
+                os.link(final_tmp, candidate, follow_symlinks=False)
+                break
+            except FileExistsError:
+                candidate = os.path.join(out_dir, b_suffix(os.path.basename(candidate)))
+        else:
+            raise FileExistsError('cake: output variants exhausted')
+        os.unlink(final_tmp)
+        return candidate
+    except BaseException:
         try:
             os.unlink(final_tmp)
         except OSError:
@@ -238,7 +258,7 @@ def _iter_source_pts(src):
     raise NotImplementedError   # kept inline for speed and single state
 
 
-def _scan_geometry(src, w_of, trans=None):
+def _scan_geometry(src, w_of, trans=None, tick=None):
     """Scan source moves honoring G90/G91, M82/M83, G92, sloped Z, and arcs."""
     min_all = [1e9, 1e9, 1e9]
     max_all = [-1e9, -1e9, -1e9]
@@ -292,7 +312,9 @@ def _scan_geometry(src, w_of, trans=None):
                     tb_max[k] = max(tb_max[k], q[k])
 
     with open(src, errors='replace') as fi:
-        for line in fi:
+        for line_no, line in enumerate(fi):
+            if tick and line_no % 512 == 0:
+                tick()
             if lh_hint is None:
                 mh = _LH_MACRO_RE.search(line) or _LH_COMMENT_RE.match(line)
                 if mh:
@@ -392,7 +414,7 @@ def _scan_geometry(src, w_of, trans=None):
 
 
 def cut_cake(src, out_dir=None, yaw=0.0, pitch=0.0, roll=0.0, z_offset=0.0,
-             part='BOTH', reorient=False, bed=None):
+             part='BOTH', reorient=False, bed=None, tick=None):
     """Returns (paths, info). paths = list of the written files."""
     part = str(part).upper()
     if part not in ('UPPER', 'LOWER', 'BOTH'):
@@ -453,14 +475,14 @@ def cut_cake(src, out_dir=None, yaw=0.0, pitch=0.0, roll=0.0, z_offset=0.0,
     # ---- pass 1: bbox of everything / upper / lower + transformed upper -
     (min_all, max_all, min_up, max_up, min_lo, max_lo,
      tb_min, tb_max, lh) = _scan_geometry(
-        src, w_of, trans=trans if want_up else None)
+        src, w_of, trans=trans if want_up else None, tick=tick)
 
     if min_all[0] > max_all[0]:
         raise ValueError('no moves with X/Y in %s - nothing to cut' % base)
-    if min_up[2] > max_up[2]:
+    if want_up and min_up[2] > max_up[2]:
         raise ValueError('the plane is below the whole object - there is no '
                          'UPPER part (lower the Z offset or tilt)')
-    if min_lo[2] > max_lo[2]:
+    if want_lo and min_lo[2] > max_lo[2]:
         raise ValueError('the plane is above the whole object - there is no '
                          'LOWER part (raise the Z offset or tilt)')
 
@@ -489,11 +511,11 @@ def cut_cake(src, out_dir=None, yaw=0.0, pitch=0.0, roll=0.0, z_offset=0.0,
 
     # ---- pass 2: write the parts to streaming temp files, finalize atomic
     def fname(tag):
-        f = '%s_CUT-%s.gcode' % (stem, tag)
-        k = 2
+        # 26.37 NAMING: CutU/CutL marker right after the base, B on collision
+        from r2_output_names import insert_marker, b_suffix
+        f = insert_marker(stem, 'Cut%s' % tag) + '.gcode'
         while os.path.exists(os.path.join(out_dir, f)):
-            f = '%s_CUT-%s_%d.gcode' % (stem, tag, k)
-            k += 1
+            f = b_suffix(f)
         return f
 
     dst_up = os.path.abspath(os.path.join(out_dir, fname('U'))) if want_up else None
@@ -501,6 +523,7 @@ def cut_cake(src, out_dir=None, yaw=0.0, pitch=0.0, roll=0.0, z_offset=0.0,
     paths = [p for p in (dst_up, dst_lo) if p]
 
     tmp_up = tmp_lo = None
+    staged = []
     fo_up = fo_lo = None
     try:
         if want_up:
@@ -727,7 +750,9 @@ def cut_cake(src, out_dir=None, yaw=0.0, pitch=0.0, roll=0.0, z_offset=0.0,
                         segs_up += 1
 
         with open(src, errors='replace') as fi:
-            for line in fi:
+            for line_no, line in enumerate(fi):
+                if tick and line_no % 512 == 0:
+                    tick()
                 ls = line.rstrip('\r\n')
                 if _is_stale_layer_line(ls):
                     continue
@@ -927,13 +952,19 @@ def cut_cake(src, out_dir=None, yaw=0.0, pitch=0.0, roll=0.0, z_offset=0.0,
         if want_up:
             meta_u = ('; R2-CAKE: PART=UPPER LAYERS=%d LAYER_HEIGHT=%.3f\n'
                       % (st['U']['layers'], lh))
-            _finalize_atomic(tmp_up, dst_up, meta_u,
-                             st['U']['layers'], st['U']['types'])
+            staged.append((_finalize_atomic(tmp_up, dst_up, meta_u,
+                                      st['U']['layers'], st['U']['types'], tick=tick, stage=True), dst_up))
         if want_lo:
             meta_l = ('; R2-CAKE: PART=LOWER LAYERS=%d LAYER_HEIGHT=%.3f\n'
                       % (st['L']['layers'], lh))
-            _finalize_atomic(tmp_lo, dst_lo, meta_l,
-                             st['L']['layers'], st['L']['types'])
+            staged.append((_finalize_atomic(tmp_lo, dst_lo, meta_l,
+                                      st['L']['layers'], st['L']['types'], tick=tick, stage=True), dst_lo))
+        from r2_output_group import publish_group
+        from r2_output_names import b_suffix
+        published = publish_group(staged, collision=lambda p: os.path.join(
+            os.path.dirname(p), b_suffix(os.path.basename(p))), tick=tick)
+        dst_up = published.pop(0) if want_up else None
+        dst_lo = published.pop(0) if want_lo else None
     finally:
         for fo in (fo_up, fo_lo):
             if fo is not None:
@@ -941,13 +972,14 @@ def cut_cake(src, out_dir=None, yaw=0.0, pitch=0.0, roll=0.0, z_offset=0.0,
                     fo.close()
                 except OSError:
                     pass
-        for tp in (tmp_up, tmp_lo):
+        for tp in (tmp_up, tmp_lo, *(p for p, _ in staged)):
             if tp is not None and os.path.exists(tp):
                 try:
                     os.unlink(tp)
                 except OSError:
                     pass
 
+    paths = [p for p in (dst_up, dst_lo) if p]
     info = {'file': [os.path.basename(p) for p in paths],
             'src': base, 'yaw': yaw, 'pitch': pitch, 'roll': roll,
             'z_offset': z_offset, 'normal': n, 'part': part,

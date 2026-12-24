@@ -1,0 +1,1 @@
+PASS classification only: 30093 production Shapely1.8 BLOCKED both baseline and new; actual24866 Shapely1.8 PASS. Not all compatibility jobs pass.

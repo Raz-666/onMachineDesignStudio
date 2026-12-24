@@ -1,0 +1,13 @@
+.................F.......
+======================================================================
+FAIL: test_actual_byte_checker_uses_independent_corner_audit_and_final_maximum (__main__.RetryAndPublication.test_actual_byte_checker_uses_independent_corner_audit_and_final_maximum)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/onMachineDesignStudio/tools/test_release71_bricks_material_cells.py", line 215, in test_actual_byte_checker_uses_independent_corner_audit_and_final_maximum
+    self.assertGreater(audit.call_args.kwargs['work'],0)
+AssertionError: 0 not greater than 0
+
+----------------------------------------------------------------------
+Ran 25 tests in 0.161s
+
+FAILED (failures=1)

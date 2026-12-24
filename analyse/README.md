@@ -1,3 +1,13 @@
+> **Quellenstatus 18.12.2026:** Die folgenden Aussagen über nicht versionierte
+> Übergabequellen/Klipperdateien sind historisch und für diesen Checkout teilweise
+> überholt. Einige Dateien sind getrackt; acht Manifestdateien fehlen und vier
+> stimmen nicht mit `uebergabe-quellen/SHA256SUMS` überein. Details und sicherer
+> Umgang: [Agentenübergabe](../docs-notes/AGENTEN-UEBERGABE-2026-12-18.md),
+> aktuelle Aufgaben: [zentrale Übersicht](../docs-notes/AKTUELLE-AUFGABEN.md).
+
+> Aktueller Aufgabenstatus nach .96: [konsolidierte Sicht](../docs-notes/AKTUELLE-AUFGABEN.md).
+> Die nachfolgenden Analyse-/Branchstaende sind historische Belege.
+
 # Analyse-Unterlagen
 
 Aktueller Einstieg: [Release-Gap-Matrix](RELEASE-GAP-MATRIX.md) gegen `origin/main` `8ea17fc` (17.11.2026). Der [Gesamtbericht und die Entscheidungsvorlage](GESAMTBERICHT-UND-ENTSCHEIDUNGSVORLAGE.md) sind ein historischer Snapshot vor den späteren Merge-PRs; Detail- und Weiterarbeitsberichte sind gemäß ihren Commit-Ständen zu lesen. Weitere Dispositionen, Proben und Testprotokolle liegen in diesem Verzeichnis. Diese Analyse erteilt keine Freigabe für Produktänderungen oder Druckerbewegungen.

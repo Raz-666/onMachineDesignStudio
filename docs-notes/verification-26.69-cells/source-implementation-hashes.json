@@ -1,0 +1,10 @@
+{
+  "tools/r2_bricks_gcode.py": "691dbcc02027947740c7b89dae4908b7771ff3309cda42fb239890e3f454438a",
+  "tools/r2_bricks_orientation.py": "44763b8c408dbf9a3502fe81832e914e44720950322edb09d5257199afc3a25f",
+  "tools/r2_bricks_seams.py": "a51dd418ace52d1d5714b8b49f273c46807a9de8a2903eb967f9dc8b5c4d527c",
+  "tools/r2_bricks_source_check.py": "ec39d3fd29abd703fd263621bb733bd4aa97fdb5bfd0366b0b70031fe4bd5d1e",
+  "tools/r2_bricks_source_field.py": "d62fd5871e67801629eced081b411f7ccdbcedbf77f98084d7bf60906a7f4fcf",
+  "tools/r2_bricks_corner_audit.py": "745cfa6dc27ae36609e2996ed9d38911a659d3c6ea7830c49feaa11a402c6755",
+  "tools/r2_bricks_material_cells.py": "a727fb94d33760d96c4ef8f9e41188e7a366acabefa626abf575513feb3f278b",
+  "tools/test_release71_bricks_material_cells.py": "3adf5aa71c5271d4b98e9ca7ccb2a7a65d4d7aa489c7f148761a20e7e7c7ab2b"
+}

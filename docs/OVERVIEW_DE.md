@@ -75,7 +75,7 @@ Die Tools-Menüs und der Postprozessor können laut Projektunterlagen G-Code fü
 
 - **Layer-Range:** Ausschnitt eines bestehenden Drucks; optionale Boden-/Deckschichten, Brim und zentrierte Löcher.
 - **Labels:** Textplatten, mehrere Schriftstile, Loch-/Layoutoptionen und optionaler Farbwechsel.
-- **Plotter:** PNG/JPEG/SVG/Vektor-PDF/TXT in Stift-G-Code; Zeichen-/Punktmodi, Skalierung, Position und Stiftversatz.
+- **Plotter:** PNG/JPEG/SVG/Vektor-PDF/TXT in Stift-G-Code; Zeichen-/Punktmodi, optional adaptive einfarbige Rasterkonturen, Skalierung, Position und Stiftversatz. Vorschau und Geräteprüfung bleiben erforderlich.
 - **Lithophane** und **ColorPic:** Bild-zu-Relief bzw. mehrfarbige gestufte Bildausgabe mit dazugehörigen Druckabläufen.
 - **Frames/Display Cases:** Rahmen, Rückplatte, Stand, Aufhängung und unterschiedliche Verschlüsse.
 - **Kabelbinder:** klassische Einweg- und wiederverwendbare LOOP-Varianten.

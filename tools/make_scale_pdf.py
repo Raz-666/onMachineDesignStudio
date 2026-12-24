@@ -738,6 +738,8 @@ def build_pdf(out_pdf):
 
 
 if __name__ == '__main__':
-    target = os.path.join(REPO, 'SCALE.pdf')
-    build_pdf(target)
-    print('Wrote %s (%d bytes)' % (target, os.path.getsize(target)))
+    # The historical illustrated manuscript above describes a superseded
+    # direction-dependent extrusion model. Generate the maintained guide.
+    from make_scale_quickguide import build
+    build()
+    print('Wrote %s' % os.path.join(REPO, 'SCALE.pdf'))

@@ -1,0 +1,29 @@
+{
+  "file": "32607_fixed.stl",
+  "sha256": "578ded85a15f3794543099ab6e98fa0308d5b7ef283b75fcb4be429581a6b0ef",
+  "audit": {
+    "triangles": 2920,
+    "bbox": [
+      [
+        -7.520000457763672,
+        -7.1590399742126465,
+        2.384185791015625e-07
+      ],
+      [
+        7.520000457763672,
+        7.1590399742126465,
+        4.794752597808838
+      ]
+    ],
+    "signed_volume": 211.66099630620064,
+    "degenerate_faces": 0,
+    "normal_errors": 2920,
+    "duplicate_faces": 0,
+    "boundary_edges": 0,
+    "nonmanifold_edges": 0,
+    "winding_errors": 0,
+    "vertex_connected_components": 1,
+    "self_intersections": "not checked",
+    "units": "mm (caller convention)"
+  }
+}

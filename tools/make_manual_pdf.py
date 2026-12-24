@@ -450,7 +450,7 @@ def _font_lines(m, text, fname, x0, base, cap_px, stroke=0.8, col=None):
 
 def d_file_flow():
     d = Drawing(480, 205)
-    d.add(String(240, 195, 'Every file gets intercepted — the flow from upload to print', fontName='DVSB', fontSize=9.5, textAnchor='middle', fillColor=BLUE))
+    d.add(String(240, 195, 'Intended flow from upload to print — check each file', fontName='DVSB', fontSize=9.5, textAnchor='middle', fillColor=BLUE))
     def box(x, y, w, h, t1, t2='', c=BLUE, fs=7.2):
         d.add(Rect(x, y, w, h, rx=5, fill=1, stroke=0, fillColor=c))
         d.add(String(x + w / 2, y + h / 2 + (2.4 if t2 else 0), t1, fontName='DVSB', fontSize=fs, textAnchor='middle', fillColor=colors.white))
@@ -1270,20 +1270,20 @@ chapter('1','Safety first — fire &amp; hardware',
 
 chapter('2','The system in five minutes',
   CENT(d_state_machine()),CAP("The mode state machine — the watcher re-syncs it from printer.print_stats every second"),
-  H2('One idea: every file gets intercepted'),
-  P("A small Python service watches the gcodes folder and enriches every arriving file; the macro layer catches "
-    "every print start and holds it until you have decided how it should run. Between the two, the printer always "
-    "knows what a file contains — material, layers, features, speeds — and can take over any parameter without "
-    "re-slicing. This is also why the SAME file prints in a different material: load another preset, start AS LEGACY."),
+  H2('The intended file-to-print flow'),
+  P("A Python service watches eligible G-code and can add markers and file information. The start macros "
+    "provide a decision dialog on supported paths. Coverage of all file types and start paths is not proven: "
+    "check the selected file, detected features and start mode before printing. Offline tests are not a "
+    "physical printer or firmware approval."),
   TBL(['Tool','What it does','When it runs'],[
-   ['r2_postproc.py','THE interceptor: tags every new G-code (LAYER_MARK, APPLY_TYPE, _FILE_INFO with measured '
+   ['r2_postproc.py','The watcher tags eligible G-code (LAYER_MARK, APPLY_TYPE, _FILE_INFO with measured '
     'per-feature speeds/accels), contains the generators (Range, Labels, towers, bridging, resonance) and the '
     'plot converters (PNG/JPEG/SVG/PDF/TXT)','continuously (service, 1 s)'],
    ['make_label_fonts.py','builds the label fonts baked into r2_postproc.py (SMOOTH, MONO, COND, NARROW, CAPS)','build time only'],
    ['macro_render_test.py / config_validator.py / r81_golden_check.py','the test battery the package is built against','after edits'],
   ],[34*mm,100*mm,26*mm]),
-  P("Files are never destroyed: tagging rewrites a file once when it arrives (already-tagged files skip); "
-    "generators and converters always write NEW files."),
+  P("Tagging can rewrite an eligible file in place; keep verified backups. Already-tagged files may skip. "
+    "Generator and conversion outputs have their own publication rules; verify their destinations."),
   H2('The watcher (macro side, 1-second heartbeat)'),
   *B('catches prints started WITHOUT PRINT_START (legacy files) and activates overrides + live tuning',
      'counts layers via Z when the file has no LAYER_MARK markers (and in AS LEGACY mode)',
@@ -1343,7 +1343,7 @@ chapter('3','From file to print — the daily workflow',
   TBL(['Entry','Contents'],[
    ['Offset X/Y/Z','SET_GCODE_OFFSET X/Y/Z at the very top: 0.1 mm steps + fine rows 0.05 mm (halved), realtime (MOVE=1)'],
    ['File info','pure information: full slicer summary + measured values + temps (material preset fallback for generated files) + 16 feature activator rows - OW [on] 60mm/s SAPF style, the markers >/* say what a press does'],
-   ['Fixes','everything that REWRITES the file, one self-explaining menu: retract verdict + Retract fix + RetFix ON/OFF + Vol->mm + Segment fix + flow cap (Cap + Fix) + travel (speed/TAcc/Fix)'],
+   ['Fixes','Retract, Vol->mm, Segment, flow cap, Travel, Quality and Speed queue a private source copy. Wait for SAVED. A completed separate result appears in FileFix; the original and held selection stay unchanged. Select the result explicitly. File check is a separate in-place retagging operation.'],
    ['Material','LOAD NOW + all values + Save as preset — active-material edits apply live'],
    ['Temperatures / Velocity','L1/L2 bed+hotend, fan L2 · Velocity: retraction, accel, velocity, MCR, corner, Z-Hop (global PA moved to PA per feat, .104)'],
    ['Features','16 submenus: file original + ON + speed percent + accel per feature'],
@@ -1353,13 +1353,20 @@ chapter('3','From file to print — the daily workflow',
    ['Range/Stop','planned end at layer N + the range generator: From/To, Floor/Top shapes+fills, Fl.hole + Top hole 0-80 mm centered, Brim, Create (ch. 5.1, press 2x)'],
    ['Filament','load / unload / change before the print'],
    ['Plotter','only for plot files, at the END: PEN FILE, pen speed %, Pen Z, Shift X/Y, Reset overrides'],
-   ['Ret verdict','Pre-Print > Fixes > Ret: line - FIX! (Bowden-era retracts override yours, SHOULD fix) / can X.Xmm (optional) / fixed (already rewritten) / fw (slicer G10/G11, generated files too) - the RetFix offer appears only for fix/can; STALE (v4) files show -- until retagged'],
-   ['RETAG','System > File check (2x): upgrades STALE v4 files in place - same markers, new info line (MAXRATE/SEAM/CFG keys/retract verdict), .r2bak backup, 20 per run'],
+   ['Ret verdict','Pre-Print > Fixes > Ret: line - FIX! (Bowden-era retracts override yours, SHOULD fix) / can X.Xmm (optional) / fixed (already rewritten) / fw (slicer G10/G11, generated files too) - the RetFix operation remains available for all verdicts; STALE (v4) files show -- until retagged'],
+   ['RETAG','System > File check (2x): upgrades STALE v4 files in place - same markers, new info line (MAXRATE/SEAM/CFG keys/retract verdict), verified original snapshot, idle only, 20 per run'],
    ['Click pacing','multi-value actions (material, presets, range, fixes) insert ~100ms pauses between disk writes - Pi Zero burst protection; no-ops while printing'],
   ],[34*mm,126*mm]),
+  P("<b>Quality / Speed fixes:</b> these reject unsupported or ambiguous motion before rewriting. "
+    "Quality requires G90 and relative extrusion (M83); Speed requires a safe explicit XY and feed "
+    "move after skipped ironing. Unknown macros, arcs and unsafe retract sequences are rejected. "
+    "Quality uses a line-segment heuristic, not a nozzle or obstacle model. Speed removes travel "
+    "waypoints and may cross obstacles. Stop other writers and do not start printing during a fix: "
+    "the revision check is not an exclusive reservation. Offline tests are not a printer test."),
   P("<b>The golden rule:</b> overrides only apply when they are ON. A stored value without ON never touches the "
     "print; the file rules until you switch something on."),
   H2('3.3a Per-file profiles — the memory of every print'),
+  P('Rate print NO restores the in-memory pre-print overrides and features, not material, drive or Z-hop. Invalid baseline fields reject restore and leave the question pending. While idle with no active or held SD reader, Rate print &gt; Keep current 2x closes it without restoring or creating a copy. Current settings, including partial changes after a failed restore, remain; inspect them before printing. At cancelled or empty print end an invalid baseline is skipped with a warning so the remaining end sequence can proceed.'),
   P("Every legacy-printed file can carry its OWN profile: all pre-print settings (temps, PA, retraction, "
     "motion, flow, fan, ironing, first-layer speed, material, all 16 feature switches + values) plus everything "
     "tuned LIVE during the print. Two slots: <b>pre</b> (saved MANUALLY from Pre-Print > Profiles > This file) "
@@ -1377,8 +1384,14 @@ chapter('3','From file to print — the daily workflow',
   TBL(['Mode','What rules'],[
    ['AS SLICED','the FILE, truly 1:1 — no overrides, no first-layer brake beyond the L1/L2 rules. First-layer rules shape LAYER 1; from layer 2 the file runs 1:1 — only YOUR armed L2 override still wins. Live commands still apply'],
    ['AS LEGACY','takeover with YOUR parameters: overrides ON, mesh + purge, Z layer tracking, sequential handling'],
-   ['CANCEL','aborts cleanly — nothing was heated'],
+   ['CANCEL','requests cancellation; preheat or homing may already have occurred, and error cleanup is not fully verified'],
   ],[30*mm,130*mm]),
+  P("On the SDCARD_PRINT_FILE dialog path, new preheat follows successful file loading, hold and initial homing; "
+    "any earlier heater targets remain. On the fresh M24 dialog path preheat follows the initial intercept. "
+    "A homing failure can leave the homing guard active until its delayed release or restart. "
+    "Other failures can leave targets set or an SD reader held. The latch is volatile and is not "
+    "a persistent recovery mechanism. Inspect the printer, heater targets and selected file before "
+    "starting again. These paths have not been validated on the installed printer."),
   P("How to decide: sliced with this system profile and values as wanted — either mode works. Foreign file, old "
     "profile, or your material preset / feature speeds / first-layer brake should apply — <b>AS LEGACY</b> "
     "(recommended default). Range and label files announce it in their header comment. start_confirm OFF = "
@@ -1411,8 +1424,8 @@ chapter('3','From file to print — the daily workflow',
   P("Why does G-code for other firmware or machines print here at all? Because the system does not "
     "trust the file — it READS it: 12 slicer families' dialects are normalized (layer comments to "
     "LAYER_MARK, feature names to the 16 codes, header to file info), the interceptors translate "
-    "Marlin habits on the fly, PRINT_START/PRINT_END wrap every file in the same choreography. What "
-    "cannot be translated is DETECTED and offered a fix (volumetric E, Bowden retracts)."),
+    "some Marlin commands. PRINT_START/PRINT_END provide the supported choreography; not every file or "
+    "unsupported command is guaranteed to be detected or converted. Inspect unfamiliar G-code."),
   TBL(['Slice it like this','What it unlocks'],[
    [';TYPE: feature comments (slicer default)','the 16 feature overrides + Live Tuning showing the feature printing NOW'],
    ['layer comments (LAYER_CHANGE / LAYER: / CHANGE_LAYER)','layer counting, L1/L2 temps, fan from layer 2, Pause@, Stop@, the Range generator'],
@@ -1486,7 +1499,7 @@ chapter('4','Scenario library — every file type walked through',
      '<b>E — sliced file, started AS LEGACY:</b> takeover on a good file — overrides ON, markers still fire',
      '<b>F — same file, different material:</b> Pre-Print > Material LOAD NOW the PETG preset, start AS LEGACY. '
      'Temps/fan/PA/retraction/flow from the preset, geometry stays the file',
-     '<b>G — printing a RANGE:</b> Pre-Print > Range/Stop: From/To/Floor/Brim, Create — the excerpt auto-selects, '
+     '<b>G — printing a RANGE:</b> Pre-Print > Range/Stop: From/To/Floor/Brim, Create — the excerpt appears in Generated, '
      'start AS LEGACY (ch. 5.1)',
      '<b>H — printing LABELS:</b> Tools > Labels > Text, Settings, Job > Add, Create — start like any file; M600 pause '
      'for color 2 (ch. 5.2)',
@@ -1539,41 +1552,101 @@ chapter('5','The generators: Range, Labels, Plotter, Cable ties, Angles, Lithoph
   P('Active Bricks > Katalog uses paged Rebrickable metadata and recursively resolved LDraw surfaces; '
     'Botanicals is a separate all-source-sets entry. RC Modellbau is separate with its own persistent parts list. '
     'OBJ + BOM export needs two presses and uses the global idle/RAM/cancel queue. One model per unique part/color, '
-    'count in manifest. No auto-print, no substitute geometry, no assembly or printable-support guarantee.'),
-  P('Old native catalogue/figure menu controls below are inactive from .40 and retained only as console/history '
-    'documentation. BrickKit G-code conversion remains separate from original set inventories. '
+    'count in manifest. No auto-print or assembly/printable-support guarantee. Practical alternatives, '
+    'where available, identify requested and substitute parts in the manifest and README; neither original identity nor fit is verified.'),
+  P('The native Bricks, Figure and BrickKit generators are also active alongside the online catalogue. '
+    'BrickKit G-code conversion remains separate from original set inventories. '
     'Private optional key setup in setup.sh/update.sh; manual/opt-in scheduled refresh under System > Kataloge, '
     'automation OFF by default. Complete operating guide: docs-notes/KATALOGE-26.40.md.'),
+  P('In the parts list choose Praxis-GCode twice for on-machine slicing with supports. The update/setup installs '
+    'the pinned slicer and dependencies. PLA, PETG, ABS, ASA and TPU are selectable. Plates are written under '
+    'BricksPractical and appear in the SD file list. Decorations are rendered in the body color and very fine '
+    'features may be lost; remove supports and check fit. Strict-GCode remains available. Catalogue preparation '
+    'is persistent. Remote originals are copied during preparation before individual plate jobs are queued. '
+    'New practical plate jobs slice a private working copy and record its SHA-256 in the G-code; '
+    'it identifies the combined plate STL, not a verified original or physical fit. The extra JSON is '
+    'best effort and can be missing after interruption; older or recovered outputs may not have this marker.'),
+  P('If catalogue metadata is temporarily unavailable, an existing same-number LDraw source may be used '
+    'with its mapping explicitly unverified. If that source is unavailable, the part is retried individually '
+    'instead of being listed as confirmed missing or silently replaced. With a missing API key or permanently absent '
+    'metadata, the practical path can use explicitly labelled alternatives if available. Setup optionally '
+    'downloads a checksum-pinned third-party relationship list into the r2-postproc service user account. '
+    'If switching users requires unavailable noninteractive sudo, setup reports an error. Alternatively run '
+    'python3 tools/r2_part_alternates.py --archive FILE as that user; conflicting files are preserved. '
+    'Only directed P/M/A relations are considered, up to four candidates. Sources must '
+    'actually exist; requested and used IDs, relation and source hash are reported. No relationship download '
+    'occurs during a job. Separate third-party terms apply. These are not verified originals or fit guarantees.'),
+  P('Historical offline Botanical inventories are sourced from Rebrickable (https://rebrickable.com/downloads/). '
+    'They may be outdated; five of 61 indexed entries have no saved inventory. These can still be chosen '
+    'as explicit set requests, not invented parts: SET markers denote unknown inventory, not real part IDs '
+    'or known colors. Mixed request counts include set markers; reports identify them separately. Clear and '
+    'select again to use a later available inventory. When all requested geometry '
+    'is missing or its mapping unresolved, whole jobs may produce an explicitly empty manual file '
+    'containing normal start/purge/end and no parts; no auto-start. New large feed plans produce it only '
+    'after all positions resolve missing, never while waiting, failed or available. Old plans do not change.'),
+  P('LCD: Bricks > Fehlteile anzeigen, also in Botanicals, pages through waiting and missing entries; '
+    'reports distinguish missing geometry, unresolved mappings and processing errors. Display receipts are reconciled again in idle after storage errors or restart. Bricks > Katalog > Jobs lets you set the '
+    'free RAM reserve for practical slicing, default 256 MB. Same-number LDraw fallback is explicitly '
+    'marked as an unverified catalogue mapping in the manifest.'),
+  P('Praxis-GCode plans large baskets in sections and saves one persistent queue job per '
+    'plate with its own frozen mesh. The queue lists actual jobs; not-yet-planned parts are shown separately. '
+    'A later plate failure or cancellation does not delete completed plates. Strict Bricks also queues one '
+    'independently generated plate per copy in bounded sections; missing sources are reported.'),
   P("One quality rule applies to every generator (field-log rule): the nozzle never travels over an "
     "open hole or slot without retracting, no matter how short the hop. Every opening is a registered "
     "keep-out: label and screw holes, the cable-tie head channel and loop slot, the gasket groove, the "
     "backplate keyhole and stud holes, the frame view opening and the bridge-test spans. FLAT gaskets "
     "and lithophanes have no openings at all — one continuous bead per layer, nothing to cross."),
+  P('Experimental 3D COIN: select a COIN top in the Range menu, enable 3D search, and set '
+    'the assumed bead, depth, clearance, layer height and actual Z-hop model. Fixed hop also '
+    'needs the real Z maximum. The queue freezes these assumptions and publishes nothing on '
+    'search failure or cancellation. Its non-blocking upright path estimate sweeps to one assumed '
+    'layer above the lowest labelled object path, using the specified Z-hop and arc assumptions '
+    'plus a 6.2 mm vertical uncertainty band. Inspect the output note and preview. The sampled top '
+    'and infill may be internal; neither the search nor body hollowing proves exterior access, '
+    'a connected cavity, roof support or coin fit. A later 3D cut invalidates earlier floor '
+    'and top passage estimates. With a valid recorded floor center and orientation and '
+    'top-estimate assumptions, the floor estimate is recomputed on the changed body; '
+    'otherwise the output warns that it remains invalid. Neither marker nor estimate '
+    'proves a physical passage. '
+    'Manual and searched terminal cuts are also available with --auto: '
+    'python3 tools/r2_coin_top_slot.py --help. No automatic print starts.'),
+  P('New queued generator and modifier jobs keep their configured bed boundaries and nozzle diameter '
+    'from submission, alongside the selected job settings. Later configuration changes apply to '
+    'new jobs. Older queued records without a snapshot use their existing compatibility path.'),
   H2('5.0 Two presses + QUEUE or PREVIEW (.84/.120)'),
   P("<b>Every Create row on the LCD confirms with a DOUBLE PRESS</b>: the first press "
     "arms ('Again = start' on the display, a soft click), the second press within 10 s starts the "
     "build - a short start chirp plays, and a start dialog that was still waiting closes quietly "
     "by itself (nothing prints unasked). No second press within 10 s disarms safely. Console and "
     "Mainsail stay single-shot: a typed command IS the confirmation."),
-  P("My presets: texture, lithophane, labels, frames and plotter each carry a "
-    "My presets submenu - Save stores ALL of that generator's settings under a name you choose, "
-    "Load/Delete per slot, 8 slots per page, the list unlimited, everything survives reboots. "
-    "The frame's old numbered slots remain loadable."),
+  P("My presets stores selected generator settings for later Load/Delete, eight slots per page. "
+    "Generic Bricks presets include layer height but not the parts list. Generic figure presets "
+    "do not include shared layer height. BrickKit presets do not include the source file or shared "
+    "layer height. Loading settings does not start a print; older presets may omit newer settings."),
   P("Every generator (range, labels, plotter, cable ties, angles, lithophane, gasket, frame, texture, "
     "bridging test, resonance plots) finishes by asking what should happen with the new file. "
-    "<b>Tools > After gen</b> holds the sticky answer - QUEUE (default): the new file is selected for "
-    "printing right away and, when the generator worked ON a selected file (range excerpt, texture), "
-    "REPLACES that selection - or PREVIEW: the file is written and selected for the 3-D preview only, "
-    "Generated files are named Vnn_Name.gcode (version first, one number per output folder, "
-    "never reused - two generations never look alike on the 15-character display), "
-    "nothing queued. Every generator also takes a per-run OUT= (example below). The setting survives a "
-    "reboot; QUEUE is the pre-.84 behavior."),
+    "<b>Tools > After gen</b> holds the sticky answer. With start confirmation enabled, QUEUE "
+    "offers the result in the file list without replacing the current or held selection. "
+    "With start confirmation disabled, auto-selection is skipped; the current completion path does not "
+    "replace a held selection. Select the finished file for an explicit start."),
+  P("PREVIEW writes the file without requesting automatic selection. For queued file fixes, "
+    "completion does not start or reselect it. Their idle admission uses a snapshot. "
+    "This filter is not an exclusive reservation against another start or outside writer; "
+    "do not start a print or modify the source while a file fix is running. "
+    "Migrated outputs have short marker names and collision B; older generators may still use versioned names. Every generator also takes a per-run OUT= "
+    "(example below); the setting survives a reboot."),
   CODE('_GEN_OUT_SET OUT=PREVIEW\n'
        'GEN_CABLE_TIES COUNT=8 OUT=PREVIEW    (this run only)'),
+  P('OBJ_EXPORT creates an approximate ribbon-box mesh of labelled surface paths, not a reconstructed solid. '
+    'Supports and other helpers are omitted; infill and inner walls are normally omitted too. '
+    'Overlapping or stacked ribbons can be non-manifold: inspect or repair before re-slicing. '
+    'Exports are named with an Obj marker; collisions add B without replacing existing files. '
+    'The .obj.gcode file is model data, not a print; download it and remove the .gcode suffix.'),
   H2('5.1 Range — print a section of an existing file'),
   P("Re-print a broken section, test the critical middle of a long print, or make a part from a few layers. "
     "Pre-Print > Range/Stop: From/To (capped to the real layer count), Floor, Top, Brim + their shapes and fills, "
-    "Create. The watcher builds Vnn_name_Lfrom-to.gcode and the file AUTO-SELECTS itself. Start AS LEGACY "
+    "Create. The output uses a range marker and does not replace the held selection; select it explicitly. Start AS LEGACY "
     "(recommended) or AS SLICED (source temps 1:1)."),
   *B('layer FROM prints as the FIRST layer at Z 0.2 on the bed (global shift, original spacing kept)',
      'PRINT_START header means the NORMAL start flow: dialog, mesh, purge, first-layer rules',
@@ -1610,8 +1683,7 @@ chapter('5','The generators: Range, Labels, Plotter, Cable ties, Angles, Lithoph
   H2('5.2 Labels — the built-in label maker'),
   P("Name tags, key fobs, drawer labels — engraved text without a slicer, entirely from the LCD: Tools > Labels > Text "
     "(up to 5 lines, character editor), Settings, Job > Add (queue n/24), Create. The watcher builds "
-    "V01_text.gcode and beeps (running number FIRST: sorts to the top of the list and stays unique on the 15-character LCD - two generations never look alike; the number counts up per folder and never repeats). The same text at the same "
-    "version REPLACES its own generated file — tweaks never pile up, and the uploaded original is never touched. "
+    "text-Labels.gcode and beeps; a repeat adds B to the marker without overwriting. Split queue plates and separate handles are independent jobs. Direct results are privately staged and published without clobber; a power loss can leave a partial set. "
     "Printing by layer: all bases in color 1, M600 pause, RESUME purges into the purge tower (15 mm clear, on the "
     "side the probe does not sweep), text on top. Every label is an exclude object. Between glyphs the head "
     "retracts — discrete letters, no ghost lines; the stroke never exceeds 1/5 of the cap height (anti-merge)."),
@@ -1634,9 +1706,10 @@ chapter('5','The generators: Range, Labels, Plotter, Cable ties, Angles, Lithoph
     "tower does not fit). Console one-liner: "
     "GEN_LABELS TEXT=Werkstatt~Keller|Vase W=60 H=30 FONT=COND SIZE=8 HOLE=LEFT HOLE_D=5 (~ = line break)."),
   H2('5.3 Plotter — images, photos and text with a pen'),
+  P('Saved plot requests, including the older plot nonce channels, use a private source copy and frozen settings and resume through the queue. The old nonce channel can still lose a request before the watcher receives it. Direct text plots publish a separate file without overwriting; direct image or vector conversion requires an explicit unused output path.'),
   P("Mount a pen instead of (or next to) the nozzle. Upload the PLAIN file - photo.png (PNG), "
-    "foto.jpg (baseline JPEG), drawing.svg (SVG), plan.pdf (vector PDF), notes.txt (text page) - no .gcode "
-    "tail anymore: SELECT it in the file list and the watcher generates V01_Plot_name.gcode on demand "
+    "foto.jpg (baseline or progressive JPEG), drawing.svg (SVG), plan.pdf (vector PDF), notes.txt (text page) - no .gcode "
+    "tail anymore: SELECT it in the file list and the queue generates name-Plot.gcode on demand "
     "(settings: Tools > Plotter; Maintenance > gen-out decides start vs preview). "
     "Options in the name: bild.c3.s035.png = 3 shades, 0.35 mm hatch (defaults c2/s040)."),
   *B('auto-contrast (Otsu) finds the ink on any paper tint — photos of hand sketches just work',
@@ -1657,7 +1730,7 @@ chapter('5','The generators: Range, Labels, Plotter, Cable ties, Angles, Lithoph
     "at every tooth, cut to remove) and LOOP (a frame loop with an open slot plus beads along the strap — catches "
     "at every bead, lifts back out: adjustable and reusable). Settings: Count 1-24, Len 50-300 mm, Width 2-12 mm, "
     "Layers 3-6 (strap thickness), LH 0.12-0.32 (finer layers = smoother teeth), Closure, Brim, Vers. Create "
-    "(beeps) builds the file in the background (~1-3 s, niced), it auto-selects as Vxx_Ties_lenxwid_CLA|LOO.gcode "
+    "(beeps) builds the file in the background (~1-3 s, niced), it appears in Generated with its dimensions and a Ties marker "
     "and the ready-message lists everything that was auto-adapted. Every tie is an exclude object (TIE_1..n)."),
   CENT(d_tie_anatomy()),CAP("Anatomy of a generated tie: top view with teeth and chamfered tip, the head "
     "cross-section (channel, pawl strip at the entry), the two closures CLASSIC vs LOOP — and how width 2/8/12 auto-scales the head"),
@@ -1683,7 +1756,7 @@ chapter('5','The generators: Range, Labels, Plotter, Cable ties, Angles, Lithoph
     "auto-reduces if the leg is too short; in FLAT mode both halves share the SAME pattern. Countersink ON "
     "adds a two-step cone so flat-head screws sit flush. Stiffener: None / Gusset rib (triangle over the "
     "corner) / Stepped rib (gusset + smaller one on top — strongest). Create (press 2x) -> "
-    "Vxx_Angle_90deg_60x60.gcode or Vxx_Flat_80x25.gcode, auto-selected, each plate an exclude object."),
+    "a descriptive name with an Angle marker, available in Generated, each plate an exclude object."),
   CENT(d_angle_anatomy()),CAP("The auto hole layout (corner zone shaded, holes on the centerline, clamped "
     "diameter), the countersink cross-section (flat-head screw flush), and what Angle 45/135 + Flat splice look like"),
   TBL(['Setting','Range','Meaning'],[
@@ -1702,13 +1775,23 @@ chapter('5','The generators: Range, Labels, Plotter, Cable ties, Angles, Lithoph
     "holes per leg. The ready-message lists EVERY automatic adjustment — nothing clamps silently. Console: "
     "GEN_ANGLES COUNT=2 ANGLE=90 LEG_A=60 LEG_B=60 WIDTH=25 LAYERS=6 HOLES=2 HOLE_D=4 CS=1 STIFFENER=1 FLAT=0 "
     "(CS=1 countersunk; FLAT=1 = flat connector)."),
+  H2('Queue source stays with its job'),
+  P('Before SAVED, each new durable job makes a private copy of its selected source, texture map and chain preset where applicable. Later selections, edits or deletion of the original cannot change that job. Copying needs free space; a source changing during the copy is not acknowledged. Older queued requests still use revision checks. Toolchain intermediates remain private and only final results are indexed.'),
+  H2('Generator queue: geometry and functional parts'),
+  P('Geometry, gaskets, cable ties, angle plates, blank molds, picture frames, building bricks, figures and G-code brick kits save independent requests in the persistent queue. Interrupted generator jobs are reconciled and automatically resumed after restart, not physical prints. New jobs retain their accepted bed and nozzle settings; older jobs without snapshots use their compatibility path. Geometry, gaskets, ties and angle plates use descriptive version-free names for direct and queued generation. Existing files are never overwritten; multi-part publication is not atomic across a crash or power loss.'),
+  H2('Gift packages — one-piece folding blanks (experimental)'),
+  P('Direct gift packages are staged and normalized before publication using a descriptive Giftbox name and B on collision. Fold and closure fit remain material-dependent and experimentally unverified.'),
+  P('Tools &gt; Gift packages: choose box or handbag style and one of three presets, then width, depth and height. The last edited dimension has priority when fitting to the configured bed including tab and adhesion reserves. Queue the file and select it explicitly in SD Card &gt; Generated.'),
+  P('Choose one to three layers, optional brim or skirt and ironing. Default feature speed is 30 mm/s. The first layer connects the net; upper layers leave thinner fold bands. Slots, flaps and handle locks depend on nozzle and material. Check the preview and test the fit and fold durability; physical closure and strength are not yet established.'),
+  P('Lithophane, image stamps and ColorPic stage direct outputs privately and verify the image revision before publishing without overwriting. Stamp and separate handle publication rolls back on handled errors, but is not atomic across a power loss.'),
+  P('RESONANCE_DIAGRAM MODE=PRINT or MODE=PLOT: X and Y are independent saved jobs. Each copies its newest usable measurement CSV before saved confirmation, freezes plot and machine settings, and resumes after restart. If one CSV is absent, that axis reports the failure while the other can still run. Each result and preview is published in Towers with a Resonance or ResonancePlot marker and B on collision. After reading the table use Vibration Cal > Apply result or SHAPER_RESULT. Stored recommendations are retried if Klipper is temporarily unreachable. CSVs are limited to 8 MiB and 20000 rows. The older nonce paths remain synchronous.'),
   H2('5.6 Lithophanes — photos that glow (+ spray stencils)'),
   P("Turn any picture into a back-lit relief print: dark areas print thick, light areas thin — held against a "
     "lamp or window the photo appears. No slicer, no modeling, no manual image editing: upload a .png/.jpg into "
     "the gcodes folder (drag + drop in Mainsail), the Images list of Tools > Lithophane refreshes on its own "
     "(newest first, 10 slots — pictures uploaded for PEN PLOTTING are in the same list, the original stays "
     "untouched). Slot press = Create (press twice): the watcher generates in its own background thread (big pictures ~a "
-    "minute), the file auto-selects as Vxx_Litho_name.gcode. The picture prints STANDING (layer lines run "
+    "minute), the file appears in Generated as name-Litho.gcode (a repeat adds B). The picture prints STANDING (layer lines run "
     "with the image — that is what keeps the detail), 100% solid, thickness 0.7-3.0 mm, the file sets speeds "
     "and fan itself. White or natural PLA glows best; the effect unfolds with back-light 20-50 mm behind the "
     "plate. Delete image = 2-press confirm — only the image goes away, its plotter .gcode stays. Console: "
@@ -1736,16 +1819,17 @@ chapter('5','The generators: Range, Labels, Plotter, Cable ties, Angles, Lithoph
     "nested region on top, the darkest = the black contour lines. Nothing ever prints "
     "over air, the nozzle never dives, the probe never catches. The classic sketch "
     "recipe: white background image + Levels 3 + Color swap LAST = white body with "
-    "black lines. File: Vxx_LithoF_name.gcode."),
+    "black lines. File: name-Litho.gcode (stamp: name-Stamp.gcode)."),
+  P('Direct stencil and collage builds verify the image revision before publishing their private staged plates. A collision adds the same B generation to the set; power loss can still leave a partial set. Queue plates remain independent jobs.'),
   P("SPRAY STENCILS (R267) — the same images, cut into tone bands (menu Tools > Stencil, it reuses the "
     "lithophane image list): the picture is quantized into 2-4 tone bands (Bands setting) and EVERY band "
     "becomes its own flat stencil plate — the cutouts are exactly that tone, so you spray lightest first, "
     "darkest last, stacking the plates on pins. Bridges are automatic at 3x nozzle (floating plate pieces "
     "— the center of an O — stay attached, thin enough to hardly show), every plate is a rectangle with 4 "
     "registration holes D4.2 mm at the SAME position (stack on M4 pins, same corner orientation), and "
-    "Negative ON adds one extra plate where the motif stands and the background sprays through (the "
-    "two-color companion). A band under 2% of the area is not worth its own plate: the generator then "
-    "honestly makes fewer, healthy plates and says so in the answer. Settings: Bands 2-4, Edge 40-220 mm "
+    "Negative ON reverses material and cutout for each requested spray plate without adding a plate (the "
+    "same number of plates). A band under 2% of the area is reported; the generator "
+    "keeps the requested plate count. Settings: Bands 1-4, Edge 40-220 mm "
     "(the longer picture edge; aspect follows), Thick 0.4-2 mm, Negative. Console: STENCIL_CREATE INDEX=0."),
   H2('5.7 Gaskets — the built-in seal maker'),
   P("Sealing rings straight from the LCD (menu Tools > Gaskets): outer/inner diameter and height, flat face "
@@ -1755,12 +1839,13 @@ chapter('5','The generators: Range, Labels, Plotter, Cable ties, Angles, Lithoph
     "OD 12-200, ID 6-190 (band >= 2.4 mm), Height 0.4-6 mm, Face FLAT/NUT, Ironing, LH, Vers. NUT mills a "
     "groove into the face: two raised sealing lips = higher contact pressure = seals better on uneven flanges "
     "(needs 2 mm+ height, falls back to FLAT with a note if the band is too narrow). Create (press 2x) -> "
-    "Vxx_Seal_odxidxh.gcode, auto-selected. Measure the sealing surface of the flange, not the pipe. TPU "
+    "the Seal result appears in Generated. Measure the sealing surface of the flange, not the pipe. TPU "
     "seals best (the file already prints at 15 mm/s), PETG works — and DRY the filament: moisture bubbles are "
     "the #1 seal killer. Console: GEN_SEAL OD=40 ID=20 HEIGHT=1.2 PROFILE=FLAT IRONING=0."),
   CENT(d_seal_anatomy()),CAP("The ring (OD/ID, one continuous spiral — no seam) and the two faces in "
     "cross-section: FLAT = full contact, NUT = groove with two raised sealing lips"),
   H2('5.8 Frames — picture frames & display cases'),
+  P('Direct frames stage all requested plates privately and publish without overwriting. A collision adds the same B generation to the set. Handled errors roll back where possible; power loss can leave a partial set. Queue plates remain separate durable jobs and are selected explicitly.'),
   P("A frame for a photo or a deep display case, printed in one piece with its backplate, stand and "
     "hidden hanging options (menu Tools > Frames). Main design goal: a uniform, smooth FRONT face — the "
     "frame prints lying on its back, the visible face points up and gets the ironing pass. Settings: "
@@ -1778,8 +1863,9 @@ chapter('5','The generators: Range, Labels, Plotter, Cable ties, Angles, Lithoph
     "holes, cable slot) and those retract."),
   P("Bed fit is checked while generating (real bed from [r2_postproc]): frame + backplate side by side "
     "fit = one file; they don't but the frame alone fits = TWO PLATES (R90.1a): Part A = frame, Part B = "
-    "backplate + stand — Part A auto-selects (never auto-starts), the generation beeps once per plate, "
-    "and the end of Part A says on console + LCD which file is next; even the frame alone too big and "
+    "backplate + stand — Part A follows the After gen and start-confirmation settings, "
+    "the generation beeps once per plate, "
+    "and direct multi-plate output reminds you to select the other plate without guessing its name; even the frame alone too big and "
     "RECT = 4-strip glue kit (strips on plate A, plate on B, every part an exclude object, glue the "
     "butt joints with wood glue); still too big or OVAL = a clear message with the border limit — the "
     "guard beeps and shows on the LCD, nothing is written. Assembly BACK (.91 field fix): the photo "
@@ -1802,40 +1888,50 @@ chapter('5','The generators: Range, Labels, Plotter, Cable ties, Angles, Lithoph
     "shelf, groove with photo + plate + nubs, back band) and the two closures: BACK = snap-in plate "
     "(press in - 4 wall nubs click over it), SIDE = slide-in slot in the left wall"),
 
-  H2('5.10 Building bricks — the exact system geometry'),
-  P("The printer becomes a brick factory: bricks, plates and tiles with the EXACT geometry of the "
-    "building-block system - printed parts clamp to each other AND to original bricks. The three "
-    "numbers that matter: body = n*8-0.2mm (the 0.2mm play IS the clamp), stud = O4.8x1.8mm hollow "
+  P('Plot calibration: choose pen or filament mode in the Plotter menu, then request PLOT_CAL and wait for queue saved confirmation. The border checks placement; 63 dots test placement and bleed; lines, 0.5 mm pairs and circles show line quality. Each request freezes plot settings and resumes after restart. The result and preview are in Plot. Filament mode generates extrusion moves; prepare the machine for the selected mode before starting.'),
+
+  P('Status plots freeze available readings and plot settings when requested, then resume from the saved queue after restart. Wait for the saved confirmation. Missing readings show question marks; the report time is when requested. Results and previews are published in Plot with StatusPlot and B collision markers, without overwriting. Direct photo StringArt checks its image revision before publication. Resonance diagrams check for ordinary CSV changes during the read. These checks are not exclusive source locks.'),
+
+  P('Durable output receipts check duplicate destinations and ordinary file changes during copying or hashing. Independent restart cleanup and report passes continue if another area fails. Checks do not lock out arbitrary external writers and do not resume a physical print.'),
+
+  P('Durable practical Bricks plates use their own output receipt. Colliding files remain untouched and the actual B-suffixed name is saved in the batch report. If progress cannot be saved, the job retries using its receipt. Owned strict-source plates require their own verified output receipt.'),
+
+  P('Plot chains check supported absolute pen moves, including compact syntax, against bed bounds and freeze start overrides. They do not simulate printer offsets or custom macro motion. Combined frame list Create now freezes its list and machine settings as a durable plate job, with restart and published-output recovery. List edits remain separate operations and older saved lists remain usable.'),
+  P('The setup and update catalogue wizard offers to keep, change or explicitly test a Rebrickable API key for the watcher user. A live check bypasses cache; network failures do not mean a bad key. A service environment key overrides the private settings file; no account password is entered on the printer.'),
+  P('Bricks collision variants appear in the generated index and their real paths are recorded. Owned strict plates are checked against saved hashes. Catalog reports have bounded reads and restart-safe directory sync; timeout and temporary DNS errors can retry separately. Direct output sets still cannot be atomic across power loss.'),
+
+  H2('5.10 Building bricks — parametric parts'),
+  P('Direct built-in brick and figure sets stage privately before no-overwrite publication; a collision adds B to every member of a direct set. Queued plates remain independent durable jobs. A power loss can leave a partial direct set.'),
+  P("The built-in generator makes parametric bricks, plates and tiles based on nominal dimensions of a "
+    "building-block system. Original fidelity and physical compatibility are not established. Nominal "
+    "numbers that matter: body = n*8-0.2mm (nominal clearance; the active fit profile may adjust it), stud = O4.8x1.8mm hollow "
     "(1.2mm wall - prints without a solid blob), underside tube = O6.31 at every inner grid crossing "
-    "(the tubes spread over the stud below - the clutch comes out right). Brick 9.6 / plate 3.2mm, "
+    "(intended to engage the stud; clutch requires a printed fit test). Brick 9.6 / plate 3.2mm, "
     "tiles = smooth plates; layer heights that do not divide evenly snap to whole layers (noted in "
     "the header). Layer 1 prints solid + brim, the tubes open from layer 2 up. Catalog: 45 codes - "
     "B=brick, P=plate, T=tile, each 1x1..8x8 (width x length in studs). LCD: Tools > Bricks > "
     "Catalog bumps the count per code (same codes merge, max 120 parts), CREATE builds "
-    "V01_Bricks.gcode - one color, every part its own exclude object. Console: "
+    "a descriptive Bricks output - each part is an exclude object; multiple colors may create separate plates. Console: "
     "GEN_BRICKS CODES=\"B2x4:3|P2x2:2\"."),
   H2('5.11 Brick kit — a sliced file becomes a building kit'),
+  P('Direct kits are staged privately and source-revision checked before no-overwrite publication; one B generation applies to the complete direct set. Queued kit plates have separate frozen sources and restartable jobs. Revision checks are not an exclusive source lock; power loss can leave a partial direct set.'),
   P("The kit generator reads ANY sliced print file and rebuilds it as a stylized brick kit: the "
     "object is rasterized onto the stud grid (0.8mm sampling) and decomposed into 2-wide bricks - "
     "the kit look. ONLY the object flows in: support, brim, skirt and prime-tower moves are filtered "
     "out before the geometry is built (foreign slicer files work too). Closed bodies fill solid; "
     "hollow bodies (vases, sparse infill under 15%) become RING WALLS - the silhouette stays, print "
-    "time drops. Detail AUTO picks the band size by model size (up to 10 studs MICRO, up to 26 "
-    "SMALL, else BIG - brick bands 9.6mm vs plate bands 3.2mm). Colors 1-8 with two strategies: "
+    "time drops. Detail AUTO picks the band size by model size (up to 10 studs BIG, up to 26 "
+    "SMALL, else MICRO - brick bands 9.6mm vs plate bands 3.2mm). Colors 1-8 with two strategies: "
     "BY_LAYER = one color per plate, the plate change IS the color change (zero M600); BY_OBJECT = "
     "parts print sequentially, M600 only at color boundaries. Up to 800 parts, ~110 per plate "
-    "(A, B, C...), every part its own exclude object. LCD: Tools > Bricks > Kit from file (Source "
-    "picks the 5 newest sliced jobs, Detail, Mode, Colors). Console: GEN_BRICKKIT SRC=box.gcode "
+    "(A, B, C...), every part its own exclude object. LCD: Tools > Bricks > Kit from file uses the "
+    "selected file, with Detail, Mode and Colors. Console: GEN_BRICKKIT SRC=box.gcode "
     "DETAIL=AUTO MODE=BY_LAYER COLORS=3."),
   H2('5.12 Figures — assemble-it-yourself'),
-  P("Stylized figures in the classic caliper proportions mapped onto the building system: 5 parts "
-    "per figure - legs, torso, two arms, head. Assembly without glue: the torso presses onto the "
-    "hip tenon, the arms slide onto the shoulder pins (they swing), the head presses onto the neck "
-    "post (it turns). 100% = original size AND system-true: the hands grip O4.8 studs and axes, "
-    "hats sit on the head stud, the feet click onto studs (anti-studs underneath). Other scales "
-    "(25-300%) are display figures. Count 1-24, one color, every part its own exclude object, "
-    "~39mm tall at 100%. Historical console-only figures (LCD branch inactive from .40). Console: "
-    "GEN_FIGURES SCALE=100 COUNT=2."),
+  P("Generic figures are stylized designs, not verified original parts. PARTS produces five pieces "
+    "per figure; SINGLE is fused. Fit, assembly and movement require physical testing at every "
+    "scale. Choose 25-300% and 1-24 figures, subject to bed capacity. LCD: Tools > Bricks > "
+    "Generic Figuren. Console: GEN_FIGURES SCALE=100 COUNT=2."),
   H2('5.13 ColorPic — photos in full color, no backlight'),
   P("The color sibling of the lithophane: the photo prints FLAT as stacked color bands, lightest "
     "first - every darker band prints only its (nested) region on top, so the picture needs NO "
@@ -1850,7 +1946,7 @@ chapter('5','The generators: Range, Labels, Plotter, Cable ties, Angles, Lithoph
     "WIDTH=120 BANDS=4 COLORS=WHT,GRY,BLK BANDH=0.8 SWAP=1."),
   )
 
-chapter('5.9','Texture: fuzzy skin & shaped bumps (any g-code file)',
+chapter('5.9','Texture: fuzzy skin & shaped bumps (supported G-code)',
   P("The only generator that does not create a part - it rewrites the OUTER WALL of a file you "
     "already have. FUZZY scatters every outer-wall vertex (seeded - same file + same settings = same "
     "result): matte, grippy, the classic fuzzy skin. BUMPS follows a pattern from the LIBRARY: "
@@ -1871,10 +1967,14 @@ chapter('5.9','Texture: fuzzy skin & shaped bumps (any g-code file)',
     "SEAMLESS BY DESIGN: your mm values are guidelines - the tool lays WHOLE grooves around the "
     "perimeter and WHOLE repeats in Z (the top edge ends flush) and reports the effective size. "
     "Same seed = same look; a lithophane falls back to every-path-is-geometry and says so in "
-    "the header. Everything else stays byte-identical: ;TYPE: tags, EXCLUDE_OBJECT, "
-    "markers, and the E/Z/F of every move the texture does not touch - inner walls, infill, "
-    "ironing and supports print exactly as sliced; on arc-fitted files each flattened chord "
-    "carries its exact share of the arc's E (the total per arc stays)."),
+    "the header. BUMPS may also move inner-wall paths; arc-fitted walls can be flattened "
+    "into chords. Deep relative-E relief adjusts extrusion to displaced length, so total E "
+    "can change. Geometry and thickness estimates are not physical guarantees."),
+  P("<b>Texture preflight:</b> relative XYZ, non-E coordinate resets, unit/offset or tool "
+    "changes, arcs without explicit X and Y, and single-axis textured extrusion are refused. "
+    "Other valid slicer files can also be refused. Source identity and SHA-256 are rechecked "
+    "before publication, but other writers are not locked out. Inspect output and stop "
+    "other writers; offline tests are not printer validation."),
   TBL(['Parameter','Range','Meaning'],[
    ['Mode','OFF / FUZZY / BUMPS','OFF = Apply refuses with a hint'],
    ['Fuz thick','0.05-1.5 mm','scatter radius (fuzzy; Orca-sized window 0.15-0.5)'],
@@ -1891,9 +1991,9 @@ chapter('5.9','Texture: fuzzy skin & shaped bumps (any g-code file)',
     "source is never touched), then CHECK IT IN THE 3D VIEWER - nothing auto-starts, by design. "
     "After gen applies (ch. 5.0): QUEUE selects the _TX result and replaces the source's "
     "selection (the source file itself stays untouched); PREVIEW leaves the selection alone. "
-    "Special cases (tested): files without outer walls get zero shifts, no crash; the first outer "
-    "vertex and zero-length restarts stay untextured (no approach direction); M82 absolute E, E-only "
-    "retracts, G0 travels and CRLF endings pass untouched; OrcaSlicer/Bambu spellings are recognized."),
+    "Files without outer-wall markers can use the all-path fallback; inspect the header. "
+    "The first outer vertex and zero-length restarts have no approach direction. "
+    "OrcaSlicer/Bambu wall spellings are recognized."),
   CODE('TEXTURE_APPLY FILE=myfile.gcode MODE=FUZZY THICK=0.3 DENSITY=100\n'
        'TEXTURE_APPLY FILE=myfile.gcode MODE=BUMPS PATTERN=WAVES SCALE=10 AMP=0.35 DIR=OUT'),
   P("FILE may be omitted - the SELECTED file is the target (same as the LCD). Done = r2_done beeps "
@@ -1926,17 +2026,18 @@ chapter('5.14','String Art: a picture woven from strands',
    ['Img','root images','PHOTO source - the lithophane image list, newest first'],
   ],[30*mm,34*mm,100*mm]),
   P("Workflow: Tools > String art, pattern + shape + values, Img picks the PHOTO source, > Weave it (press 2x). "
-    "The file lands in the StringArt folder as V01_StringArt_... (RECT names carry the size, e.g. _102x152) and "
-    "auto-selects. Print notes: strands run at 60 mm/s (field-proven; FS_BRIDGE is in the file - the Pre-Print "
+    "The queued file lands in StringArt as Spiral-StringArt or photo-StringArt; repeats add B. It "
+    "appears in Generated. Print notes: strands run at 60 mm/s (field-proven; FS_BRIDGE is in the file - the Pre-Print "
     "Spd/Acc/feature row can slow them live), leave the fan to the file (first layer off, then a ramp per band), "
     "no ironing. My presets saves every value (ch. 5.0)."),
   CODE('STRINGART_APPLY PATTERN=1 SHAPE=1 W=102 H=152 RING_H=2.4 ARC=2.0 ANCHORS=300 LINES=1700 FILE=photo.png'),
   )
 
-chapter('5.15','Scale X/Y: resize with honest flow',
-  P("Scale the SELECTED file per axis, 25-300% - and the flow stays honest: E is recomputed "
-    "PER MOVE as (L'/L)x(w'/w) - axis moves scale with X*Y, 45-degree moves with (X^2+Y^2)/2, "
-    "uniform scaling gives X^2 everywhere. The layer height stays untouched, the result is "
+chapter('5.15','Scale X/Y: resize with estimated flow',
+  P("Scale the SELECTED file per axis, 25-300%. Deposited XY moves use the local X*Y area "
+    "factor, including diagonals; retracts and E-only moves remain unchanged. This is an "
+    "affine volume estimate, not a guarantee of real nozzle width, bonding or printability. "
+    "The layer height stays untouched, the result is "
     "centered on the bed, G2/G3 arcs flatten to scaled chords, and the NEW 100% flow baseline is "
     "the new file (name_SXXX-YYY.gcode in the Scale/ folder, numbered copies, never overwrites). "
     "The bed guard names the required size if it does not fit."),
@@ -1945,6 +2046,10 @@ chapter('5.15','Scale X/Y: resize with honest flow',
    ['How? (E/flow)','—','prints the flow math'],
    ['> Apply','2 presses','arm, then start - output in Scale/'],
   ],[30*mm,34*mm,100*mm]),
+  P('Scale, Twist and Mirror normalize relative XYZ when the starting axes are known; motion and E modes must be established, and absolute E needs a known baseline. '
+    'Unsupported coordinate modes or arcs are rejected. Selective Mirror requires XY travel '
+    'at object transitions. Private no-clobber output and source-revision checks are not '
+    'a lock, collision check or hardware safety proof. Inspect results before printing.'),
   CODE('SCALE_APPLY X=150 Y=150 FILE=myfile.gcode'),
   )
 
@@ -1967,9 +2072,11 @@ chapter('5.16','Cake cut: split a print with a plane',
 
 chapter('5.17','Twist, Mirror, Geometry &amp; STL export (.136n)',
   H2('5.17 Twist — rotate around the Z axis'),
-  P("Rotates every XY vertex around the object centroid linearly with Z: angle = DEG * (z - z0) / H, "
-    "subdividing long straight segments so walls curve smoothly and scaling E with the new chord length. "
-    "Output lands in Twist/ as Vnn_name_TW...gcode (LCD: Pre-Print > Tools > Twist)."),
+  P("Rotates XY paths around the object centre with angle changing linearly with Z. "
+    "On a constant-height move E stays unchanged; changing-Z moves are subdivided "
+    "and deposited E follows the XY path-length ratio. Arcs become chords; explicit "
+    "retraction and recovery stay unscaled. Zero degrees is a repeatable centred "
+    "copy, not a blocked action. Output lands in Twist/ (LCD: Pre-Print > Tools > Twist)."),
   H2('5.18 Geometry — parametric solids &amp; vases'),
   P("Builds standalone shapes (triangle, square/rect, polygon, circle/cylinder, star, vase/shell) directly "
     "into Shapes/ without a slicer (LCD: Tools > Geometry)."),
@@ -1994,6 +2101,7 @@ chapter('5.21','Toolchain &amp; Casting molds (R259 / R270–R273)',
     "oversized blocks, dowel/wall clashes (Pin D + 1.5 mm > Wall) or sector bridges > 25 mm refuse cleanly "
     "without writing half a file. Surface modes: STANDARD (60 mm/s), FINE (parting face ironed at 15% flow + "
     "20 mm/s), FUZZY (deterministic inward-only cavity jitter <= 0.12 mm for a matte cast)."),
+  P('Direct source and blank molds stage privately and publish finished plates without overwriting; multi-plate collisions use a shared B suffix. Blank molds create their own temporary parametric body and remove it afterward. Queue plates remain independent jobs; a power loss can leave a partial direct set.'),
   P("<b>Parametric blank molds (R273):</b> Tools > Casting molds > Blank molds builds MEDALLION, PLAQUE or "
     "tapered BAR molds without any source file — including a vertical-walled boss (Seat depth > 0) that casts "
     "a flush relief pocket into the top face for Lithophane, ColorPic or StringArt inlays (full equations and "
@@ -2025,7 +2133,7 @@ chapter('6','During the print: tuning, pauses, objects',
        'Z-Hop:   SET_Z_HOP ENABLE=1|0 HEIGHT=0.1..3 (lifts over every firmware retract)\n'
        'FeatPA:  SET_FEAT_PA FEATURE=<code> PA=0..0.3 — PA for ONE feature, global returns after\n'
        'Shaper:  SET_FEAT_SHAPER_OFF FEATURE=<code> STATE=1|0 — shaper off while that feature prints\n'
-       'Fan: SCALE multiplies the file; HARD forces a fixed output; clamp/bridge boost retired\n'
+       'Fan: SCALE multiplies the file; HARD forces a fixed output on M106 (including S0); clamp/bridge boost retired. M107 is not intercepted; the next M106 reapplies HARD. Print-end cleanup uses native fan commands.\n'
        'UnretX:  SET_UNRETRACT_EXTRA EXTRA=-1..3 — seals the dot after a travel (0 = off)'),
   P("<b>Where does a value come from?</b> PARAM_SOURCES (Live Tuning > Sources) prints the provenance of every "
     "parameter: file, your pre-print override, or LIVE in Klipper now. FeatSpd/FeatOn/FeatAcc edit the feature "
@@ -2100,7 +2208,9 @@ chapter('8','Temperature system L1/L2',
      '(target moves &gt; 0.5 °C) and logged once',
      'layer 2 = L2 — switched by LAYER_MARK (marked files) or the Z tracker (legacy / AS LEGACY), identical values; '
      'the held layer-1 fan returns at the boundary (M106 S&lt;file value&gt;) and your material fan scale re-applies',
-     'sequential: every object restarts with L1','live temps: SET_LIVE_HOTEND_TEMP T= / SET_LIVE_BED_TEMP T=',
+     'sequential: every object restarts with L1',
+     'LIVE temperature setters pin a changed target for the active job, also in AS SLICED. RELEASE_LIVE_TEMP FIELD=HOTEND|BED|ALL releases priority without changing the target; saved overrides remain.',
+     'M104/M109/M140/M190 S0 always turn off and clear the corresponding pin. Automatic layer/object changes do not reheat a heater with target zero; direct external heater commands are not intercepted.',
      'idle filament handling heats to ≥ 200 °C (or the preset value)'),
   H2('Temperature safety'),P('heaters off at print end + on shutdown/cancel paths; pauses keep targets ON purpose; '
     'hotend fan cools down (cooldown_fan_time, default 30 s); after errors: check the console, then TURN_OFF_HEATERS.'))
@@ -2138,21 +2248,131 @@ chapter('9','Speed, acceleration &amp; machine limits',
      'switching a feature OFF restores speed 100% / the file\'s accel / the slicer ironing flow. Only features the '
      'file really contains are editable (TYPES= guard; unprocessed files stay fully editable)',
      'SET_GLOBAL_SPEED is never capped; without overrides the file rules 1:1'),
+  P('Live Tuning keeps the familiar adjustment rows first. Optional Live overrides or Temp overrides '
+    'submenus contain release actions. Releasing does not reset a value: it removes live priority, so a '
+    'later applicable file or profile command can take control. What is this? shows an LCD hint and '
+    'an explanation in the console. Acccap options contains the separate acceleration-cap release.'),
   H2('Machine limits (Klipper toolhead limits)'),
   TBL(['Parameter','Override (Pre-Print &gt; Velocity)','Live command (Live &gt; Velocity)','Klipper setting'],[
-   ['Max acceleration','accel (ON + value)','SET_GLOBAL_ACCEL','max_accel'],
-   ['Max velocity','velocity (ON + value)','SET_LIVE_VELOCITY','max_velocity'],
-   ['Minimum cruise ratio','min_cruise (ON + value)','SET_LIVE_MINIMUM_CRUISE_RATIO','minimum_cruise_ratio (replaced accel_to_decel/a2d)'],
-   ['Square corner velocity','square_corner (ON + value)','SET_LIVE_SQUARE_CORNER','square_corner_velocity'],
+   ['Acceleration cap','Acccap (independent limit)','SET_LIVE_ACCEL','max_accel shows effective value'],
+   ['Max velocity','Velcap (live)','SET_LIVE_VELOCITY','max_velocity'],
+   ['Minimum cruise ratio','MCR (live)','SET_LIVE_MINIMUM_CRUISE_RATIO','minimum_cruise_ratio (replaced accel_to_decel/a2d)'],
+   ['Square corner velocity','Corner (live)','SET_LIVE_SQUARE_CORNER','square_corner_velocity'],
   ],[36*mm,40*mm,52*mm,34*mm]),
-  P('Overrides apply at print start ONLY when ON + value &gt; 0 — everything OFF means Klipper\'s [printer] limits and '
-    'the file\'s own commands rule untouched (no forced 4000 anywhere).'))
+  P('Velocity, MCR and corner are shared live with Mainsail and are not overwritten at print start. '
+    'A loaded profile restores its captured machine settings; later changes win. Old profiles keep the '
+    'separate print acceleration base. Acccap limits file, feature and base candidates, while max_accel '
+    'shows the actual value. The cap survives normal start/end/cancel but is volatile across restart; save '
+    'a profile to restore it. Calibration and meshing may temporarily change native settings. Internal '
+    'BASE commands can bypass the cap; it is not a hardware safety limit.'))
 
 
 chapter('10','Calibration — the ladder to good prints',
   CENT(d_calib_ladder()),CAP("Calibration dependencies: baseline heater stability and later material-specific retuning are separate"),
   P("Verify mechanical prerequisites first; choose material temperature before flow and PA. "
     "This diagram is a dependency guide, not a universal once-only order. Recheck PID stability after significant temperature/fan changes."),
+  H2('Shared SD calibration temperature safety'),
+  P('Flow/Smooth/PA/Retract/Temp/Iron freeze their heater targets. M104/M109/M140/M190 cannot '
+    'replace them; S0 cancels the entire calibration. Live temperature fields do not write overrides, '
+    'including pause. Positive extrusion requires heater targets within 0.5C of the frozen values, '
+    'hotend actual within 3C, and can_extrude=true. Nonfinite status fails closed. Z/fan and Temp '
+    'cooling gates remain usable. Normal/legacy prints with inactive SD state are unchanged. '
+    'Setup: docs-notes/CALIBRATION-HEAT-26.78.md. No hardware acceptance.'),
+  H2('All LCD Z keys share the SD phase and failure gate'),
+  P('The four legacy BABYSTEP keys route through FLOW_SD_Z during active SD calibration or either failure latch. '
+    'Valid print/pause phase, homed Z, max 0.05mm step and max 0.5mm absolute resulting offset are required; '
+    'accepted moves use 2mm/s. The +/-0.04mm keys work; +/-0.12mm is rejected, not split or reduced. '
+    'Use Kalib SD +/-0.025mm for finer control. No legacy Z bypass during initial heat, homing, mesh or failed '
+    'cancel/restore. Existing Temp inter-block heat/cool pause exception stays. NaN/Inf invalid, feedback on '
+    'rejection. Normal Z keys/fan unchanged. docs-notes/CALIBRATION-Z-26.82.md. No physical acceptance.'),
+  H2('26.107: Source packs, real bundles and resumable production'),
+  P('56 of61 frozen BOMs available, not56 finished print sets. Three bundles expand their actual '
+    'child-set inventories; five inventories remain missing. Supplemental LDraw CC-BY source pack '
+    'is pinned and SHA-checked: python3 tools/r2_practical.py setup --sources, explicit host setup only. '
+    'New plates contain at most eight copies. Complete older jobs are reused only after BOM, '
+    'numbered-copy, full profile and G-code hash verification. Exact-input private slice cache '
+    'retains completed work without publishing a partial set. No autostart or physical fit approval. '
+    'PRACTICAL-PRINTING-26.107.md.'),
+  H2('26.106: Practical production from supplied STL and minifigure'),
+  P('Actual CuraEngine slicing with detachable PLA supports now complements the strict original path. '
+    'The supplied32607/93061 STL are used at source scale; no hole offsets or intentional hole filling. '
+    'Small details may disappear and decoration becomes body color. Setup: python3 tools/r2_practical.py setup; '
+    'then import-minifig with the supplied ZIP. LCD: Praxis-GCode 2x or Minifig aus ZIP. '
+    'Minifig LP family: nine pieces including two hands, CC-BY-NC-SA4.0, noncommercial. '
+    'Complete Micro Orchid6569161-1 BOM generated:39 pieces on seven color plates. '
+    'Other set production continues, not all61 sets complete. No auto-start or physical fit approval. '
+    'Remove supports from holes and joints before trial assembly. PRACTICAL-PRINTING-26.106.md.'),
+  P('Bricks catalogue: with a valid empty basket, Leerauftrag 2x explicitly creates a file with no parts. Confirm twice. Creation does not start a print; a later manual start can heat, home, move and purge. Missing or invalid baskets are not consent.'),
+  H2('26.105: Nozzle-aware Bricks/Blocks and actual LCD guidance'),
+  P('Configured 0.2/0.4/0.6 mm nozzles now drive the direct-print width; 0.2 defaults '
+    'to 0.12 mm layers when no saved layer exists. Blocks bands end at exact Z, walls '
+    'are inset and toolchains receive the actual nozzle. LCD rows show configured '
+    'nozzle and recommend 0.2 for fine parts, without faking a physical swap. '
+    'STL/ZIP uploads recognized despite PNG suffix, no automatic original replacement. '
+    'Botanicals: one generated complete set package out of 61 catalogue entries; '
+    '20 known inventories use 32607/93061, 13 inventories missing. No new Orchid '
+    'or minifig print/assembly acceptance. PARTS-NOZZLE-DISPLAY-26.105.md.'),
+  H2('26.104: Profile Save/Delete/Restore guard and fine-part nozzle guidance'),
+  P('15 further profile writer/arm/queue entries reject active SD, abort/cleanup and native '
+    'calibration prefixes before BEGIN. No state/write/success after refusal; old unlocked bodies '
+    'unchanged. Numeric profile validation/global M01 remain open. For fine Bricks/Botanicals '
+    'details a physical 0.2 mm nozzle is recommended as a calibrated option, not fit acceptance. '
+    'Use newly generated files: never relabel historical 0.3 mm Lily archives. Blocks direct '
+    'print is not yet qualified for 0.2 mm. Forma/Sculta researched, not integrated. '
+    'docs-notes/PROFILE-WRITERS-26.104.md and PARTS-NOZZLE-BLOCKS-26.104.md.'),
+  H2('26.103: Profile loads cannot overwrite frozen SD calibration preferences'),
+  P('Default, Depot, file, auto-load and optimized profile entries plus shared _PROFILE_APPLY '
+    'reject active/abort/cleanup and native printing/paused calibration prefixes before BEGIN. '
+    'No Force/Confirm bypass, saves, RAM/arm/timer/prompt changes or success feedback after refusal. '
+    'Outside the guard the complete prior command plans remain unchanged. Preferences only, '
+    'all16 .96 LIVE retract pin masks preserved. Partial writes are not transactions; other '
+    'profile writers and global M01 remain open. docs-notes/PROFILE-LOAD-26.103.md.'),
+  H2('26.102: Iron SD absolute report with declared context'),
+  P('IRON_SD_RESULT CARD=n reports frozen absolute test flow and speed only after complete success, '
+    'matching declared material/hardware/preferences and RAM completion witness. Old data, restart, '
+    'manual effective fan or per-card PA/Smooth/Flow changes: measure again. No automatic relative '
+    'feature conversion, no settings writes/heaters/motion/native retraction changes. .96 pins remain. '
+    'Legacy stripe strategy unchanged, not physical ironing acceptance. Global M01 remains open. '
+    'docs-notes/IRON-CONTEXT-26.102.md.'),
+  H2('26.101: Temp SD result context and RAM completion witness'),
+  P('TEMP_SD_RESULT BLOCK=n only after complete success with matching declared material, physical '
+    'configuration including thermal limits, preferences and RAM completion witness. Restart, old data, '
+    'manual effective SD fan changes or different PA/Smooth/Flow at block boundaries: measure again. '
+    'Planned L1 fan transition stays valid; cooldown and sweep edits do not recalculate the result. '
+    'Only two saved hotend preferences change, no heaters/motion/native retraction and no global Best '
+    'tail after partial failure. Writes are not transactional. .96 LIVE pins and .97-.100 remain; '
+    'Iron context bounded since .102; global M01/physical acceptance stay open. docs-notes/TEMP-CONTEXT-26.101.md.'),
+  H2('26.100: manual wall-flow calculation context, not SD provenance'),
+  P('FLOW_CAL MEASURE=0.5 TARGET=0.4 BASE=100 freezes the declared calculation context. '
+    'BASE must be the flow actually printed, explicitly supplied for different SD Flow settings. '
+    'Omitting BASE keeps the legacy stored override ON / otherwise 100 assumption, not a measurement. '
+    'FLOW_CAL_APPLY only while idle and with matching material, hardware, preferences and RAM calculation witness. '
+    'Old or restart-stale data: intentionally calculate again. No claimed SD completion witness or physical origin. '
+    'Only saved flow preference changes; no native M221, heat, motion or release of .96 LIVE retraction pins. '
+    'Temp/Iron and global M01 remain open. Details: docs-notes/FLOW-CONTEXT-26.100.md.'),
+  H2('Motion and flow live controls are frozen during SD calibration'),
+  P('The ten global/live Speed, Accel, feature-accel-percent, Flow, velocity cap, minimum cruise ratio, '
+    'square corner and historical Infill speed/accel setters reject changes before native limits or '
+    'live/saved preference writes when calibration is active or either failure latch is set. '
+    'Combined VELOCITY/PERCENT calls use the same guard. LCD rows call these setters. Normal '
+    'non-calibration prints keep existing behaviour; controls return after successful finish/cancel. '
+    'Calibration Z/fan remain available in valid print/pause. For different test values end the job '
+    'properly, configure and generate a fresh confirmed SD file. Not a global console/pre-print override lock; '
+    'never force native aliases. docs-notes/CALIBRATION-MOTION-26.81.md.'),
+  H2('SD cleanup must finish before releasing controls'),
+  P('Calibration stays active and cleanup_pending during motionless restore. If G-code state, PA/Smooth, '
+    'motion limits or CLEAR_PAUSE fail, Wiederherstellung remains latched. No Resume/M24, live heat/PA/Smooth, '
+    'Z or file-helper bypass, even with partially cleared active. The state watcher does not automatically retry '
+    'failed cleanup. Fix the cause, then retry Cancel: native cancel and the entire saved restore must succeed. '
+    'Recovery is cancelled, never retroactive measurement success. Do not reset latch variables or force '
+    'native aliases. Software return is no physical MCU ACK. docs-notes/CALIBRATION-CLEANUP-26.80.md.'),
+  H2('Shared SD calibration stop failures'),
+  P('Heaters off and stop latch BEFORE native cancel. If CANCEL_PRINT_BASE raises, Stopp angefordert '
+    'remains latched; no shared resume/reheat/motion/success. Resume/M24 cannot clear the latch. '
+    'M24 also respects unfinished calibration heat gates. Only normal cancel return permits '
+    'motionless cleanup: software confirmation, not a physical MCU stop ACK. Check the cause '
+    'before retrying Cancel; never force native aliases or reset latch variables by hand. '
+    'Normal non-calibration handling unchanged. docs-notes/CALIBRATION-STOP-26.79.md. No hardware certificate.'),
   H2('26.39 calibration repair - important limits'),
   P('Several legacy direct calibration macros are NOT Virtual-SD print jobs. Reliable live cancellation, '
     'babystepping and fan control remain open for those paths. Do not equate visible menu/status with '
@@ -2168,11 +2388,21 @@ chapter('10','Calibration — the ladder to good prints',
   P('Bridge towers are rotated 45 degrees into span direction, so edge strands anchor. Each tower '
     'has at least 2mm brim, layer 1 15mm/s vs normal 40mm/s or faster. This does not yet certify all '
     'other calibration first layers. Belt air motion is diagnostic only, not tension calibration.'),
+  H2('Belt frequency estimate - motionless LCD calculator (.83)'),
+  P('Maintenance > Riemen / Diagnose > Spannung aus Hz: enter known free span in mm, belt mass in g/m '
+    'including actual width, optional manufacturer target in N and three externally measured fundamental '
+    'frequencies in Hz. Calculate separately. LCD shows median, relative range and T~ from mu*(2L*f)^2 in SI; '
+    'with a known target also fSoll~/delta. Ideal-string approximation, not a sensor, pass grade or automatic '
+    'correction. No universal mass, tension or deflection value. Only measure/adjust on a stopped cooled '
+    'machine per manufacturer procedure. Values are RAM-only; geometry/F1 or any edit after a result '
+    'starts fresh samples, so set geometry/target before F1/F2/F3. Unknown/invalid data cannot yield a result. '
+    'Old air rectangle/scale diagnostics unchanged. Real meter/manufacturer validation remains open. '
+    'docs-notes/BELT-TENSION-26.83.md.'),
   H2('10.1 PID tuning (Maintenance > PID Tuning)'),
   P("First — everything temperature-dependent needs stable heaters. Hotend at print temp WITH the part fan "
     "percent it will actually run (own submenu), then bed. TUNE_PID HEATER=extruder TARGET=215 FAN=100 / TUNE_PID HEATER=heater_bed TARGET=60."),
   H2('10.2 Leveling (Maintenance > Leveling)'),
-  P("Probe Z offset: TESTZ then ACCEPT. Screw LCD has separate name, clock (full turns:minutes), direction and nozzle position rows. Legacy context: "
+  P("Probe Z offset: TESTZ then ACCEPT. Check the Klipper response, then System &gt; Save config? arm &gt; SAVE+RESTART to store all pending values. No automatic save. Do not power off during restart. Screw LCD has separate name, clock (full turns:minutes), direction and nozzle position rows. Legacy context: "
     "console report. This is what makes layer 1 look right — before any material calibration."),
   H2('10.3 Bed mesh (Maintenance > Bed Mesh)'),
   P("A fresh adaptive mesh runs at EVERY print start (at bed temp, over the real objects — details in ch. 11). "
@@ -2194,29 +2424,47 @@ chapter('10','Calibration — the ladder to good prints',
     "Recalibrate after mechanical changes; the status line shows the active shapers."),
   H2('10.6 Temperature tower (Maintenance > Temp Tower)'),
   P("Per material, FIRST. Band control on a sliced tower (Start/End/Step/Band, Plan = calculate, works with "
-    "marked AND legacy files) or the GENERATED standalone tower (blocks x BLOCK_HEIGHT, one temperature per "
-    "block via SET_HEATER_TEMPERATURE, fan percent, mesh + prime included). Best block = that temperature "
-    "becomes the hotend override (L1+L2, ON)."),
+    "marked AND legacy files), separately from the standalone SD tower: SD erstellen twice then SD Start twice, "
+    "frozen global FIFO, no autostart. Contacting 2mm brim, L1 half speed/fan off, fresh mesh. "
+    "Each block waits for heating AND cooling within 2C at Z+2 with balanced retract. "
+    "Pause/resume/cancel/Z/fan under Kalib SD Steuerung; Best uses completed TEMP_SD_RESULT BLOCK=n, "
+    "not edited start/step fields. Legacy XY/E/decimal feeds preserved; actual block height int(BLOCK/LAYER)*LAYER. "
+    "Frozen temperature live controls; S0 aborts. Retract completion now checks real nested PrintStats info.current_layer. Setup: docs-notes/TEMP-SD-26.76.md. No physical approval."),
   H2('10.7 Pressure advance (Maintenance > PA Cal.)'),
-  P("The Orca-style line test, generated on the printer — all parameters editable (temp/bed/start/step/lines/"
-    "len/slow/fast/accel/layer/spacing + velocity, cruise ratio, corner, retraction, flow — synced with "
-    "Pre-Print/Live). Mesh first; Best line = the PA override. <b>PA Smooth Cal.</b> (own submenu): smooth time "
-    "0.020–0.200 s in 0.010 steps, PA prefilled + editable — Best line = smooth override ON."),
+  P("PA SD: choose LINES or ANGLE, then SD erstellen (2x) and separately SD Start (2x). "
+    "The global FIFO freezes all measurement and hardware values without heating or moving. "
+    "At least one solid base layer, a 2mm contacting brim and L1 at half the slowest measuring feed. "
+    "Fresh mesh, actual SD pause/resume/cancel, Z and fan in Kalib SD Steuerung. "
+    "Measuring XY/E/feed stay unchanged. Unfitting ranges fail instead of silently losing lines. "
+    "Best line uses PA_SD_RESULT from the completed snapshot. BASE=0 is rejected for SD. "
+    "The old CALIBRATE_PA console macro is legacy, not an interactive SD job. "
+    "Update macros and watcher and configure _FLOW_SD_ERROR first. No hardware approval. "
+    "Details: docs-notes/PA-SD-26.74.md. Smooth has its own separately confirmed SD path."),
   H2('10.8 Flow (Maintenance > Flow Cal.)'),
   P("Print cube GENERATES the single-wall cube — SIZE/HEIGHT/LAYER/FLOW percent (FLOW percent baked into E, "
     "independent of the flow override), mesh + prime + your motion values included. Measure the wall, Wall: "
     "value GO = suggested flow percent, Apply flow (override ON)."),
   H2('10.9 Retraction (Maintenance > Retract Tower)'),
   P("GENERATED two-mast tower, the retract length rises block by block with slicer-style G1 E- retracts. Params: "
-    "START/STEP/BLOCK/BLOCKS/DIST/TOWER/RETRACT_SPEED/LAYER/SPEED/TRAVEL_SPEED + temps. Best = retract override ON."),
+    "START/STEP/BLOCK/BLOCKS/DIST/TOWER/RETRACT_SPEED/LAYER/SPEED/TRAVEL_SPEED + temps. "
+    "Since .75: SD erstellen twice, then separately SD Start twice. Frozen shared FIFO, no autostart, "
+    "two contacting 2mm brims, L1 half feed, fresh mesh. Pause/resume/cancel/Z/fan under Kalib SD Steuerung. "
+    "Best uses completed RETRACT_SD_RESULT BLOCK=n, never edited fields. Manual retract sequence and "
+    "legacy XY/E/decimal feeds preserved; actual block height int(BLOCK/LAYER)*LAYER. No extra base layer. "
+    "Heaters off and motion/PA/smooth restored. Setup: docs-notes/RETRACT-SD-26.75.md. No hardware approval."),
   H2('10.10 Bridging (Maintenance > Bridging)'),
   P("GENERATED test: LEN (default 160 mm) + a SHORT span at 10–50 percent of it hanging clearly BELOW the long "
     "bridge on its own lower tower — inspect both sags from the side. Every parameter live: Live Tuning > "
-    "Features > BRIDGE (speed percent), fan, flow. Every tower and bridge is an exclude object."),
+    "Features > BRIDGE (speed percent), fan, flow. Every tower and bridge is an exclude object. "
+    "Each request freezes machine, material and bridge settings in the durable queue. Wait for saved confirmation; "
+    "after restart it resumes and publishes the result and path preview in Towers. Zero fan remains zero. "
+    "Heights are aligned to layers and adjusted for at least 10 mm planned separation; actual sag can still touch."),
   H2('10.11 Ironing card (Maintenance > Ironing Cal.)'),
-  P("CARDS cards (1–6, sizes auto-fit), each on BASE base layers — ironing starts on layer BASE+1 (like a real "
-    "top surface). Each card = one flow/speed pair (F10/S20 to F20/S40; cards 4–6 via console F4/S4 to F6/S6). "
-    "Best = ironing speed + flow overrides ON."),
+  P("SD erstellen twice, then separately SD Start twice. Frozen shared FIFO, no autostart. "
+    "CARDS 1–6, dense bases printed layer-major, contacting 2mm brim, L1 half base feed, fresh mesh. "
+    "Legacy measuring stripe, NOT full-card ironing. Each card = frozen flow/absolute mm/s pair. "
+    "Best uses completed IRON_SD_RESULT CARD=n: report only, no overrides. Later edited fields do not "
+    "alter the result. Legacy console remains separate. docs-notes/IRON-SD-26.77.md. No physical approval."),
   H2('10.12 The per-material recipe'),
   P("1) temperature tower, 2) flow, 3) pressure advance, 4) PA smooth time, 5) retraction, 6) bridging, "
     "7) ironing card, <b>Save as preset</b> (a preset stores pa_smooth + unretract speed too). Print a small "
@@ -2277,19 +2525,21 @@ chapter('13','Maintenance &amp; care',
 
 
 chapter('14','LCD menu reference',
-  CENT(d_menu()),CAP('Seven top groups in LCD order — Start Print? (waiting), Live Tuning (printing), then Pre-Print, Quick Macros, Tools (the part generators: Cable ties · Angles+Flat · Lithophane · ColorPic · Gaskets · Frames · Labels · Bricks (source catalogue, sets, Botanicals), RC Modellbau · Plotter · String art), Maintenance, System. Klipper\'s stock menus OctoPrint / Temperature / Setup are HIDDEN — everything lives in the R2 menus; SD Card (Klipper\'s own flat list — and it holds EVERY folder, because the post-processor mirrors each printable subfolder file as a link in the gcodes root; stock Start/Resume/Pause/Cancel, plus the Optimized and Generated submenus), Control and Tune stay. The menu order inside: Pre-Print = File info, Fixes, Tools (Offset/Texture/Range/Scale X/Y/Cake cut/Plotter), Temps, Motion, Features, utilities, Profiles last; Live Tuning = Temps & Fan first, then the four quick lists (Spd / Acc / PA / Flow per feature) directly under it, Motion, Sources/File, Exclude/Pause last — the separate Live > Features submenu no longer exists, its regulators are those four lists. The R2 folder browser (nested folders, paging, delete) is parked: the root links give the full library in the stock list, and creating/deleting folders lives in Mainsail.'),
+  CENT(d_menu()),CAP('Seven top groups in LCD order — Start Print? (waiting), Live Tuning (printing), then Pre-Print, Quick Macros, Tools (the part generators: Cable ties · Angles+Flat · Lithophane · ColorPic · Gaskets · Frames · Labels · Bricks (source catalogue, sets, Botanicals), RC Modellbau · Plotter · String art), Maintenance, System. Klipper\'s stock menus OctoPrint / Temperature / Setup are HIDDEN — everything lives in the R2 menus; SD Card (Klipper\'s own flat list — eligible subfolder files may be exposed as bounded root links; stock Start/Resume/Pause/Cancel, plus the Optimized and Generated submenus), Control and Tune stay. The menu order inside: Pre-Print = File info, Fixes, Tools (Offset/Texture/Range/Scale X/Y/Cake cut/Plotter), Temps, Motion, Features, utilities, Profiles last; Live Tuning = Temps & Fan first, then the four quick lists (Spd / Acc / PA / Flow per feature) directly under it, Motion, Sources/File, Exclude/Pause last — the separate Live > Features submenu no longer exists, its regulators are those four lists. The old continuous full-tree browser stays parked. SD Card > Dateien Ordner loads one folder page on demand, with eight entries per page and explicit file selection. It reaches nested plates without relying on root links; it does not delete files.'),
   P('Every line fits the 16 characters of the 12864 display — the value you edit is always visible '
     '(test-enforced). Pattern: first line = ON/OFF toggle (value stays stored), then the values.'),
+  P('Dateien Ordner: choose Start / Aktualisieren, open a folder and use the next or previous page. At every level directories come first, followed by files sorted by name (case-insensitive), eight entries per page, not by modification time. Page loading never selects a file and does not run a continuous watcher. Safe ASCII names and lowercase .gcode/.gco/.g files are shown; hidden entries, symbolic links and OBJ/STL exports are omitted. Paths are limited to 512 characters and folders to 100,000 entries. Folder contents can change between pages. Offline tested; physical LCD test pending.'),
   H2('Links in the gcodes root - what they are'),
-  P("The post-processor shows every printable file of a subfolder as a <b>symbolic link</b> in the "
-    "gcodes root - a tiny pointer, not a copy. Your print stays in its folder, untouched; the link is "
-    "only a second name for it. Deleting the LINK does not delete the file (the watcher rebuilds it on "
-    "the next pass) - to really delete, delete the file in its folder (LCD: SD Card &gt; Optimized / "
-    "Generated; Mainsail: Dateien &rarr; folder). Deleting the FILE makes the link dead, and dead links "
-    "are swept automatically. A real file with the same name always wins the slot. Limits on purpose: "
-    "200 links, three levels deep, <subfolder>_<name>.gcode on a clash, .stl.gcode never appears, links "
-    "are never processed (the original is, once, in its own folder). A constantly refreshing file list "
-    "in Mainsail is moonraker's file metadata, not a fault."),
+  P("Eligible subfolder files can be shown by a <b>symbolic link</b> in the gcodes root. "
+    "A link is not a copy: deleting it does not delete the source. At most 200 managed links "
+    "and three folder levels are scanned, with further limits in generator lists. "
+    "Collisions get stable alternate names, while real root files win. An incomplete scan "
+    "or filesystem error can leave files unlisted; check the watcher log and Mainsail. "
+    "Only links recorded in the ownership manifest with the unchanged target are removed "
+    "when stale after a complete scan. User and older unmarked links are left alone. "
+    "Do not remove the hidden manifest or lock while the watcher runs. A crash before "
+    "saving the manifest can leave an unmarked link. These rules have offline tests, "
+    "not validation on the installed printer firmware."),
   H2('Sending evidence: the Log pack'),
   P("When something fails, one file is all that is needed: <b>System &gt; Diagnostics &gt; Log pack</b> "
     "(or on SSH: <i>python3 tools/r2_collect.py</i>). It lands in "
@@ -2300,16 +2550,14 @@ chapter('14','LCD menu reference',
     "their journals, the watcher state, variables.cfg, printer.cfg, an incident digest cut out of "
     "klippy.log (shutdowns, probe failures, the worst Reactor stalls <b>with their stacks</b>, MCU "
     "statistics), the last 3 MB of the log and the newest MCU snapshot. Read-only, no sudo, idle-gated; "
-    "the post-processor skips every R2-DOCTOR-* name, so it can never be printed."),
-  H2('Two post-processors: stable and experimental'),
-  P("The post-processor is the one part that rewrites your G-code, so it is never rebuilt while you "
-    "print. <b>tools/r2_postproc.py</b> is the stable engine you have been printing with and stays the "
-    "file the service starts. <b>tools/r2_postproc_next.py</b> is a byte-for-byte copy of it where new "
-    "work happens from now on. The engine is unified; compatibility switches do not select different engines. "
-    "EXPERIMENTAL, the row shows what is really running, no restart and no sudo. The stable file reads "
-    "the switch from the variables file and hands over; a missing or broken copy keeps the stable engine "
-    "running, a failed handover is braked for 15 minutes, and the diagnostics always run on the stable "
-    "code. Back any time: the same press (or --engine=stable on the command line)."),
+    "the post-processor skips R2-DOCTOR-* names. Do not select the log-pack G-code for printing."),
+  H2('One post-processor and its legacy entry point'),
+  P("The sole implementation is <b>tools/r2_postproc.py</b>, which the service starts. "
+    "<b>tools/r2_postproc_next.py</b> is a compatibility entry point that executes the "
+    "same implementation and requires the canonical file beside it. It is not a separate "
+    "engine or fallback. Old pp_engine values and --engine options cannot select another "
+    "engine. The LCD row reports status and build, not a switch. Updates and rollbacks "
+    "require a complete matching package and the normal service restart."),
   TBL(['Live Tuning (during print)','Contents'],[
    ['Z +0.04 / +0.12 / −0.04 / −0.12','babystepping right at the top'],
    ['Hot / Bed / Fan / Zoff','cockpit: temperatures, fan %, Z-offset display — one click deep. The fan row is the LIVE dial: your absolute % beats hold, scale, clamp AND the layer-1 rule; How? prints the chain'],
@@ -2330,13 +2578,13 @@ chapter('14','LCD menu reference',
    ['Material','LOAD NOW + 11 values + Save as preset — edits of the ACTIVE material apply LIVE too '],
    ['Features','16 submenus : each shows the file\'s ORIGINAL (File:) + own ON switch + speed % (× global) + accel; only features in the file are editable (n/a guard); OFF resets to the original — never touches the global values'],
    ['Temperatures','Bed L1/L2, Hotend L1/L2, Fan L2 (ON/OFF each) + File H:215/210C / File B:60/55C = the file\'s own values'],
-   ['Velocity','retraction len/spd/unretract + File R: · Accel + Vel + MCR + Corner (ON/OFF each) · Z-Hop ON/OFF + height — global PA moved to PA per feat'],
+   ['Velocity','retraction len/spd/unretract + File R: · print Accel (ON/OFF) + live Vel + MCR + Corner · Z-Hop ON/OFF + height — global PA moved to PA per feat'],
    ['Spd/Acc/PA/Flw per feat','the four quick lists with the globals merged in: 1st-layer speed % (0 = off, default 75) · global accel + ON · global PA + smooth + File PA · global flow + ON · Now: the active feature'],
    ['Plotter','plot files only, at the END: PEN FILE · pen speed % · Pen Z · Shift X/Y · Reset'],
    ['Bed Mesh','Level old files ON/OFF · Mesh ON/AUTO/OFF · Save after · Adaptive · Travel cap (mm/s while meshing, 0 = off) · Calibrate now · Load… / Delete… (2×)'],
    ['Range/Stop','Stop@ + From/To (capped to the file) + Floor/Top (FOOTPRINT or OUTLINE, GRID or SOLID) + Brim + Create - builds Vnn_src_La-b.gcode (running number first, never overwrites), ends with a proper PRINT_END '],
    ['Defaults','Save the current settings as Default 1-8 (lowest free slot, never overwrites) + Load + Delete '],
-   ['Preheat','ON/OFF + nozzle/bed standby levels - preheats the moment you select a file '],
+   ['Preheat','ON/OFF + saved nozzle/bed standby levels; on the dialog print-file path new preheat follows loading, hold and initial homing. OFF does not prove the machine is cold.'],
   ],[42*mm,122*mm]),
   TBL(['Labels (in Tools)','Contents'],[
    ['Text','L1-L5 pickers (up to 5 lines per label) · Show text · Pos 1-N (N = character limit of the label size) · Chr (A-Z a-z 0-9 space ÄÖÜäöüß + symbols) · Delete char · Clear text'],
@@ -2349,7 +2597,7 @@ chapter('14','LCD menu reference',
    ['Info | Images (Create) | Delete image | Settings | How it works','LITHOPHANE (ch. 5.6): the gcodes folder\'s .png/.jpg list (newest first, 10 slots; plotter uploads included) — slot press = Create; Delete = 2-press confirm (plotter .gcode stays); Height 30-200 · Layer 0.08-0.2 · Levels 0-12 (0 = photo) · Frame · Brim 0-10 · Ironing · Vers'],
    ['Info | Settings | Create (press 2x) | How it works','GASKETS (ch. 5.7): OD 12-200 · ID 6-190 · Height 0.4-6 · Face FLAT/NUT (groove + two sealing lips) · Ironing · LH · Vers'],
    ['Info | Settings | Create (press 2x) | How it works','FRAMES (ch. 5.8): Preset or W/H 40-230 · Depth 3-60 · Border 4-30 · Corner r · RECT/OVAL · Closure BACK/SIDE · Hang 4 sides/OFF · Stand · Ironing · Infill'],
-   ['Create (press 2x)','validates, bumps the job counter — the watcher builds the file in the background, beeps + auto-selects'],
+   ['Create (press 2x)','validates, bumps the job counter — the watcher builds the file in the background, beeps and offers the result in Generated'],
    ['How it works','the flow + PETG/TPU tip + the Mainsail one-liner on the LCD'],
   ],[42*mm,122*mm]),
   TBL(['Angles+Flat (in Tools — ch. 5.5)','Contents'],[
@@ -2388,7 +2636,7 @@ chapter('15','Overrides reference',
    ['Temps','bed, bed_after, hotend_first, hotend_after','60/55 · 225/210 e.g.','start + intercepted M104/109/140/190 (by layer)'],
    ['PA','pa, pa_smooth','0.05 · 0.04','from purge on; SET_PRESSURE_ADVANCE redirected'],
    ['Retraction','retract_len, retract_speed, unretract_speed','0.75 · 35 · 35','from purge on; per-key redirect'],
-   ['Machine limits','accel, velocity, min_cruise, square_corner','4000 · 300 · 0.5 · 5 (all OFF)','start, ONLY when ON + value > 0'],
+   ['Machine limits','Acccap, velocity, MCR, corner','runtime Klipper values','live; a profile can restore its captured settings'],
    ['Flow / Fan','flow, fan','100 · 100','flow global (M221) · fan scaled from the START : the file\'s M106 S0 stays 0, everything else scales by your %'],
   ],[24*mm,58*mm,28*mm,54*mm]),
   P('The interceptors remember what the FILE asked for — file_hotend_first/after, file_bed/after, '
@@ -2399,8 +2647,14 @@ chapter('15','Overrides reference',
 
 
 chapter('16','Sound reference',
-  P('20 tunes, played as frequency:ms:volume triples (M300-based, pwm beeper). PLAY_SOUND NAME=… · TOGGLE_SOUNDS '
-    'on/off · TEST_SOUNDS plays them all (Maintenance &gt; Tests).'),
+  P('20 MCU tunes use M300 frequency/duration pairs. Raspberry klinke/HDMI named events '
+    'use original synthesized robot phrases with pitch swoops and longer replies, not movie recordings. '
+    'An optional local cache of 16-bit mono WAVs avoids synthesis delay; if absent or damaged, '
+    'the host synthesizes the same phrase. Build as the Klipper user with python3 tools/r2_audio_build.py; '
+    'conflicting cache files are preserved and playback falls back to synthesis. '
+    'Clicks remain short, alarms begin immediately; MCU tunes and print-time suppression are unchanged. '
+    'Try PLAY_SOUND NAME=r2_done at low volume; actual sound depends on the Pi device and speakers. '
+    'TOGGLE_SOUNDS on/off · TEST_SOUNDS plays them all (Maintenance &gt; Tests).'),
   TBL(['Group','Tunes'],[
    ['UI / dialogs','r2_click (menu ticks) · r2_confirm · r2_notice · r2_question (start dialog, repeats) · r2_pause · r2_resume'],
    ['Start stages','r2_start · r2_leveling · r2_heating · r2_hot (reached) · r2_printing (go!) · r2_leveled'],
@@ -2442,7 +2696,7 @@ chapter('19','System: Klipper &amp; Pi',
    ['EMERGENCY_STOP','immediate halt (LCD System / console)'],
    ['HOST_CHECK','Pi health report: throttle/undervoltage flags (now + since boot), CPU temp, load vs. core count, RAM + swap, iowait, TOP CPU/RAM processes (top 5), swap residents BY NAME (VmSwap per process) + service states (avahi/crowsnest/sonar/OE/pigpiod) — honest verdict THROTTLED/SWAPPING/OVERLOADED/OK. LCD: System > Host check'],
    ['SET_MESH_TRAVEL SPEED=120','cap the mesh travel speed , 0 = off — the mesh phase is the fastest continuous motion of the whole print'],
-   ['FILE_CHECK','g-code inventory: scans every file\'s tag version - current / old (upgradeable) / untouched (never processed) / plotter - each listed on the console with age + size. RETAG=1 (2x / CONFIRM=1) upgrades old + untouched files to the current markers: .r2bak backup first, never while printing, max 20 per run. LCD: System > File check'],
+   ['FILE_CHECK','g-code inventory: scans every file\'s tag version - current / old (upgradeable) / untouched (never processed) / plotter - each listed on the console with age + size. RETAG=1 (2x / CONFIRM=1) upgrades old + untouched files to the current markers: verified original snapshot first, idle only, max 20 per run. LCD: System > File check'],
   ],[58*mm,106*mm]),
   P('All destructive paths need TWO presses (arm + confirm, 60 s window). Serial link to the Pi: UART — see ch. B.5.'),
   P("Why FILE_CHECK exists: markers (APPLY_TYPE, extended _FILE_INFO, measured per-feature speeds) grew over the "
@@ -2523,7 +2777,7 @@ chapter('20','Variables &amp; editing',
 
 chapter('21','What happens when a macro executes',
   P("<b>The idea in one sentence: the printer understands its files.</b> Four building blocks: (1) a service on "
-    "the Pi READS every file that lands in the gcodes folder — layer comments, ;TYPE: feature comments, slicer "
+    "the Pi scans eligible files in the gcodes folder — layer comments, ;TYPE: feature comments, slicer "
     "header, object definitions, temperatures, speeds; (2) it TAGS the file — ; R2-POSTPROC v4, a _FILE_INFO "
     "parameter block, LAYER_MARK before every layer, APPLY_TYPE after every ;TYPE:; (3) the markers carry "
     "FEATURE knowledge — selecting the file replays _FILE_INFO into the preview, volumetric Marlin files get "
@@ -2573,7 +2827,7 @@ chapter('22','Troubleshooting',
    ['web-LCD: badge shows a REASON (e.g. Server object has no attribute lookup_object)','fixed .136j: the .136i badge paid off immediately - the component had called moonraker with the klipper-style lookup_object; the moonraker API is lookup_component. Every live poll had failed since the extension existed, masked by an offline fake that implemented the wrong method. Now the fake mirrors only the REAL moonraker API surface (pinned by T2d)'],
    ['web-LCD: Tools menu + SD list empty although the badge says live=ok','fixed .136k: a status snapshot carries objects WITHOUT their values until one is set - the page existence tests answered no and hid the rows. The live answer now carries available (plain names) next to objects; the page materializes them as empty objects. Field-bug class #19: VALUELESS SNAPSHOTS'],
    ['LCD: FILE_CHECK / RETAG not reachable','R175b had buried File check as a COMMAND with children under Pre-Print > Fixes - the display menu never opens a command children (the web menu did, which is why the web tests stayed green). Back as a LIST under System > File check (.136k): Scan now, How it works, Retag old 2-press, Re-fix types 2-press'],
-   ['MCU "Timer too close"','ALWAYS a host problem. Host check names it: THROTTLED = PSU/USB cable or heat · OVERLOADED = load >= cores (Top-CPU list shows who: crowsnest/sonar/OctoEverywhere/moonraker object processing are the usual Pi-Zero eaters) · SWAPPING = RAM full · after boot wait ~2 min before printing (boot-time folder re-scan). hardening: mesh travels capped, preview pushes = zero disk writes, adaptive meshes'],
+   ['MCU "Timer too close"','An MCU event arrived too late; the message alone does not establish the cause. Check Klipper logs, host load and swap, power/throttling, MCU connection and timing/configuration. Host check reports symptoms, not a definitive diagnosis. The previously reported shutdown remains unexplained.'],
    ['Mesh is full bed although "adaptive"',' says so honestly ("no object data"). Since then the mesh before a held file is adaptive: the watcher replays the file\'s EXCLUDE_OBJECT_DEFINE at selection; Orca files carry them ("Label objects" on); plot/label/bridge files bring their own polygon'],
    ['KAMP meshes the whole bed','check KAMP_Settings.cfg margin — AND the file needs object data (row above)'],
    ['Dialog/menus "did nothing"','fixed (waiter); dead watcher: WATCHDOG'],
@@ -2612,7 +2866,7 @@ chapter('24','Cheat sheet: LCD paths &amp; Mainsail commands',
    ['first layer slower/faster','Pre-Print &gt; 1st layer %'],['calibrate flow','Maintenance &gt; Flow Cal.'],
    ['run a temperature tower','Maintenance &gt; Temp Tower'],['test ironing','Maintenance &gt; Ironing Cal.'],
    ['print cable ties','Tools &gt; Cable ties &gt; Create (press 2x)'],
-   ['print building bricks','Tools &gt; Bricks &gt; Katalog &gt; Teileliste &gt; OBJ + BOM 2x'],
+   ['print building bricks','Tools &gt; Bricks &gt; Katalog &gt; Teileliste &gt; Praxis-GCode 2x'],
    ['sliced file -> brick kit','Tools &gt; Bricks &gt; Kit from file &gt; CREATE kit'],
    ['print figures','Tools &gt; Bricks &gt; Figures &gt; Scale/Count &gt; CREATE figure'],
    ['print a color picture','Tools &gt; ColorPic &gt; Images - slot press, swap at every beep'],['cable/lamp hole in a range part','Pre-Print &gt; Range/Stop &gt; Fl.hole / Top hole'],
@@ -2874,16 +3128,43 @@ chapter('C','Appendix C: First start &amp; updates',
      '~10 s later: boot sound','SHOW_STATUS → mode, material, overrides',
      'Maintenance &gt; Tests &gt; Sound demo / Self test'),
   H2('Updating to a new build'),
-  *B('upload the UPDATE zip in Mainsail into the config folder (where printer.cfg lives)',
-     'SSH: bash ~/printer_data/config/klipper-e3-r2d2/update.sh — unzips the newest uploaded zip over the old folder, checks, restarts',
-     'from an older release (no update.sh on the Pi yet): cd ~/printer_data/config, unzip -o <zip>, bash klipper-e3-r2d2/update.sh',
-     'mixed old/new files are detected by _CHECK_INSTALL at boot — it names the stale files',
-     'all settings live in variables.cfg — they survive every update (new keys migrate automatically)'),
+  *B('Stop the printer, Klipper and all package writers; make an independent backup first.',
+     'Use the standalone tools/r2_safe_update.py bootstrap for older installations or update.sh --safe from .107c onward. Supply the explicit ZIP, independently checked SHA-256, expected version, package directory and maintenance confirmation.',
+     'The staged updater retains the previous package and validated ZIP. It does not restart services; its two renames are not an atomic exchange. See docs-notes/UPDATE-TRANSAKTION.md for commands and recovery.',
+     'The legacy update.sh invocation without --safe is a different, non-transactional path.'),
   H2('Daily health check'),P('SELF_TEST (sound, sensor, probe) + SHOW_STATUS before long prints.'))
 
 
 chapter('R','Current release: offline corrections',
   P('Version ' + _R2VER + ': source and tests reconciled; physical printer acceptance remains separate.'),
+  H2('Generator queue and image selection'),
+  P('A waiting job remains in the queue while printer and RAM status are checked. Clear removes waiting jobs but leaves a dispatched build running. STOP requests cooperative cancellation and also clears waiting jobs. A build can fail to reach a cancellation point and partial files can remain; inspect them before use. This is not a printer-wide reservation against outside clients.'),
+  P('Lithophane, ColorPic and Stencil confirmation is bound to the displayed slot and image name. If the list changes, confirm the new image again. Unsafe names and final symbolic links are refused at the covered paths. A different image can still replace a file under the same name; this is not an image-revision lock.'),
+  P('Texture MAP image selection: Img: next/clear cycles the current root image page. Wait for the image-ready confirmation before Apply; a newer request invalidates the previous browser pick. After failure or a watcher restart during selection, select again. Legacy unconfirmed browser picks must be reselected. The queue compares the confirmed image revision and SHA-256 with the copied bytes; if they differ, select it again. This is not a file reservation. An explicit MAP parameter or stored texture_map remains unchanged.'),
+  P('Image input limits: Lithophane, Stencil, ColorPic, StringArt PHOTO and raster Plotter read regular files up to 16 MiB, 2,000,000 source pixels and 8192 pixels per side. Decoded output is limited to 1,000,000 pixels; Plotter is full resolution. PNG supports ordinary and Adam7-interlaced images: grayscale 1/2/4/8/16 bits, palette 1/2/4/8 bits, RGB and alpha 8/16 bits. The generators reduce 16-bit samples to 8-bit RGB before further processing. Transparent PNG pixels and partially transparent edges are composited on white, also for Texture MAP. JPEG must be 8-bit with one or three components; baseline uses a coefficient-plane limit, and progressive uses Pillow from the normal update dependencies. Successful decoding cannot guarantee that all progressive scans are present: an artificially terminated damaged file can be accepted as a partial image. Texture MAP uses Pillow and has the same file, side and source limits, but no subsampling so the 1,000,000-pixel output limit applies. Resize or export unsupported images. Limits do not guarantee performance or file provenance; inspect partial outputs after errors.'),
+  P('Shutdown evidence: the temperature-logging watchdog no longer issues independent firmware restarts. The separate MCU recovery ladder can restart eligible faults when enabled; SET_RECOVERY MODE=off disables that ladder. Old installations may still have the independent restart. Temperature logs do not prove electrical safety.'),
+  P('The SD listing guard retries a vanished entry without deleting files or links. Other I/O errors refuse selection. update.sh installs the guard link before restart; manual extraction requires python3 tools/r2_install_sd_guard.py first. Offline tests do not replace physical validation.'),
+  P('Shutdown snapshots have a raw log and a comment-only .log.gcode download copy. Do not select diagnostic files for printing. A .gcode suffix is not a print lock. The watcher needs disk space and write access. The generated LCD list is rechecked after Klipper restarts when idle.'),
+  H2('Perspektivische Bahn- und Stiftvorschau (.85)'),
+  P('Nach einem Generator- oder Pre-Print-Auftrag liegt das Bild nach Möglichkeit neben dem Ergebnis: '
+    'zu Teil.gcode gehört Teil.gcode.png.gcode. In Mainsail herunterladen und nur die letzte Endung '
+    '.gcode entfernen; das Bild lässt sich dann als PNG öffnen. Das Bild ist keine Druckdatei und '
+    'wird aus dem internen Browser und der LCD-Druckdateiliste ausgeblendet. OBJ-Bilder zeigen '
+    'die Kanten des exportierten Netzes.'),
+  P('Die Ansicht zeigt erkannte Extrusionsbahnen in Perspektive, ohne künstliche Glättung. '
+    'Bei R2-Stiftplots zeigt sie Zeichenlinien und Punkte statt Filament; angehobene Fahrten fehlen. '
+    'Eine orange Leiste weist auf unbekannte Maschinenzustände oder veränderbare Stifteinstellungen hin. '
+    'Große Bahndaten und OBJ-Punkte werden vorübergehend auf Datenträger ausgelagert. '
+    'Mehr Beispiele, Namensregeln und Fehlersuche stehen in VORSCHAU.pdf.'),
+  P('Legacy 26.36 output names keep their tool in the new history. Unknown old parameters are marked TexX, Runknown, BlkX or FrmX, not guessed. Existing files are not renamed.'),
+  H2('Retraction priority and start errors'),
+  P('Live &gt; Retraction &gt; Retract priority releases individual pins or all pins. Release does not change the current native value; a later applicable file or profile command may change it. Pins also clear at print start and cleanup via _LIVE_RESET, and on firmware restart.'),
+  P('A partial heating failure with a held SD reader can leave heater targets set; inspect the printer, file and targets. The offline M117 simulation does not prove that every installed firmware accepts the message text.'),
+  H2('File preview and start context'),
+  P('Preview cards now replace missing values instead of keeping another file\'s values. Deferred selection previews '
+    'are checked against the current dialog, file revision and held reader before they are applied. If a selection '
+    'changed, select the intended file again. This is not an exclusive lock against outside writers and has not '
+    'been validated on a physical printer.'),
   H2('26.67 Smooth: real Virtual-SD calibration'),
   P('The Smooth LCD entry now queues a separately confirmed SD file: one slow solid adhesion layer with '
     'a contacting 2mm brim, followed by the original XY/E/feed measuring strokes on layer two. '
@@ -2910,16 +3191,12 @@ chapter('R','Current release: offline corrections',
     'coordinate/work/storage budgets; rejected candidates are not simplified or truncated. ALL Botanicals '
     'remain the task. No complete original set is approved, no printer was contacted or started.'),
   H2('Botanicals, Blocks and the host robot personality'),
-  P('Bricks > Botanicals (Original): original fidelity is required - the same parts, joints and assembled '
-    'result, not a lightweight R2 substitute. The uploaded 25-plant catalogue is an adapted draft, not '
-    'a verified official set. Original-Check exports plan.json, a draft part-accounting PDF and '
-    'reference-audit.json with BLOCKED_REFERENCE status. No substitute STL or print job is generated.'),
-  P('Needed: exact original set/model and revision, authoritative inventory/colors, per-part geometry '
-    '(including undersides, clips and ball/socket joints), assembly positions/connections, and '
-    'orientation/fin-support/brim strategy. 75 catalogue variants and 15 part IDs are audited, none '
-    'accepted as an original replica. Historical native R2 alternatives and existing examples are '
-    'preserved but no longer automatically exported. Physical fit and support removal remain unverified.'),
-  P('Tools > Blocks (STL model): voxelizes deposited toolpaths with strict modal state. '
+  P('Bricks > Botanicals: select plant, posture and quantity, then choose Teile erzeugen twice. '
+    'Available catalogue parts are queued as separate plate jobs; missing parts, quantities and reasons '
+    'are listed in the batch README and manifest. A report is retained even if no part can be created. '
+    'The catalogue is an unverified draft, not a confirmed original set inventory. '
+    'Teilebericht and R2 Eigenentwurf remain separate options. No print starts automatically.'),
+  P('Tools > Blocks offers STL model or direct print. STL voxelizes deposited toolpaths with strict modal state. '
     '1..8 mm per axis, 0.1-mm grid. Excludes tagged auxiliary structures, refuses unknown state/arcs. '
     'Model only: inspect/repair, re-slice, regenerate supports. No original support G-code replayed.'),
   P('Host audio has 21 event/mood names and 33 conversational variants, based on the approved .33 timbre. '
@@ -2937,7 +3214,7 @@ chapter('R','Current release: offline corrections',
     'Pilot only: other generators, Cake, previews and Toolchain final names remain legacy. '
     'No existing files or user presets renamed; register task 20 is NOT fully closed.'),
   H2('Texture library'),
-  P('113 patterns, 226 fixed presets: every original preset plus a gentler sanft variant. '
+  P('113 patterns, 216 fixed presets: many include a gentler sanft variant. '
     'Variants change scale and amplitude, not merely a random seed. See TEXTURING.pdf for '
     'actual preset tables and rendered pattern previews.'),
   H2('Audio and live tuning'),
@@ -2947,14 +3224,20 @@ chapter('R','Current release: offline corrections',
   P('Live Speed (%) scales feed rates; Velcap (mm/s) is independent. FILE_INFO reports length-weighted '
     'dominant feature feeds, not guaranteed physical speed. Fan modes: SCALE and HARD. Clamp/bridge boost '
     'are retired; legacy settings are retained only for compatibility.'),
+  H2('Zwischenstand .107v - limited offline tests only'),
+  P('Range, Blocks and Texture now use an asynchronous durable intake before the watcher. Only the saved confirmation acknowledges a commit. Other generators are not covered. The Range spiral index and generator hold were corrected. See docs-notes/ZWISCHENSTAND-107v.md. No printer or power-loss validation.'),
+  H2('Historical intermediate .107u'),
+  P('Selected offline tests cover parser, queue recovery and one synthetic spiral. This is not printer validation. Pre-confirmation queue intake remains lossy. See docs-notes/ZWISCHENSTAND-107u.md.'),
+  H2('Historical intermediate .107t'),
+  P('Range, Blocks, Texture, Scale, Twist, Mirror, Cake, Mold, Toolchain, Stencil, Lithophane, ColorPic and plot sources use a persistent queue after the saved confirmation. An interrupted running job is not replayed. Other generator requests can still be lost before they are handled. Verify the selected output and machine settings for your test.'),
   H2('Generators, textures, Range and Web'),
   P('Eight active label fonts; retired PIXEL maps to SMOOTH. No Label Flip. Frame backplate is exactly '
-    'three layers; fit uses 0.15 mm clearance per side. Spiral-vase angle unwrap, per-object texture state, '
-    '5x5 blur and MAP tiling are repaired. Range fields are numeric and clamped. WebSocket uses JSON-RPC 2.0, '
+    'three layers; fit uses 0.15 mm clearance per side. Spiral-vase angle unwrap and per-object texture state are implemented but not printer-validated; '
+    '5x5 blur and MAP tiling are available. Range layer detection is an estimate; end layers beyond the detected count are rejected. WebSocket uses JSON-RPC 2.0, '
     'full object names and merged deltas; HTTP fallback after a missing 3-second handshake.'),
   P('The R2 LED subsystem is removed. Hardware appendix wiring is legacy electrical reference only. '
     'Current-release notes supersede older historical UI descriptions. See MANUAL.md for the current detailed reference.'))
 
-doc=Doc(os.path.join(os.path.dirname(__file__),'..','MANUAL.pdf'))
+doc=Doc(os.environ.get('R2_MANUAL_PDF_OUTPUT') or os.path.join(os.path.dirname(__file__),'..','MANUAL.pdf'))
 doc.build(E)
 print('MANUAL.pdf built (illustrated user handbook, %s)' % _R2VER)

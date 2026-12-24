@@ -47,6 +47,13 @@
 # =====================================================================================
 set -u
 DIR="$(cd "$(dirname "$0")" && pwd)"
+# Explicit maintenance update: no ZIP auto-selection, live overlay or restart.
+# The standalone bootstrap also works on older installations; see
+# docs-notes/UPDATE-TRANSAKTION.md. The legacy workflow remains available.
+if [ "${1:-}" = "--safe" ]; then
+    shift
+    exec python3 "${DIR}/tools/r2_safe_update.py" "$@"
+fi
 CFG="${HOME}/printer_data/config/printer.cfg"
 PKG_REL="klipper-e3-r2d2"
 MOONRAKER="http://127.0.0.1:7125"
@@ -365,7 +372,7 @@ else
         fi
     done
     if [ -z "${MISSING}" ]; then
-        echo "[ok] all 19 macro files are included in printer.cfg"
+        echo "[ok] all 18 macro files are included in printer.cfg"
     else
         echo "[!] MISSING include lines for:${MISSING}"
         echo "    add at the end of ${CFG}:"
@@ -390,6 +397,13 @@ if [ -n "${CFG_DIR}" ] && [ -f "${CFG_DIR}/macros/01_state.cfg" ] \
     echo "        rm -f LICENSE MANUAL.md MANUAL.pdf README.md TESTANLEITUNG.md"
     echo "        rm -f printer.cfg.example setup.sh update.sh"
     echo "    printer.cfg and variables.cfg are never part of a zip and stay untouched."
+fi
+
+# Install the extra before any Klipper restart. Never replace another extra.
+# Abort on failure; continuing could boot without the SD listing protection.
+if ! python3 "${DIR}/tools/r2_install_sd_guard.py"; then
+    echo "[!] R2 SD guard or queue intake was not installed; update stopped before restart."
+    exit 1
 fi
 
 # --- 3) version check ------------------------------------------------------------------
@@ -444,22 +458,35 @@ if [ -f "${DIR}/tools/r2_setup_lib.sh" ]; then
 fi
 
 # --- 5) restart Klipper via Moonraker (works in the red config-error state too) --------
+# A timeout or connection reset does NOT prove the server failed to execute
+# the restart. Never send a second restart after an ambiguous outcome. Only a
+# definite unsupported endpoint (404/405) permits the legacy G-code route.
+r2_request_firmware_restart() {
+    local status rc
+    status="$(curl -sS -o /dev/null -w '%{http_code}' -m 10 -X POST \
+        "${MOONRAKER}/printer/firmware_restart" \
+        -H 'Content-Type: application/json' -d '{}' 2>/dev/null)"; rc=$?
+    if [ "$rc" -eq 0 ] && [[ "$status" =~ ^2[0-9][0-9]$ ]]; then
+        return 0
+    fi
+    if [ "$rc" -eq 0 ] && { [ "$status" = 404 ] || [ "$status" = 405 ]; }; then
+        status="$(curl -sS -o /dev/null -w '%{http_code}' -m 10 -X POST \
+            "${MOONRAKER}/printer/gcode/script" \
+            -H 'Content-Type: application/json' \
+            -d '{"script": "FIRMWARE_RESTART"}' 2>/dev/null)"; rc=$?
+        if [ "$rc" -eq 0 ] && [[ "$status" =~ ^2[0-9][0-9]$ ]]; then
+            return 0
+        fi
+    fi
+    return 1
+}
 echo "[i] sending FIRMWARE_RESTART via Moonraker..."
-SENT=1
-if curl -s -f -m 10 -X POST "${MOONRAKER}/printer/firmware_restart" \
-        -H 'Content-Type: application/json' -d '{}' >/dev/null 2>&1; then
-    SENT=0
-elif curl -s -f -m 10 -X POST "${MOONRAKER}/printer/gcode/script" \
-        -H 'Content-Type: application/json' \
-        -d '{"script": "FIRMWARE_RESTART"}' >/dev/null 2>&1; then
-    SENT=0
-fi
-if [ "${SENT}" -eq 0 ]; then
-    echo "[ok] FIRMWARE_RESTART sent - the LCD goes DARK for ~10-60 s,"
-    echo "     the boot beep + 'R2 ready' confirm success. Check the console for"
-    echo "     'Macro system OK: all 19 modules loaded and current (build ${V:-?})'"
+if r2_request_firmware_restart; then
+    echo "[ok] FIRMWARE_RESTART request acknowledged - wait for Klipper to become ready."
+    echo "     The LCD may go dark. Do not power off during the restart."
 else
-    echo "[!] Moonraker unreachable - run FIRMWARE_RESTART in the Mainsail console yourself."
+    echo "[!] Restart response was not confirmed. It may already be running."
+    echo "    Do NOT send another restart immediately. Check Klipper status/log first."
 fi
 
 # --- 6) restart the post-processor ------------------------------------------------------
@@ -636,13 +663,37 @@ else
     echo "        sudo systemctl restart moonraker"
 fi
 
-# .40 optional source key wizard; never prompt during unattended/check runs.
+# Catalogue credentials must belong to the running watcher, not the invoking
+# root/admin account. Never transfer an API key via argv, logs or sudo env.
 if [ -f "${DIR}/tools/r2_catalog_cli.py" ]; then
-    if [ "${CHECK_ONLY:-0}" -eq 1 ] || [ ! -t 0 ] || [ ! -t 1 ]; then
-        python3 "${DIR}/tools/r2_catalog_cli.py" setup --check || echo "[!] catalogue setup check failed"
-    else
-        python3 "${DIR}/tools/r2_catalog_cli.py" setup || echo "[!] catalogue setup skipped/failed; old local data retained"
+    _r2_user="$(systemctl show r2-postproc.service -p User --value 2>/dev/null || true)"
+    if [ -z "${_r2_user}" ]; then
+        # systemd runs a loaded unit without User= as root. Do not configure
+        # the invoking sudo user and claim it belongs to that service.
+        _r2_load="$(systemctl show r2-postproc.service -p LoadState --value 2>/dev/null || true)"
+        if [ "${_r2_load}" = loaded ]; then _r2_user=root
+        else _r2_user="${SUDO_USER:-$(id -un)}"; fi
     fi
+    _r2_check=""
+    if [ "${CHECK_ONLY:-0}" -eq 1 ] || [ ! -t 0 ] || [ ! -t 1 ]; then _r2_check="--check"; fi
+    echo "[i] Rebrickable-Einstellungen fuer r2-postproc-Benutzer: ${_r2_user}"
+    if [ "${_r2_user}" = "$(id -un)" ]; then
+        python3 "${DIR}/tools/r2_catalog_cli.py" setup ${_r2_check} || echo "[!] Katalogeinrichtung fehlgeschlagen; bisherige Daten bleiben erhalten"
+    elif command -v sudo >/dev/null 2>&1; then
+        if [ -n "${_r2_check}" ]; then
+            sudo -n -H -u "${_r2_user}" python3 "${DIR}/tools/r2_catalog_cli.py" setup --check || echo "[!] Katalogstatus fuer Dienstbenutzer nicht lesbar"
+        else
+            sudo -H -u "${_r2_user}" python3 "${DIR}/tools/r2_catalog_cli.py" setup || echo "[!] Katalogeinrichtung fuer Dienstbenutzer fehlgeschlagen; bisherige Daten bleiben erhalten"
+        fi
+    else
+        echo "[!] Katalogeinrichtung nicht ausgefuehrt: kein Wechsel zu ${_r2_user} moeglich."
+    fi
+fi
+
+# Install the practical Bricks slicer as part of an ordinary update as well;
+# setup.sh is otherwise only a suggestion and an update left the tool unusable.
+if [ -f "${DIR}/tools/setup_practical.sh" ]; then
+    bash "${DIR}/tools/setup_practical.sh" || echo "[!] Bricks Praxis setup incomplete; rerun setup.sh when online"
 fi
 
 # --- 7) hint: the environment wizard --------------------------------------------------

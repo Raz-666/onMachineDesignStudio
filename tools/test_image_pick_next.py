@@ -88,7 +88,9 @@ class ImagePickTests(unittest.TestCase):
 
     def test_copy_failure_keeps_original_and_leaves_no_partial_output(self):
         (self.root / 'photo.png').write_bytes(b'original')
-        with mock.patch.object(pp.shutil, 'copyfileobj', side_effect=OSError(errno.ENOSPC, 'full')):
+        with mock.patch.object(pp if hasattr(pp, '_copy_image_limited') else pp.shutil,
+                               '_copy_image_limited' if hasattr(pp, '_copy_image_limited') else 'copyfileobj',
+                               side_effect=OSError(errno.ENOSPC, 'full')):
             with self.assertRaises(OSError):
                 pp._copy_picked_image(str(self.root), 'sub/photo.png')
         self.assertEqual(b'original', (self.root / 'photo.png').read_bytes())
@@ -104,14 +106,62 @@ class ImagePickTests(unittest.TestCase):
         self.assertEqual([], self.staging())
 
     def test_source_changed_mid_copy_is_not_published(self):
-        copy = pp.shutil.copyfileobj
-        def alter(src, dst, length):
-            copy(src, dst, length)
+        active = hasattr(pp, '_copy_image_limited')
+        copy = pp._copy_image_limited if active else pp.shutil.copyfileobj
+        def alter(src, dst, *args, **kwargs):
+            result = copy(src, dst, *args, **kwargs)
             (self.root / 'sub/photo.png').write_bytes(b'changed and longer')
-        with mock.patch.object(pp.shutil, 'copyfileobj', side_effect=alter):
+            return result
+        with mock.patch.object(pp if active else pp.shutil,
+                               '_copy_image_limited' if active else 'copyfileobj', side_effect=alter):
             with self.assertRaisesRegex(OSError, 'changed while'):
                 pp._copy_picked_image(str(self.root), 'sub/photo.png')
         self.assertFalse((self.root / 'photo.png').exists())
+        self.assertEqual([], self.staging())
+
+    def test_replacement_of_selected_path_during_copy_aborts(self):
+        original_copy = pp._copy_image_limited
+        source = self.root / 'sub/photo.png'
+        def replace(src, dst):
+            count = original_copy(src, dst)
+            source.rename(self.root / 'sub/original-kept.png')
+            source.write_bytes(b'replacement!')
+            return count
+        with mock.patch.object(pp, '_copy_image_limited', side_effect=replace):
+            with self.assertRaisesRegex(OSError, 'changed while'):
+                pp._copy_picked_image(str(self.root), 'sub/photo.png')
+        self.assertEqual(b'nested image', (self.root/'sub/original-kept.png').read_bytes())
+        self.assertEqual(b'replacement!', source.read_bytes())
+        self.assertFalse((self.root/'photo.png').exists())
+        self.assertEqual([], self.staging())
+
+    def test_inplace_rewrite_with_restored_mtime_aborts(self):
+        original_copy = pp._copy_image_limited
+        source = self.root / 'sub/photo.png'
+        original = source.stat()
+        def rewrite(src, dst):
+            count = original_copy(src, dst)
+            source.write_bytes(b'NESTED IMAGE')  # same size, same inode
+            os.utime(source, ns=(original.st_atime_ns, original.st_mtime_ns))
+            return count
+        with mock.patch.object(pp, '_copy_image_limited', side_effect=rewrite):
+            with self.assertRaisesRegex(OSError, 'changed while'):
+                pp._copy_picked_image(str(self.root), 'sub/photo.png')
+        self.assertEqual(b'NESTED IMAGE', source.read_bytes())
+        self.assertFalse((self.root/'photo.png').exists())
+        self.assertEqual([], self.staging())
+
+    def test_short_read_does_not_publish_even_with_unchanged_source(self):
+        def short(src, dst):
+            import hashlib
+            data = src.read(3)
+            dst.write(data)
+            return len(data), hashlib.sha256(data).digest()
+        with mock.patch.object(pp, '_copy_image_limited', side_effect=short):
+            with self.assertRaisesRegex(OSError, 'changed while'):
+                pp._copy_picked_image(str(self.root), 'sub/photo.png')
+        self.assertEqual(b'nested image', (self.root/'sub/photo.png').read_bytes())
+        self.assertFalse((self.root/'photo.png').exists())
         self.assertEqual([], self.staging())
 
     def test_parallel_collision_is_atomic(self):
@@ -161,6 +211,19 @@ class ImagePickTests(unittest.TestCase):
         exec(code, env)
         self.assertIn('Image pick failed or unsafe', notices[-1])
         self.assertIn('_SOUND_LIB NAME=r2_error', notices[-1])
+        env['rv'] = {'img_pick_nonce': '3', 'img_pick_file': 'sub/photo.png'}
+        original_copy = pp._copy_image_limited
+        def replace(src, dst):
+            result = original_copy(src, dst)
+            path = self.root/'sub/photo.png'
+            path.rename(self.root/'sub/saved.png')
+            path.write_bytes(b'replacement!')
+            return result
+        with mock.patch.object(pp, '_copy_image_limited', side_effect=replace):
+            exec(code, env)
+        self.assertIn('Image pick failed or unsafe', notices[-1])
+        self.assertNotIn('ready', notices[-1])
+        self.assertFalse((self.root/'photo_2.png').exists())
         self.assertEqual([], self.staging())
 
 

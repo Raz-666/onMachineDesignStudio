@@ -1,0 +1,39 @@
+{
+  "method": "union",
+  "left": {
+    "type": "Polygon",
+    "coordinates": 1098,
+    "area": 24.743939791653187,
+    "bounds": [
+      -3.5303436109950916,
+      -3.2,
+      3.5303436109950916,
+      3.2
+    ]
+  },
+  "right": {
+    "type": "Polygon",
+    "coordinates": 2105,
+    "area": 9.631204747724249,
+    "bounds": [
+      -9.76151600354484,
+      -0.8272873109796188,
+      -3.4433999608058077,
+      0.8272988849360534
+    ]
+  },
+  "work": 10795328,
+  "calls": 95,
+  "partitions": 0,
+  "hole_partitions": 0,
+  "stack": [
+    "  File \"/home/user/onMachineDesignStudio/releases/overlay70-probe.py\", line 16, in <module>\n    sys.argv=['releases/parts70-diagnose.py','30093','ORIGINAL'];exec(open(sys.argv[0]).read())\n",
+    "  File \"<string>\", line 30, in <module>\n",
+    "  File \"/home/user/onMachineDesignStudio/tools/r2_bricks_orientation.py\", line 111, in choose\n    p=plan(transformed,layer_h,nozzle,tick,**options)\n",
+    "  File \"/home/user/onMachineDesignStudio/tools/r2_bricks_gcode.py\", line 237, in plan\n    result=model_support(result,tick)\n",
+    "  File \"/home/user/onMachineDesignStudio/tools/r2_bricks_support_model.py\", line 16, in attach\n    try:return _attach(deepcopy(plan),tick,False)\n",
+    "  File \"/home/user/onMachineDesignStudio/tools/r2_bricks_support_model.py\", line 76, in _attach\n    masks[j]=overlay.store(j,overlay.apply('union',masks[j],live))\n",
+    "  File \"/home/user/onMachineDesignStudio/tools/r2_bricks_overlay_budget.py\", line 41, in apply\n    return self._native(method,left,right)\n",
+    "  File \"/home/user/onMachineDesignStudio/releases/overlay70-probe.py\", line 12, in native\n    (out/'failure.json').write_text(json.dumps(dict(method=method,left=dict(type=left.geom_type,coordinates=coordinates(left),area=left.area,bounds=left.bounds),right=dict(type=right.geom_type,coordinates=coordinates(right),area=right.area,bounds=right.bounds),work=self.work,calls=self.calls,partitions=self.partitions,hole_partitions=self.hole_partitions,stack=traceback.format_stack()),indent=2))\n"
+  ]
+}

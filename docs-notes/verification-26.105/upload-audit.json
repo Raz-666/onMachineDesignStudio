@@ -1,0 +1,608 @@
+[
+  {
+    "file": "32607_fixed.stl.png",
+    "format": "binary-stl",
+    "bytes": 146084,
+    "sha256": "578ded85a15f3794543099ab6e98fa0308d5b7ef283b75fcb4be429581a6b0ef",
+    "audit": {
+      "triangles": 2920,
+      "bbox": [
+        [
+          -7.520000457763672,
+          -7.1590399742126465,
+          2.384185791015625e-07
+        ],
+        [
+          7.520000457763672,
+          7.1590399742126465,
+          4.794752597808838
+        ]
+      ],
+      "signed_volume": 211.66099630620064,
+      "degenerate_faces": 0,
+      "normal_errors": 2920,
+      "duplicate_faces": 0,
+      "boundary_edges": 0,
+      "nonmanifold_edges": 0,
+      "winding_errors": 0,
+      "vertex_connected_components": 1,
+      "self_intersections": "not checked",
+      "units": "mm (caller convention)"
+    },
+    "source_kind": "user-supplied variant, not authenticated LDraw",
+    "coordinates_modified": false,
+    "physical_verified": false,
+    "print_ready": false
+  },
+  {
+    "file": "93061_fixed.stl.png",
+    "format": "binary-stl",
+    "bytes": 150284,
+    "sha256": "b6f409c1d10d6f01a4b5211d567b0dbb1ae3bd8d365a6a5b560b8b20d409abd1",
+    "audit": {
+      "triangles": 3004,
+      "bbox": [
+        [
+          -2.6000001430511475,
+          -5.395389556884766,
+          0.0
+        ],
+        [
+          2.6000001430511475,
+          5.395389556884766,
+          16.541568756103516
+        ]
+      ],
+      "signed_volume": 147.68116551070753,
+      "degenerate_faces": 0,
+      "normal_errors": 3004,
+      "duplicate_faces": 0,
+      "boundary_edges": 0,
+      "nonmanifold_edges": 0,
+      "winding_errors": 0,
+      "vertex_connected_components": 1,
+      "self_intersections": "not checked",
+      "units": "mm (caller convention)"
+    },
+    "source_kind": "user-supplied variant, not authenticated LDraw",
+    "coordinates_modified": false,
+    "physical_verified": false,
+    "print_ready": false
+  },
+  {
+    "file": "lego-compatible-classic-minifig-complete-model_files.zip.png",
+    "format": "zip",
+    "bytes": 1373276,
+    "sha256": "c2f0590cc4d7752557cf59a12a645295074d44c371b4c2dfef45c33a4753a3d6",
+    "members": [
+      {
+        "file": "3626a_fixed.stl",
+        "format": "ascii-stl",
+        "bytes": 2846076,
+        "sha256": "df0be0531f2eeab04fdd807a6e19c9eecefa1c563133a34c2a6fb005dd3739fc",
+        "audit": {
+          "triangles": 10944,
+          "bbox": [
+            [
+              56.77016067504883,
+              98.00106811523438,
+              0.0
+            ],
+            [
+              67.16824340820312,
+              108.39915466308594,
+              11.20448112487793
+            ]
+          ],
+          "boundary_edges": 0,
+          "nonmanifold_edges": 0,
+          "winding_errors": 0,
+          "degenerate_faces": 0,
+          "duplicate_faces": 0,
+          "signed_volume": 594.8400233940395,
+          "topology": "exact parsed ASCII coordinates, no float32 conversion",
+          "self_intersections": "not checked",
+          "units": "mm (caller convention)"
+        },
+        "source_kind": "user-supplied variant, not authenticated LDraw",
+        "coordinates_modified": false,
+        "physical_verified": false,
+        "print_ready": false
+      },
+      {
+        "file": "973_fixed.stl",
+        "format": "ascii-stl",
+        "bytes": 463154,
+        "sha256": "801fc053bfcb138dae644b7f7d5c1e064b4af012a3612793893ff78bb1fa0cb9",
+        "audit": {
+          "triangles": 1736,
+          "bbox": [
+            [
+              -57.54330825805664,
+              -10.755181312561035,
+              -2.86102294921875e-06
+            ],
+            [
+              -42.3369026184082,
+              6.837779998779297,
+              8.004477500915527
+            ]
+          ],
+          "boundary_edges": 0,
+          "nonmanifold_edges": 0,
+          "winding_errors": 0,
+          "degenerate_faces": 0,
+          "duplicate_faces": 0,
+          "signed_volume": 802.902066282956,
+          "topology": "exact parsed ASCII coordinates, no float32 conversion",
+          "self_intersections": "not checked",
+          "units": "mm (caller convention)"
+        },
+        "source_kind": "user-supplied variant, not authenticated LDraw",
+        "coordinates_modified": false,
+        "physical_verified": false,
+        "print_ready": false
+      },
+      {
+        "file": "981_lp_fixed.stl",
+        "format": "ascii-stl",
+        "bytes": 740314,
+        "sha256": "345a46d95bf254fe7492ff4ccbd8eb491b9b9376985e2109716bdd6e77a3ee99",
+        "audit": {
+          "triangles": 2810,
+          "bbox": [
+            [
+              18.149717330932617,
+              -100.88621520996094,
+              2.384185791015625e-07
+            ],
+            [
+              29.7194881439209,
+              -92.91377258300781,
+              6.82426643371582
+            ]
+          ],
+          "boundary_edges": 0,
+          "nonmanifold_edges": 0,
+          "winding_errors": 0,
+          "degenerate_faces": 0,
+          "duplicate_faces": 0,
+          "signed_volume": 148.58079538017367,
+          "topology": "exact parsed ASCII coordinates, no float32 conversion",
+          "self_intersections": "not checked",
+          "units": "mm (caller convention)"
+        },
+        "source_kind": "user-supplied variant, not authenticated LDraw",
+        "coordinates_modified": false,
+        "physical_verified": false,
+        "print_ready": false
+      },
+      {
+        "file": "982_lp_fixed.stl",
+        "format": "ascii-stl",
+        "bytes": 745924,
+        "sha256": "73200f5157071376713cb324b735de64958815f694cb5c75c0a0466bbd5db989",
+        "audit": {
+          "triangles": 2822,
+          "bbox": [
+            [
+              -24.592185974121094,
+              78.71378326416016,
+              0.0
+            ],
+            [
+              -13.022415161132812,
+              86.68622589111328,
+              6.82426643371582
+            ]
+          ],
+          "boundary_edges": 0,
+          "nonmanifold_edges": 0,
+          "winding_errors": 0,
+          "degenerate_faces": 0,
+          "duplicate_faces": 0,
+          "signed_volume": 148.61055388629242,
+          "topology": "exact parsed ASCII coordinates, no float32 conversion",
+          "self_intersections": "not checked",
+          "units": "mm (caller convention)"
+        },
+        "source_kind": "user-supplied variant, not authenticated LDraw",
+        "coordinates_modified": false,
+        "physical_verified": false,
+        "print_ready": false
+      },
+      {
+        "file": "983_lp_fixed.stl",
+        "format": "binary-stl",
+        "bytes": 199684,
+        "sha256": "08f3132d22e79c60a98d3ca7f90f9b84659b1a0d8658d1f98acf4a25095638c4",
+        "audit": {
+          "triangles": 3992,
+          "bbox": [
+            [
+              -7.695483207702637,
+              -5.706470012664795,
+              0.0
+            ],
+            [
+              2.401283025741577,
+              6.594570159912109,
+              4.902998924255371
+            ]
+          ],
+          "signed_volume": 108.08571791922844,
+          "degenerate_faces": 0,
+          "normal_errors": 3992,
+          "duplicate_faces": 0,
+          "boundary_edges": 0,
+          "nonmanifold_edges": 0,
+          "winding_errors": 0,
+          "vertex_connected_components": 2,
+          "self_intersections": "not checked",
+          "units": "mm (caller convention)"
+        },
+        "source_kind": "user-supplied variant, not authenticated LDraw",
+        "coordinates_modified": false,
+        "physical_verified": false,
+        "print_ready": false
+      },
+      {
+        "file": "970_fixed.stl",
+        "format": "ascii-stl",
+        "bytes": 1197734,
+        "sha256": "06f2ad42428ffb76ba9e5611bcdc83231281f7e021cf3b029d76e7bd1fdcec40",
+        "audit": {
+          "triangles": 4556,
+          "bbox": [
+            [
+              93.20063018798828,
+              -5.250000476837158,
+              4.76837158203125e-07
+            ],
+            [
+              105.99935150146484,
+              9.15000057220459,
+              7.994882106781006
+            ]
+          ],
+          "boundary_edges": 0,
+          "nonmanifold_edges": 0,
+          "winding_errors": 0,
+          "degenerate_faces": 0,
+          "duplicate_faces": 0,
+          "signed_volume": 418.8965068563311,
+          "topology": "exact parsed ASCII coordinates, no float32 conversion",
+          "self_intersections": "not checked",
+          "units": "mm (caller convention)"
+        },
+        "source_kind": "user-supplied variant, not authenticated LDraw",
+        "coordinates_modified": false,
+        "physical_verified": false,
+        "print_ready": false
+      },
+      {
+        "file": "972_lp_fixed.stl",
+        "format": "ascii-stl",
+        "bytes": 327180,
+        "sha256": "b7182a360d729988fd3f13906a3707fd4f863f41fa91635801392868f11d654a",
+        "audit": {
+          "triangles": 1216,
+          "bbox": [
+            [
+              -3.5850605964660645,
+              -7.400000095367432,
+              -3.0994415283203125e-06
+            ],
+            [
+              3.6136608123779297,
+              7.400000095367432,
+              7.997918128967285
+            ]
+          ],
+          "boundary_edges": 0,
+          "nonmanifold_edges": 0,
+          "winding_errors": 0,
+          "degenerate_faces": 0,
+          "duplicate_faces": 0,
+          "signed_volume": 414.4086333328612,
+          "topology": "exact parsed ASCII coordinates, no float32 conversion",
+          "self_intersections": "not checked",
+          "units": "mm (caller convention)"
+        },
+        "source_kind": "user-supplied variant, not authenticated LDraw",
+        "coordinates_modified": false,
+        "physical_verified": false,
+        "print_ready": false
+      },
+      {
+        "file": "971_lp_fixed.stl",
+        "format": "ascii-stl",
+        "bytes": 322989,
+        "sha256": "cfa85a491e5ca1b231ae2611805ffb752e63a65ca55adde0de68aa453ec77ba2",
+        "audit": {
+          "triangles": 1212,
+          "bbox": [
+            [
+              32.10923767089844,
+              -8.826159477233887,
+              -2.6226043701171875e-06
+            ],
+            [
+              39.307960510253906,
+              5.97976016998291,
+              7.997917652130127
+            ]
+          ],
+          "boundary_edges": 0,
+          "nonmanifold_edges": 0,
+          "winding_errors": 0,
+          "degenerate_faces": 0,
+          "duplicate_faces": 0,
+          "signed_volume": 414.32189048458304,
+          "topology": "exact parsed ASCII coordinates, no float32 conversion",
+          "self_intersections": "not checked",
+          "units": "mm (caller convention)"
+        },
+        "source_kind": "user-supplied variant, not authenticated LDraw",
+        "coordinates_modified": false,
+        "physical_verified": false,
+        "print_ready": false
+      },
+      {
+        "file": "981_hp_fixed.stl",
+        "format": "binary-stl",
+        "bytes": 495784,
+        "sha256": "639ea226497f6b5c1d4c632bfd1c53f4b433b3a7d5bbf37f7dcd1f9f16ce7104",
+        "audit": {
+          "triangles": 9914,
+          "bbox": [
+            [
+              -3.384600877761841,
+              -3.8210015296936035,
+              -4.76837158203125e-07
+            ],
+            [
+              3.384600877761841,
+              3.821000814437866,
+              9.963199615478516
+            ]
+          ],
+          "signed_volume": 120.86577599678849,
+          "degenerate_faces": 0,
+          "normal_errors": 9914,
+          "duplicate_faces": 0,
+          "boundary_edges": 0,
+          "nonmanifold_edges": 0,
+          "winding_errors": 0,
+          "vertex_connected_components": 1,
+          "self_intersections": "not checked",
+          "units": "mm (caller convention)"
+        },
+        "source_kind": "user-supplied variant, not authenticated LDraw",
+        "coordinates_modified": false,
+        "physical_verified": false,
+        "print_ready": false
+      },
+      {
+        "file": "982_hp_fixed.stl",
+        "format": "binary-stl",
+        "bytes": 424084,
+        "sha256": "2d33359a8471d0f5a358653acafc6bcdf1a0a6892d78e5f0d37b76829848dcab",
+        "audit": {
+          "triangles": 8480,
+          "bbox": [
+            [
+              -3.3845977783203125,
+              -3.82099986076355,
+              4.76837158203125e-07
+            ],
+            [
+              3.384600877761841,
+              3.821000814437866,
+              9.963600158691406
+            ]
+          ],
+          "signed_volume": 120.87408332203901,
+          "degenerate_faces": 0,
+          "normal_errors": 8480,
+          "duplicate_faces": 0,
+          "boundary_edges": 0,
+          "nonmanifold_edges": 0,
+          "winding_errors": 0,
+          "vertex_connected_components": 1,
+          "self_intersections": "not checked",
+          "units": "mm (caller convention)"
+        },
+        "source_kind": "user-supplied variant, not authenticated LDraw",
+        "coordinates_modified": false,
+        "physical_verified": false,
+        "print_ready": false
+      },
+      {
+        "file": "972_hp_fixed.stl",
+        "format": "binary-stl",
+        "bytes": 147284,
+        "sha256": "f7e4a569a39ebc1970a3defb603e1c2e68fb1512ec88ef2e1b04d777cae2a2d0",
+        "audit": {
+          "triangles": 2944,
+          "bbox": [
+            [
+              -3.3808000087738037,
+              -3.8218019008636475,
+              -4.76837158203125e-07
+            ],
+            [
+              3.3808014392852783,
+              3.8218019008636475,
+              14.406000137329102
+            ]
+          ],
+          "signed_volume": 335.70117400356236,
+          "degenerate_faces": 0,
+          "normal_errors": 2944,
+          "duplicate_faces": 0,
+          "boundary_edges": 0,
+          "nonmanifold_edges": 0,
+          "winding_errors": 0,
+          "vertex_connected_components": 1,
+          "self_intersections": "not checked",
+          "units": "mm (caller convention)"
+        },
+        "source_kind": "user-supplied variant, not authenticated LDraw",
+        "coordinates_modified": false,
+        "physical_verified": false,
+        "print_ready": false
+      },
+      {
+        "file": "971_hp_fixed.stl",
+        "format": "binary-stl",
+        "bytes": 146784,
+        "sha256": "601ab4ea2c8b772686c70a3e408e1ff175dea475c47580b06b6cf7b6418c5924",
+        "audit": {
+          "triangles": 2934,
+          "bbox": [
+            [
+              -3.380800247192383,
+              -3.8218019008636475,
+              -4.76837158203125e-07
+            ],
+            [
+              3.380800724029541,
+              3.821798801422119,
+              14.406000137329102
+            ]
+          ],
+          "signed_volume": 335.6415233601355,
+          "degenerate_faces": 0,
+          "normal_errors": 2934,
+          "duplicate_faces": 0,
+          "boundary_edges": 0,
+          "nonmanifold_edges": 0,
+          "winding_errors": 0,
+          "vertex_connected_components": 1,
+          "self_intersections": "not checked",
+          "units": "mm (caller convention)"
+        },
+        "source_kind": "user-supplied variant, not authenticated LDraw",
+        "coordinates_modified": false,
+        "physical_verified": false,
+        "print_ready": false
+      },
+      {
+        "file": "983_hp_fixed.stl",
+        "format": "binary-stl",
+        "bytes": 1413084,
+        "sha256": "bf114dbb8f52c9524a107e701f84e724e7b4787fea269768729296eaed5dc0b3",
+        "audit": {
+          "triangles": 28260,
+          "bbox": [
+            [
+              -2.409838914871216,
+              -7.652096748352051,
+              0.0
+            ],
+            [
+              7.6898393630981445,
+              2.3720977306365967,
+              11.426779747009277
+            ]
+          ],
+          "signed_volume": 123.09867142699257,
+          "degenerate_faces": 0,
+          "normal_errors": 28260,
+          "duplicate_faces": 0,
+          "boundary_edges": 0,
+          "nonmanifold_edges": 0,
+          "winding_errors": 0,
+          "vertex_connected_components": 2,
+          "self_intersections": "not checked",
+          "units": "mm (caller convention)"
+        },
+        "source_kind": "user-supplied variant, not authenticated LDraw",
+        "coordinates_modified": false,
+        "physical_verified": false,
+        "print_ready": false
+      },
+      {
+        "file": "973_hp_fixed.stl",
+        "format": "binary-stl",
+        "bytes": 108684,
+        "sha256": "9f10068006cbd8b9ce8d2b86812b6b4fc2ea7ec788b855942a84f03a07319bc6",
+        "audit": {
+          "triangles": 2172,
+          "bbox": [
+            [
+              -7.6999993324279785,
+              -3.9600000381469727,
+              0.0
+            ],
+            [
+              7.700000762939453,
+              3.9580001831054688,
+              18.580001831054688
+            ]
+          ],
+          "signed_volume": 788.1082349926332,
+          "degenerate_faces": 0,
+          "normal_errors": 0,
+          "duplicate_faces": 0,
+          "boundary_edges": 0,
+          "nonmanifold_edges": 0,
+          "winding_errors": 0,
+          "vertex_connected_components": 1,
+          "self_intersections": "not checked",
+          "units": "mm (caller convention)"
+        },
+        "source_kind": "user-supplied variant, not authenticated LDraw",
+        "coordinates_modified": false,
+        "physical_verified": false,
+        "print_ready": false
+      },
+      {
+        "file": "970_fixed_v2.stl",
+        "format": "binary-stl",
+        "bytes": 87784,
+        "sha256": "1731e8a6b3a606433990e41a407771bebadacdca4f9d25d45a67a525f1cf5d11",
+        "audit": {
+          "triangles": 1754,
+          "bbox": [
+            [
+              -7.099999904632568,
+              135.40548706054688,
+              -7.152557373046875e-07
+            ],
+            [
+              7.098001003265381,
+              148.60348510742188,
+              7.917999267578125
+            ]
+          ],
+          "signed_volume": 393.97510809052807,
+          "degenerate_faces": 0,
+          "normal_errors": 0,
+          "duplicate_faces": 0,
+          "boundary_edges": 0,
+          "nonmanifold_edges": 0,
+          "winding_errors": 0,
+          "vertex_connected_components": 1,
+          "self_intersections": "not checked",
+          "units": "mm (caller convention)"
+        },
+        "source_kind": "user-supplied variant, not authenticated LDraw",
+        "coordinates_modified": false,
+        "physical_verified": false,
+        "print_ready": false
+      },
+      {
+        "file": "457913-lego-compatible-classic-minifig-complete-4e0eea00-47a9-4654-8dc4-c8e94af8fc34.pdf",
+        "format": "pdf",
+        "bytes": 203172,
+        "sha256": "920aefc76e7203f869e989fcbb949be7d8f723e6623d8b7a909a159643ac147e",
+        "executed": false
+      }
+    ],
+    "crc_checked": true,
+    "assembly_verified": false,
+    "variants_not_assumed_distinct_parts": true
+  }
+]

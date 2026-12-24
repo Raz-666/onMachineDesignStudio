@@ -1,0 +1,26 @@
+{
+  "previous_ref": "4a511f2",
+  "comparison": "parsed gcode with calibration guard removed and boundary whitespace stripped",
+  "aliases": [
+    {
+      "macro": "BABYSTEP_UP",
+      "parsed_normal_body_equal_81": true,
+      "sha256": "0311e7e168478f86240c748974d20842374373def4cdcee8907d22a56993f160"
+    },
+    {
+      "macro": "BABYSTEP_DOWN",
+      "parsed_normal_body_equal_81": true,
+      "sha256": "d7858c30005f44a742f849aae058f6a73c1d408a1653696409c739177d583b25"
+    },
+    {
+      "macro": "BABYSTEP_UP_FINE",
+      "parsed_normal_body_equal_81": true,
+      "sha256": "eb74563e87e7f56c1eb69ff24e4d8d4c42559b937b47721b6071d6bbc15e58d9"
+    },
+    {
+      "macro": "BABYSTEP_DOWN_FINE",
+      "parsed_normal_body_equal_81": true,
+      "sha256": "bae83dacb170da92f4bb906e62b441c73b8b0c0bc5c3a17a334802d8c5b18758"
+    }
+  ]
+}

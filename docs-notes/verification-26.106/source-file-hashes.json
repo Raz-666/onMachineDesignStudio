@@ -1,0 +1,8 @@
+{
+  "tools/r2_practical.py": "70f7b36c4ccfd1884f1319a8a73db7489ddca0aacef6c5ba32aa37f60b3c6af6",
+  "tools/r2_practical_batch.py": "ef0017ace2875d422dbc330396b6476e605242e2c422b3a810bac827a2214712",
+  "tools/r2_cura_engine.cjs": "f69a9ba8497eb425d510f04aae9292efde13d222a612d699ac8cb7414f56e9b5",
+  "tools/r2_catalog_service.py": "4212ab9a717d886d039afc0d8d118148c410cf569f670f1d40f05ec98636aacb",
+  "macros/19_bricks.cfg": "c87d3574a2b4be324c880b06e88549b9c263f1c18cd5c76afc86177126ff68c8",
+  "menus/lcd_menues.cfg": "b1f63bcbf6f343bb2e282baa9de07e4eb7b4530bc3233069122299d1bc4aa8c6"
+}

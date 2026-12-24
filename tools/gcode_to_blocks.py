@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Safe integration of the supplied block-relief idea: MODEL export, never print G-code.
+"""Block-relief conversion: MODEL export or supported-column print output.
 
 Uses R2's modal Shadow parser instead of the upload's missing-axis relative-move
 bug. Only deposited toolpaths are voxelized, not a reconstructed solid CAD body.
@@ -44,7 +44,7 @@ class BlockSettings:
     def get_settings_menue_daten(self):
         return dict(x_mm=self.x_mm,y_mm=self.y_mm,z_mm=self.z_mm,
                     min_seite_mm=1.,max_seite_mm=8.,schrittweite_mm=.1,
-                    export='STL model only; re-slice, regenerate supports')
+                    export='STL model or supported-column print; overhangs need slicing')
 
 
 class GCodeBlockConverter:
@@ -122,8 +122,8 @@ class GCodeBlockConverter:
         self.source_sha256=digest.hexdigest()
         return self.objekt_bloecke
 
-    def exportiere_stl(self):
-        self.scanne_bloecke()
+    def exportiere_stl(self,tick=lambda:None):
+        self.scanne_bloecke(tick=tick)
         cells=self.objekt_bloecke
         # Right-handed outward quads; internal faces removed.
         faces=[((-1,0,0),[(0,0,0),(0,0,1),(0,1,1),(0,1,0)]),
@@ -139,30 +139,49 @@ class GCodeBlockConverter:
             raise ValueError('Blocks output escapes gcodes root')
         out.mkdir(parents=True,exist_ok=True)
         run=Path(tempfile.mkdtemp(prefix='model-',dir=out));path=run/'blocks.stl'
-        count=0
-        with path.open('wb') as fh:
-            fh.write(b'R2 Blocks MODEL ONLY: re-slice, supports must be regenerated'.ljust(80,b'\0'))
-            fh.write(struct.pack('<I',0))
-            for c in sorted(cells):
-                for normal,vertices in faces:
-                    if tuple(c[i]+normal[i] for i in range(3)) in cells: continue
-                    v=[tuple((c[i]-origin[i]+p[i])*size[i] for i in range(3)) for p in vertices]
-                    for ids in ((0,1,2),(0,2,3)):
-                        fh.write(struct.pack('<12fH',*normal,*v[ids[0]],*v[ids[1]],*v[ids[2]],0));count+=1
-            fh.seek(80);fh.write(struct.pack('<I',count))
-        report=dict(schema='r2-blocks-model/1',source_sha256=self.source_sha256,
-                    cells=len(cells),triangles=count,block_mm=size,skipped_aux_segments=self.skipped_aux,
-                    include_all=self.cfg.include_all,print_ready=False,
-                    limitations=['Toolpath occupancy, not an exact solid reconstruction.',
-                                 'Input feature tags are unverified evidence, not geometry proof.',
-                                 'Corner/edge-only voxel contacts may be non-manifold; inspect/repair in slicer.',
-                                 'No original supports replayed. Re-slice and regenerate supports.',
-                                 'Unknown commands and arcs refused. Source opened read-only.'])
-        (run/'report.json').write_text(json.dumps(report,indent=2)+'\n')
-        return path
+        try:
+            count=0
+            with path.open('wb') as fh:
+                fh.write(b'R2 Blocks MODEL ONLY: re-slice, supports must be regenerated'.ljust(80,b'\0'))
+                fh.write(struct.pack('<I',0))
+                for index,c in enumerate(sorted(cells)):
+                    if index%128==0:tick()
+                    for normal,vertices in faces:
+                        if tuple(c[i]+normal[i] for i in range(3)) in cells: continue
+                        v=[tuple((c[i]-origin[i]+p[i])*size[i] for i in range(3)) for p in vertices]
+                        for ids in ((0,1,2),(0,2,3)):
+                            fh.write(struct.pack('<12fH',*normal,*v[ids[0]],*v[ids[1]],*v[ids[2]],0));count+=1
+                fh.seek(80);fh.write(struct.pack('<I',count))
+            report=dict(schema='r2-blocks-model/1',source_sha256=self.source_sha256,
+                        cells=len(cells),triangles=count,block_mm=size,skipped_aux_segments=self.skipped_aux,
+                        include_all=self.cfg.include_all,print_ready=False,
+                        limitations=['Toolpath occupancy, not an exact solid reconstruction.',
+                                     'Input feature tags are unverified evidence, not geometry proof.',
+                                     'Corner/edge-only voxel contacts may be non-manifold; inspect/repair in slicer.',
+                                     'No original supports replayed. Re-slice and regenerate supports.',
+                                     'Unknown commands and arcs refused. Source opened read-only.'])
+            (run/'report.json').write_text(json.dumps(report,indent=2)+'\n')
+            return path
 
-    def erzeuge_block_gcode(self):
-        raise ValueError('Unsafe direct G-code export disabled; use exportiere_stl() and re-slice')
+        except BaseException:
+            import shutil
+            shutil.rmtree(run,ignore_errors=True)
+            raise
+
+    def erzeuge_block_gcode(self, *, nozzle=.4, layer_h=None, material='PLA',
+                             bed=(0,0,220,220), tick=lambda:None):
+        """Use the integrated Blocks print generator, not the retired writer.
+
+        The returned path is a new file; the source is unchanged. As with the
+        display/queue route, unsupported overhanging cells require STL slicing.
+        """
+        from r2_blocks_print import make_print
+        path,_ = make_print(self.cfg.eingabe_gcode, self.cfg.gcodes_ordner/'Blocks',
+                            self.cfg.x_mm, self.cfg.y_mm, self.cfg.z_mm,
+                            layer_h=layer_h, nozzle=nozzle, material=material,
+                            bed=bed, include_all=self.cfg.include_all, tick=tick,
+                            feature_zuordnung=self.feature_zuordnung)
+        return Path(path)
 
 
 if __name__=='__main__':
@@ -171,5 +190,9 @@ if __name__=='__main__':
     p.add_argument('source');p.add_argument('--out',required=True)
     for axis in 'xyz': p.add_argument('--'+axis,type=float,default=3.)
     p.add_argument('--include-all',action='store_true')
+    p.add_argument('--print',dest='print_output',action='store_true',help='Generate supported-column G-code instead of STL')
+    p.add_argument('--nozzle',type=float,default=.4)
+    p.add_argument('--layer-height',type=float,default=None)
     a=p.parse_args()
-    print(GCodeBlockConverter(BlockSettings(a.source,a.x,a.y,a.z,Path(a.out),a.include_all)).exportiere_stl())
+    converter=GCodeBlockConverter(BlockSettings(a.source,a.x,a.y,a.z,Path(a.out),a.include_all))
+    print(converter.erzeuge_block_gcode(nozzle=a.nozzle,layer_h=a.layer_height) if a.print_output else converter.exportiere_stl())

@@ -18,6 +18,7 @@ Exit: 0 = in sync, 1 = stale export.
 import hashlib
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -27,22 +28,18 @@ REPO = os.path.dirname(HERE)
 LCD_MENU = os.path.join(REPO, 'menus', 'lcd_menues.cfg')
 EXPORT_TOOL = os.path.join(HERE, 'menu_json_export.py')
 COMMITTED = os.path.join(REPO, 'web', 'menu_structure.json')
+EMBEDDED_PAGE = os.path.join(REPO, 'web', 'index.html')
 
 
 def export_to_temp():
     """Run menu_json_export.py and return the regenerated JSON bytes."""
-    fd, tmp = tempfile.mkstemp(suffix='.json', prefix='menu_sync_')
-    os.close(fd)
-    # the tool writes to web/menu_structure.json by default; redirect by
-    # capturing its output dir via --out if supported, else copy+restore.
-    subprocess.run([sys.executable, EXPORT_TOOL],
-                   cwd=REPO, check=True,
-                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    # the tool just rewrote the real file - read it back, we will restore
-    data = open(os.path.join(REPO, 'web', 'menu_structure.json'),
-                'rb').read()
-    os.unlink(tmp)
-    return data
+    with tempfile.TemporaryDirectory(prefix='menu_sync_') as directory:
+        tmp = os.path.join(directory, 'menu.json')
+        subprocess.run([sys.executable, EXPORT_TOOL, '--cfg', LCD_MENU,
+                        '--out', tmp], cwd=REPO, check=True,
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        with open(tmp, 'rb') as exported:
+            return exported.read()
 
 
 def sha(b):
@@ -57,12 +54,22 @@ def main():
         print('[FAIL] committed export missing: %s' % COMMITTED)
         return 1
 
-    committed = open(COMMITTED, 'rb').read()
+    with open(COMMITTED, 'rb') as current:
+        committed = current.read()
     regenerated = export_to_temp()
 
     c_sha, r_sha = sha(committed), sha(regenerated)
     if c_sha == r_sha:
-        print('[ok] menu export in sync (sha %s)' % c_sha[:12])
+        try:
+            with open(EMBEDDED_PAGE, encoding='utf-8') as source:
+                match = re.search(r'^const EMBEDDED_MENU_JSON = (.*);$', source.read(), re.M)
+            if not match or json.loads(match.group(1)) != json.loads(committed):
+                raise ValueError('embedded JSON differs from menu export')
+        except (OSError, ValueError) as exc:
+            print('[FAIL] web embedded menu is stale: %s' % exc)
+            print('Run: python3 tools/menu_json_export.py --embed web/index.html')
+            return 1
+        print('[ok] menu export and embedded page in sync (sha %s)' % c_sha[:12])
         return 0
 
     # show the semantic diff to make the drift visible

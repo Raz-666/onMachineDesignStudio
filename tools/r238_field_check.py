@@ -141,8 +141,8 @@ try:
     print('--- C) OBJ export lands in STL/ as .obj.gcode (STL removed) ----')
     src = mini_vase(os.path.join(d, 'V3_obj.gcode'))
     rel, info = r2_postproc._obj_export(d, 'V3_obj.gcode')
-    check('C1: output path is STL/<name>_object.obj.gcode',
-          rel.replace('\\', '/') == 'STL/V3_obj_object.obj.gcode'
+    check('C1: output path is STL/<base>-Obj.obj.gcode',
+          rel.replace('\\', '/') == 'STL/obj-Obj.obj.gcode'
           and os.path.isfile(os.path.join(d, rel.replace('/', os.sep))),
           'rel=%r' % rel)
     check('C2: the mesh is a real Wavefront OBJ (text v/f, not G-code)',

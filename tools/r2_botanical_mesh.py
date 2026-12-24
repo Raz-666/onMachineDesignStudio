@@ -100,7 +100,7 @@ def stem_mesh(posture, bar):
 
 
 
-def export_native_kit(out, plant, posture='gerade', quantity=1, nozzle=.6, layer=.16, bed=(0,0,220,220)):
+def export_native_kit(out, plant, posture='gerade', quantity=1, nozzle=.6, layer=.16, bed=(0,0,220,220), tick=lambda: None):
     if plant not in SPECS or posture not in ('gerade','geneigt','haengend'):
         raise ValueError('Unknown native plant/posture')
     if isinstance(quantity, bool) or not 1 <= int(quantity) <= 12 or int(quantity) != quantity:
@@ -138,10 +138,12 @@ def export_native_kit(out, plant, posture='gerade', quantity=1, nozzle=.6, layer
                                'Organic silhouettes are stylized, not botanically exact CAD scans.',
                                'Individual STL models and arranged plate STL meshes. Re-slice required.'])
     for name,m in meshes.items():
+        tick()
         file=name+'.stl';m.write(out/file)
         manifest['parts'].append(dict(file=file,count=int(quantity)*(2 if name=='leaf' else 1),
                                      triangles=len(m.faces),bounds_mm=m.bounds()))
-    plate_layout(out, meshes, manifest, bed)
+    plate_layout(out, meshes, manifest, bed, tick=tick)
+    tick()
     assembly_svg(out, manifest, height)
     from botanicals_modul import BotanicalsManager
     lines=['R2 NATIVE BOTANICAL - MODEL ONLY / SLICE BEFORE PRINTING', plant+' / '+posture,
@@ -161,7 +163,7 @@ def export_native_kit(out, plant, posture='gerade', quantity=1, nozzle=.6, layer
     return manifest
 
 
-def plate_layout(out, meshes, manifest, bed):
+def plate_layout(out, meshes, manifest, bed, tick=lambda: None):
     """Actual by-layer STL plates; 8 mm between AABBs for brims/support planning.
 
     Not by-object collision certification. Curved stem is laid on its side.
@@ -186,6 +188,7 @@ def plate_layout(out, meshes, manifest, bed):
         if dims[0]>width-12 or dims[1]>depth-12:
             raise ValueError(f"Native part {part['file']} does not fit the bed")
         for copy in range(part['count']):
+            tick()
             if x+dims[0]>width-6:
                 x=6.;y+=row+8.;row=0.
             if y+dims[1]>depth-6:

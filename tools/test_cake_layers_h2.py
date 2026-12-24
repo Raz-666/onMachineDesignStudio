@@ -9,6 +9,7 @@ import re
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'tools'))
@@ -89,6 +90,38 @@ def _net_extrusion(path):
 
 
 class CakeLayerPreservationTests(unittest.TestCase):
+    def test_cooperative_cancel_during_scan_and_finalize_leaves_no_new_result(self):
+        for stage in ('scan', 'finalize'):
+            with self.subTest(stage=stage), tempfile.TemporaryDirectory() as d:
+                src=Path(d)/'part.gcode'
+                src.write_text('G90\nM83\n' + ''.join(
+                    'G0 X90 Y90 Z%.3f\nG1 X130 Y90 E1 F1800\n' % (0.2+0.2*i)
+                    for i in range(20)))
+                class Cancelled(Exception): pass
+                calls=[]
+                def tick():
+                    calls.append(1)
+                    # scan starts at 1; build at 2; first finalize at 3
+                    if len(calls) == (1 if stage=='scan' else 3): raise Cancelled()
+                with self.assertRaises(Cancelled):
+                    r2_cake.cut_cake(str(src),out_dir=d,z_offset=2.0,tick=tick)
+                self.assertEqual([src],list(Path(d).glob('*.gcode')))
+                self.assertFalse(list(Path(d).glob('.r2cake_*')))
+
+    def test_finalize_collision_race_never_overwrites_and_uses_b_marker(self):
+        with tempfile.TemporaryDirectory() as d:
+            body=Path(d)/'body.tmp'; body.write_text('first\nsecond\nthird\nfourth\n')
+            target=Path(d)/'Part-CutU.gcode'
+            link=os.link
+            def race(src, dst, **kwargs):
+                if not target.exists(): target.write_text('other writer content')
+                return link(src, dst, **kwargs)
+            with patch.object(r2_cake.os,'link',side_effect=race):
+                result=r2_cake._finalize_atomic(str(body),str(target),'; metadata\n',2,[])
+            self.assertEqual('other writer content',target.read_text())
+            self.assertEqual('Part-CutUB.gcode',Path(result).name)
+            self.assertIn('; metadata',Path(result).read_text())
+
     def test_horizontal_cut_rebuilds_exact_layers_headers_and_types(self):
         with tempfile.TemporaryDirectory() as d:
             src = os.path.join(d, 'tower.gcode')
@@ -273,8 +306,8 @@ class CakeLayerPreservationTests(unittest.TestCase):
             (up, lo), info = r2_cake.cut_cake(
                 src, pitch=12.0, z_offset=4.0, reorient=True, out_dir=d,
                 bed=(0, 0, 220, 220))
-            self.assertTrue(os.path.basename(up).startswith('tilted_CUT-U'))
-            self.assertTrue(os.path.basename(lo).startswith('tilted_CUT-L'))
+            self.assertTrue(os.path.basename(up).startswith('tilted-CutU'))
+            self.assertTrue(os.path.basename(lo).startswith('tilted-CutL'))
             self.assertNotEqual(up, lo)
             # Reorientation is upper-only: LOWER keeps source coordinates;
             # this original first-wall move remains verbatim in its output.
@@ -354,7 +387,7 @@ class CakeLayerPreservationTests(unittest.TestCase):
             self.assertEqual(info['layers_lower'], 8)
             self.assertEqual(info['layers_upper'], 8)
 
-            # Legacy pre-H2 broken cake half MUST still be refused by make_range
+            # A path with only two extruding moves has no recoverable 10-layer window.
             legacy = os.path.join(d, 'old_CUT-U.gcode')
             Path(legacy).write_text(
                 '; R177 cake cut: plane yaw 0.0 pitch 2.0 roll 1.0 through z 5.0\n'
@@ -367,7 +400,9 @@ class CakeLayerPreservationTests(unittest.TestCase):
                 'G1 X20 Y10 Z10.0 E1.0 F1800\n',
                 encoding='utf-8',
             )
-            with self.assertRaisesRegex(ValueError, 'CAKE CUT'):
+            # The current contract reports a stale selection rather than
+            # silently changing the requested layer range.
+            with self.assertRaisesRegex(ValueError, 'exceeds detected layer count 2'):
                 pp.make_range(legacy, 2, 10, out_dir=d)
 
     def test_counter_mutations_catch_sloped_z_and_missing_layer_marks(self):
@@ -392,7 +427,7 @@ class CakeLayerPreservationTests(unittest.TestCase):
             self.assertGreater(abs(_net_extrusion(lo_m) - 4.5), 2.0)
             self.assertGreater(abs(_net_extrusion(up_m) - 7.5), 2.0)
 
-        # Mutation 2: disable per-half LAYER_MARK emission -> make_range fails
+        # Mutation 2: missing markers are recovered from physical extrusion Z.
         mut2_code = src_code.replace(
             '_maybe_layer_mark(s, q0[2], tz1)', 'pass', 1)
         self.assertNotEqual(mut2_code, src_code)
@@ -409,8 +444,9 @@ class CakeLayerPreservationTests(unittest.TestCase):
             (up_m2, _), info_m2 = ns2['cut_cake'](
                 box, z_offset=1.0, out_dir=d, bed=(0, 0, 220, 220))
             self.assertEqual(info_m2['layers_upper'], 0)
-            with self.assertRaises(ValueError):
-                pp.make_range(up_m2, 2, 4, out_dir=d)
+            recovered,n = pp.make_range(up_m2, 2, 4, out_dir=d)
+            self.assertEqual(3,n)
+            self.assertTrue(os.path.isfile(recovered))
 
 
 if __name__ == '__main__':

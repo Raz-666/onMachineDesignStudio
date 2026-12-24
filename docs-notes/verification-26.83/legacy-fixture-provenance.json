@@ -1,0 +1,7 @@
+{
+  "previous_ref": "a63a612dcb44f6f885752698222f5841690c34fb",
+  "fixture": "testfixtures/belt_diagnostic_26_82.cfg",
+  "fixture_sha256": "45bb787c8c723793e5601bfd62341565760709fe70534be243805a1954b14a1c",
+  "parsed_gcode_equal": true,
+  "parsed_gcode_sha256": "b3d4c83bb1b429011709f05f772ba7ade0d2688011c838feb70bea773bd19269"
+}

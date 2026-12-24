@@ -1,0 +1,79 @@
+{
+  "source_ref": "a048a440b3bfc8d3eedb2af0ebff7716bab3a28c",
+  "local_workflow_steps": 8,
+  "local_workflow_all_exit_zero": true,
+  "github_source_ci_run": 47448065019,
+  "github_source_ci": "completed/success",
+  "archive": {
+    "source_ref": "a048a440b3bfc8d3eedb2af0ebff7716bab3a28c",
+    "zip": "klipper-e3-r2d2-UPDATE-R2-2026-11-30.85.zip",
+    "bytes": 74461413,
+    "files": 3542,
+    "crc": true,
+    "git_blobs_exact": true,
+    "git_modes_exact": true,
+    "no_duplicate_paths": true,
+    "sidecar_matches": true,
+    "sha256": "5ec06e2b851cfe9d2659358af4f0ef26ebaa73b0237699e32d5fae681aeb496f",
+    "historical_69_70_71_72_73_74_75_76_77_78_79_80_81_82_83_84_archives_unchanged": true,
+    "historical_lily_inventory_gcode_proof_not_rerun_here": true,
+    "physical_assembled_sets_verified": 0,
+    "all_botanicals_complete": false
+  },
+  "independent_complete_builds_byte_identical": true,
+  "tests_per_shapely_environment": {
+    "plans": 13,
+    "hooks": 13,
+    "belt": 17,
+    "z": 13,
+    "motion": 14,
+    "cleanup": 14,
+    "stop": 13,
+    "heat": 13
+  },
+  "total_tests_per_environment": 110,
+  "shapely_versions": {
+    "default": "2.2.0",
+    "shapely18": "1.8.5.post1"
+  },
+  "sd_tools": [
+    "Flow",
+    "Smooth",
+    "PA",
+    "Retract",
+    "Temp",
+    "Iron"
+  ],
+  "guarded_legacy_commands": [
+    "SET_STOP_AT_LAYER",
+    "_END_AT_LAYER",
+    "PAUSE_NEXT_LAYER",
+    "PAUSE_AT_LAYER"
+  ],
+  "guard_before_parameters_and_side_effects": true,
+  "active_abort_cleanup_and_native_pre_begin_reserved": true,
+  "native_start_window_uses_actual_first_reactor_yield": true,
+  "ordinary_outputs_equal_pinned_84": true,
+  "old_ordinary_plans_preserved": true,
+  "lcd_rejection_includes_direct_sd_action": true,
+  "historical_counter_witnesses": 2,
+  "direct_sd_pause_resume_abort_still_work": true,
+  "producers_and_menu_sources_equal_84": true,
+  "pdf_builders": 28,
+  "pdf_stamps_checked": 28,
+  "macro_checks": "2078/2078",
+  "golden_cases_byte_identical": 23,
+  "gen_sweep_checks": 481,
+  "audited_files": 82,
+  "megatest_runs": 224,
+  "megatest_files": 237,
+  "megatest_failures": 0,
+  "obsolete_workspace_backup_and_stash_preserved": true,
+  "hardware_acceptance": false,
+  "physical_assembled_sets_verified": 0,
+  "blockers": [
+    "32607",
+    "93061"
+  ],
+  "master_a38_c39_all_botanicals_complete": false
+}

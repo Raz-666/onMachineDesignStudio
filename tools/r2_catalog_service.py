@@ -40,9 +40,13 @@ def push_ui(store,domain,kind,page,query,push):
     if kind=='basket':
         all_rows=store.basket(domain)
         page=min(max(0,int(page)),max(0,(len(all_rows)-1)//8))
-        data=dict(page=page,total=len(all_rows),rows=[dict(id=r['id'],title='%dx %s C%s' % (r['quantity'],r['id'],r['color']),data=r)
+        data=dict(page=page,total=len(all_rows),rows=[dict(id=r['id'],
+                   title=('%dx %s BOM unbekannt' % (r['quantity'],r['data']['source_set'])
+                          if r['data'].get('inventory_unavailable') else '%dx %s C%s' % (r['quantity'],r['id'],r['color'])),data=r)
                    for r in all_rows[page*8:page*8+8]])
     else:
+        if domain=='bricks' and kind=='botanicals':
+            lego.seed_botanicals(store)
         data=store.page(domain,kind,page,query)
     # Bind each slot to its exact immutable payload, not a later page index.
     view=dict(domain=domain,kind=kind,rows=data['rows'])
@@ -61,11 +65,13 @@ def push_ui(store,domain,kind,page,query,push):
           "SET_GCODE_VARIABLE MACRO=_CATALOG_UI VARIABLE=%s_snapshot VALUE='\"%s\"'" % (domain,btoken),
           'SET_GCODE_VARIABLE MACRO=_CATALOG_UI VARIABLE=%s_count VALUE=%d' % (domain,sum(r['quantity'] for r in basket)),
           'M117 Catalog %s: %d' % (domain,data['total'])]
+    if domain == 'rc' and kind == 'colors' and not data['total']:
+        cmds.append('RESPOND MSG="RC source has no colour entries; no colours have been invented."')
     push('\n'.join(cmds))
     return data
 
 
-def run_action(values,directory,push,tick=lambda:None,store=None,http=None):
+def run_action(values,directory,push,tick=lambda:None,store=None,http=None,submit_plates=None):
     owned=store is None
     store=store or Store()
     http=http or HTTP(store.root,tick=tick)
@@ -106,7 +112,11 @@ def run_action(values,directory,push,tick=lambda:None,store=None,http=None):
                 return []
             if action=='set':
                 if domain=='bricks' and view['kind'] in ('sets','botanicals'):
-                    lego.add_set(store,http,selected['id'],count)
+                    outcome=lego.add_set(store,http,selected['id'],count)
+                    if outcome.get('inventory_unknown'):
+                        push('RESPOND MSG="Bricks: Set ausgewaehlt, Stueckliste unbekannt. Keine Teilezahlen geraten; Leerauftrag moeglich."')
+                    elif outcome['cached_inventory']:
+                        push('RESPOND MSG="Bricks: gespeicherte Setliste verwendet; sie kann veraltet sein."')
                 else:
                     raise CatalogError('RC collections have no verified kit BOM - select actual parts')
             else:
@@ -125,17 +135,52 @@ def run_action(values,directory,push,tick=lambda:None,store=None,http=None):
                 store.add(domain,selected['id'],color,count,payload)
         elif action=='remove':store.remove_last(domain)
         elif action=='clear':store.clear(domain)
-        elif action in ('export','plates','gcode'):
+        elif action=='minifig':
+            if domain!='bricks':raise CatalogError('Minifig nur fuer Bricks')
+            from r2_practical import build, minifig_rows
+            from r2_bricks_gcode import parse_request
+            count=int(values.get('catalog_count',1))
+            if not 1<=count<=24:raise CatalogError('Minifig Anzahl 1..24')
+            rows=minifig_rows()
+            for row in rows:row['quantity']*=count
+            result=build(http,rows,directory,tick=tick,submit_plates=submit_plates,**parse_request(values.get('catalog_gcode_request')))
+            plate_status='Minifig geplant' if submit_plates else 'Minifig %d Platten'%(len(result)-1)
+            push('RESPOND MSG="Minifig Platten geplant - jede wird separat erzeugt. CC-BY-NC-SA."' if submit_plates else 'RESPOND MSG="Minifig Praxis-G-Code bereit: 9 Einzelteile je Figur. CC-BY-NC-SA. Stuetzen entfernen. Kein Druckstart."')
+        elif action in ('export','plates','gcode','practical'):
             snap=get_token(store.root,'snapshots',values.get('catalog_snapshot',''))
             if snap['domain']!=domain:
                 raise CatalogError('Parts-list snapshot belongs to another tool')
-            if action=='gcode':
+            if action in ('gcode','practical'):
                 if domain!='bricks':raise CatalogError('Original-G-Code nur fuer Bricks')
                 from r2_bricks_gcode import build,parse_request
+                if action=='practical':
+                    from r2_practical import build
                 settings=parse_request(values.get('catalog_gcode_request'))
-                result=build(http,snap['parts'],directory,tick=tick,**settings)
-                plate_status='G-Code %d Platten'%(len(result)-1)
-                push('RESPOND MSG="Bricks: G-Code bereit. Pro Platte angegebene Farbe laden. Datei bewusst auswaehlen/starten. Kein automatischer Druck."')
+                if action=='practical' and submit_plates is not None:
+                    result=build(http,snap['parts'],directory,tick=tick,submit_plates=submit_plates,**settings)
+                    receipt=json.loads(Path(result[0]).read_text()) if result else {}
+                    if receipt.get('empty_job'):
+                        plate_status='Leerdatei bereit'
+                        push('RESPOND MSG="Bricks: keine Teile verfuegbar; Leerdatei mit Start/Purge/Ende bereit. Kein Autostart."')
+                    elif receipt.get('status') == 'NO_PARTS':
+                        plate_status='Keine Teile'
+                        push('RESPOND MSG="Bricks: keine Teile erzeugt; Fehlteile und Fehler im Bericht."')
+                    else:
+                        plate_status='Platten geplant'
+                        push('RESPOND MSG="Bricks: Platten einzeln dauerhaft gespeichert; fertige Dateien erscheinen im SD-Menue."')
+                else:
+                    result=build(http,snap['parts'],directory,tick=tick,**settings)
+                    manifest_path=next((Path(p) for p in result if Path(p).name == 'manifest.json'), None)
+                    receipt=json.loads(manifest_path.read_text()) if manifest_path else {}
+                    if receipt.get('empty_job'):
+                        plate_status='Leerdatei bereit'
+                        push('RESPOND MSG="Bricks: keine Teile verfuegbar; Leerdatei mit Start/Purge/Ende bereit. Kein Autostart."')
+                    elif receipt.get('status') == 'NO_PARTS':
+                        plate_status='Keine Teile'
+                        push('RESPOND MSG="Bricks: keine Teile erzeugt; Fehlteile und Fehler im Bericht."')
+                    else:
+                        plate_status='G-Code %d Platten'%(len(result)-1)
+                        push('RESPOND MSG="Bricks: G-Code bereit. Pro Platte angegebene Farbe laden. Datei bewusst auswaehlen/starten. Kein automatischer Druck."')
             elif action=='plates':
                 if domain!='bricks' or not values.get('catalog_plate_bed'):
                     raise CatalogError('Bricks plate export needs a frozen printer bed')
@@ -147,14 +192,18 @@ def run_action(values,directory,push,tick=lambda:None,store=None,http=None):
                 push('RESPOND MSG="Bricks: %d 3MF plate(s), %d surface-review row(s). Read README and manifest. No print selected."'%(count,warnings))
             else:
                 result=export_models(store,http,domain,snap['parts'],directory,tick)
-            if action!='gcode':push('RESPOND MSG="Catalogue models and BOM ready - orient, support and slice separately. No print selected."\nM117 Modelle + BOM bereit')
+            if action not in ('gcode','practical'):push('RESPOND MSG="Catalogue models and BOM ready - orient, support and slice separately. No print selected."\nM117 Modelle + BOM bereit')
         elif action=='list':
             kind='basket'
             entries=store.basket(domain)
             lines=['RESPOND MSG="Parts list %s: %d unique rows"' % (domain,len(entries))]
             # Bounded page, no huge menu/G-code push on a Pi.
             for row in entries[page*8:page*8+8]:
-                lines.append('RESPOND MSG="%dx %s color %s"' % (row['quantity'],safe_text(row['id']),safe_text(row['color'])))
+                if row['data'].get('inventory_unavailable'):
+                    lines.append('RESPOND MSG="%dx Set %s: Stueckliste unbekannt"' %
+                                 (row['quantity'],safe_text(row['data']['source_set'])))
+                else:
+                    lines.append('RESPOND MSG="%dx %s color %s"' % (row['quantity'],safe_text(row['id']),safe_text(row['color'])))
             push('\n'.join(lines))
         elif action!='page':raise CatalogError('Unknown catalogue action')
         push_ui(store,domain,kind,page,query,push)
@@ -174,7 +223,7 @@ def run_action(values,directory,push,tick=lambda:None,store=None,http=None):
         raise CatalogError('Catalogue source data invalid - no model published') from None
     finally:
         try:
-            label=((plate_status if action in ('plates','gcode') else 'OBJ+BOM bereit') if action in ('export','plates','gcode') else 'Katalog/Liste bereit') if successful else (failure_status or 'Abbruch oder Fehler')
+            label=((plate_status if action in ('plates','gcode','practical','minifig') else 'OBJ+BOM bereit') if action in ('export','plates','gcode','practical','minifig') else 'Katalog/Liste bereit') if successful else (failure_status or 'Abbruch oder Fehler')
             push("SET_GCODE_VARIABLE MACRO=_CATALOG_UI VARIABLE=status VALUE='\"%s\"'" % label)
             if not values.get('catalog_automatic'):
                 push('SET_GCODE_VARIABLE MACRO=_CATALOG_UI VARIABLE=pending VALUE=False')
@@ -182,7 +231,7 @@ def run_action(values,directory,push,tick=lambda:None,store=None,http=None):
             if owned:store.close()
 
 
-def poll(state,values,directory,enqueue,push,tick=lambda:None,bed=None):
+def poll(state,values,directory,enqueue,push,tick=lambda:None,bed=None,non_artifact=None,submit_plates=None):
     """Observe nonce once; freeze UI request immediately, execute in normal FIFO.
 
     Initial value is consumed without replay. Repeated watcher passes cannot
@@ -195,8 +244,17 @@ def poll(state,values,directory,enqueue,push,tick=lambda:None,bed=None):
         state['nonce']=nonce
         frozen=dict(values)
         frozen['catalog_plate_bed']=list(bed) if bed else None
-        enqueue('Catalog','catalog:'+str(nonce),
-                lambda:run_action(frozen,directory,push,tick),ram_min=180 if frozen.get('catalog_action')=='gcode' else 110)
+        def execute():
+            result = run_action(frozen, directory, push, tick, submit_plates=submit_plates)
+            # Browsing, changing the basket and refreshing the catalogue are
+            # successful state operations, not generators with missing files.
+            if not result and frozen.get('catalog_action') not in ('export','plates','gcode','practical','minifig'):
+                return non_artifact if non_artifact is not None else result
+            return result
+        accepted = enqueue('Catalog','catalog:'+str(nonce), execute,
+                ram_min=500 if frozen.get('catalog_action') in ('practical','minifig') else (180 if frozen.get('catalog_action')=='gcode' else 110))
+        if accepted is False:
+            push('SET_GCODE_VARIABLE MACRO=_CATALOG_UI VARIABLE=pending VALUE=False\nRESPOND MSG="Catalogue queue request was not accepted - please retry"')
     hours=int(values.get('catalog_auto_hours',0))
     boot=bool(int(values.get('catalog_auto_boot',0)))
     if not (hours or boot) or time.monotonic()-state.get('last_auto_check',0)<60:
@@ -211,7 +269,9 @@ def poll(state,values,directory,enqueue,push,tick=lambda:None,bed=None):
             if not due and not (boot and not state.get('auto_checked')):continue
             with store.db:store.db.execute('INSERT OR REPLACE INTO meta VALUES (?,?)',(key,str(time.time())))
             vals=dict(catalog_automatic=True,catalog_action='refresh',catalog_domain=domain,catalog_kind='parts')
-            enqueue('Catalog','catalog:auto:'+domain,
-                    lambda v=vals:run_action(v,directory,push,tick),ram_min=110)
+            def automatic(v=vals):
+                result = run_action(v, directory, push, tick)
+                return non_artifact if not result and non_artifact is not None else result
+            enqueue('Catalog','catalog:auto:'+domain, automatic, ram_min=110)
         state['auto_checked']=True
     finally:store.close()

@@ -23,7 +23,7 @@ def snapshot(values,nozzle):
     import r2_postproc as pp
     params={}
     for key,p in inspect.signature(pp.make_frame).parameters.items():
-        if key in ('out_dir','version','bed','nozzle','bed_margin'):continue
+        if key in ('out_dir','version','bed','nozzle','bed_margin','tick','plan_only','plate_index'):continue
         raw=values.get('material' if key=='material' else 'frame_'+ALIASES.get(key,key),p.default)
         if isinstance(p.default,bool):raw=str(raw).lower() in ('1','true','yes','on')
         elif isinstance(p.default,(float,int)):raw=float(raw)
@@ -36,15 +36,8 @@ def snapshot(values,nozzle):
 
 
 def load(root):
-    path=Path(root)/'.r2-frame-jobs.json'
-    if path.is_symlink():raise ValueError('Unsafe frame list path')
-    if not path.exists():return []
-    raw=path.read_bytes()
-    if len(raw)>65536:raise ValueError('Frame list too large')
-    data=json.loads(raw)
-    if data.get('schema')!='r2-frame-jobs/1' or not isinstance(data.get('jobs'),list) or len(data['jobs'])>MAX_JOBS:
-        raise ValueError('Invalid frame job list')
-    return data['jobs']
+    from r2_queue_intake import load_frame_list
+    return load_frame_list(root)
 
 
 def xy_bounds(text):
@@ -69,7 +62,11 @@ def render_jobs(jobs,bed,tick=lambda:None):
     rendered=[];sizes=[]
     with tempfile.TemporaryDirectory(prefix='r2-frame-preflight-') as work:
         for job in jobs:
-            tick();_,info=pp.make_frame(**job,bed=bed,out_dir=work)
+            tick()
+            # Older stored lists may contain serialized internal defaults from
+            # an expanded make_frame signature; these are not user settings.
+            actual={k:v for k,v in job.items() if k not in ('tick','plan_only','plate_index')}
+            _,info=pp.make_frame(**actual,bed=bed,out_dir=work,tick=tick)
             if info['kit'] or info['multi'] or len(info['plates'])!=1:
                 raise ValueError('Frame job needs split plates: use standalone Create instead')
             text=Path(info['all_files'][0]).read_text()
@@ -123,7 +120,7 @@ def build(jobs,bed,root,tick=lambda:None):
         chunks.append(sections)
     layers=max(len(c) for c in chunks);job=jobs[0]
     out=Path(root)/'Frames';out.mkdir(parents=True,exist_ok=True)
-    name=make_name('Frames',next_version(out),'Plate',['N%d'%len(jobs)])
+    name=make_name('Frames','Plate',['N%d'%len(jobs)])
     manifest=json.dumps(dict(schema='r2-frame-plate/1',jobs=jobs,bed=bed,placements=positions),sort_keys=True)
     with Output(out,name) as result:
         with open(result.path,'w') as fh:

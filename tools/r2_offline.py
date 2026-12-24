@@ -7,7 +7,7 @@ Modes:
   - audit:  snapshot-verified shadow + Pass 3-10 evidence + full-stream
     C1-C5 tag-vs-geometry audit with explicitly declared Klipper/R2/arc
     modelling flags (never modifies source or existing destination).
-  - derive: runs r2_postproc_next on a private snapshot and publishes a new
+  - derive: runs r2_postproc on a private snapshot and publishes a new
     derived copy via atomic non-overwriting hard link.
 
 No command ever overwrites a source or existing destination, starts a watcher,
@@ -36,9 +36,9 @@ LAYER = re.compile(r'^\s*;\s*(?:LAYER_CHANGE|CHANGE_LAYER|LAYER\s*:?\s*\d+)\s*$'
 OBJECT = re.compile(r'^\s*(EXCLUDE_OBJECT_(?:START|END|DEFINE))\b', re.I)
 WORKER = """import contextlib,json,sys
 sys.path.insert(0,sys.argv[1])
-import r2_postproc_next
+import r2_postproc
 with contextlib.redirect_stdout(sys.stderr):
-    result=r2_postproc_next.process(sys.argv[2],dry=False,verbose=False,retract_rewrite=False)
+    result=r2_postproc.process(sys.argv[2],dry=False,verbose=False,retract_rewrite=False)
 print(json.dumps(result,sort_keys=True))
 """
 
@@ -314,7 +314,7 @@ def run(source, output, mode, *, timeout=120, max_bytes=DEFAULT_MAX_BYTES,
                     f.flush()
                     os.fsync(f.fileno())
             else:
-                engine = Path(__file__).resolve().parent / 'r2_postproc_next.py'
+                engine = Path(__file__).resolve().parent / 'r2_postproc.py'
                 engine_hash = digest_file(engine)
                 proc = subprocess.run(
                     [sys.executable, '-c', WORKER, str(engine.parent), str(staged)],

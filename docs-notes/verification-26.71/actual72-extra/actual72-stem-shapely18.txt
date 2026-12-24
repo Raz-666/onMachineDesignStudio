@@ -1,0 +1,12 @@
+/home/user/onMachineDesignStudio/tools/r2_bricks_edge_index.py:24: ShapelyDeprecationWarning: STRtree will be changed in 2.0.0 and will not be compatible with versions < 2.
+  self.tree=STRtree(self.shapes)
+Traceback (most recent call last):
+  File "/home/user/onMachineDesignStudio/releases/actual72-stem-shapely18.py", line 13, in <module>
+    files=build(http,rows,'releases/actual72-production-shapely18/original-30093',**options)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/onMachineDesignStudio/tools/r2_bricks_gcode.py", line 371, in build
+    return whole_job(http,basket,output,_build_batch,settings,tick)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/onMachineDesignStudio/tools/r2_bricks_job.py", line 256, in build
+    raise BricksJobError(report,len(failures))
+r2_bricks_job.BricksJobError: Bricks: 1 Teilepositionen gesperrt - Pruefbericht im Bricks-Ordner

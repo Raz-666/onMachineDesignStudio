@@ -23,7 +23,7 @@ from r2_pdf_kit import (Doc, H1, H2, H3, P, B, NUM, CODE, CAP, TBL, BOX, IMG,
                         FORMULA, SP, ladder_fig, bar_fig, S)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-ZIEL = os.path.join(ROOT, 'POSTPROCESSING.pdf')
+ZIEL = os.environ.get('R2_POSTPROCESSING_PDF_OUTPUT') or os.path.join(ROOT, 'POSTPROCESSING.pdf')
 SRC = os.path.join(ROOT, 'tools', 'samples', 'statprobe.gcode')
 TAG = os.path.join(ROOT, 'tools', 'samples', 'statprobe_tagged.gcode')
 TMP = tempfile.mkdtemp(prefix='r2pdf_pp4_')
@@ -111,18 +111,18 @@ def build(toc_seiten=None):
         'Das Python-Postprocessing',
         'Wie aus einer Slicer-Datei eine R2-Datei wird - Code, Mathe, Messwerte',
         absaetze=[
-            'Der Postprozessor ist das einzige Python-Programm im System, das '
-            'jeden Druck berührt: er liest die Slicer-Datei, schreibt Marker '
-            'hinein, rechnet Geometrie nach und führt auf Anforderung Fixes '
-            'aus. Ohne ihn gäbe es kein Feature-Tuning, keine Z-Hop-Regel, '
-            'keinen Volumenstrom-Cap und keinen automatischen Start.',
+            'Der Postprozessor verarbeitet geeignete G-Code-Dateien, schreibt Marker '
+            'und führt auf Anforderung Fixes aus. Die Erfassung aller Dateien '
+            'und Startwege ist nicht nachgewiesen; Druckdatei, Erkennung und '
+            'Startmodus vor jedem Druck prüfen. Offline-Tests sind keine '
+            'Freigabe für die installierte Firmware oder den Drucker.',
             '<font face="DVSM">tools/r2_postproc.py</font> hat '
             '<b>28 978 Zeilen</b>, <b>261 Funktionen</b> und <b>11 Klassen</b>. '
             'Dieses Heft erklärt nicht jede Zeile, sondern die <b>Bauform</b>: '
             'welche Marker entstehen, wie der Lauf aussieht, welche Mathematik '
             'in den Fixes steckt und wo die Grenzen liegen.',
-            'Die Zahlen der Beispiele kommen aus einem echten Lauf über '
-            '<font face="DVSM">tools/samples/statprobe.gcode</font> (30 '
+            'Die Zahlen stammen aus einem echten Lauf über eine im temporären '
+            'Verzeichnis erzeugte synthetische statprobe-Datei (30 '
             'Schichten, 147 Feature-Namen im Wörterbuch, 45 Auftrags-Kanäle '
             'zwischen Makros und Python).',
         ])
@@ -151,7 +151,7 @@ def build(toc_seiten=None):
         'Zwei Betriebsarten, ein Code:')
     kb.story += TBL(['Betriebsart', 'Aufruf', 'Rolle'],
                     [['Daemon (Wächter)', 'r2_postproc.py --watch DIR', 'läuft dauerhaft, verarbeitet jede neue oder geänderte Datei, bedient die Auftrags-Kanäle'],
-                     ['Diagnose (einmalig)', 'r2_postproc.py --watch DIR --once', 'verarbeitet alles, was jetzt da ist, gibt eine Zusammenfassung aus und endet'],
+                     ['Einzeldatei', 'r2_postproc.py DATEI --dry-run', 'nur Analyse; zum Verarbeiten erst eine geprüfte Kopie verwenden'],
                      ['Werkzeug-Aufrufe', '--label / --reso / --bridge / --range / --obj / --file-check', 'einzelne Generatoren und Prüfungen ohne Wächter']],
                     [34 * mm, 60 * mm, 68 * mm], mono_cols=(1,))
     kb.story += SP(2)
@@ -165,12 +165,12 @@ def build(toc_seiten=None):
         'Die Kette: Datei rein, Marker raus, Drucker versteht es'), 162))
     kb.story += CAP('Bild 1 · Fünf Stufen. Stufe 3 ist die einzige, die bei '
                     'jedem Druck läuft; Stufe 4 nur, wenn du sie anstößt.')
-    kb.story.append(BOX('Die harte Regel für dieses Programm', [
-        'Der laufende Postprozessor wird <b>nicht</b> direkt umgebaut. Änderungen '
-        'entstehen in einer Kopie (<font face="DVSM">r2_postproc_next.py</font>), '
-        'die bis auf drei Kopfzeilen byte-gleich ist - md5-geprüft. So lässt '
-        'sich jede Änderung mit einem Dateitausch zurücknehmen, ohne den '
-        'Druckbetrieb zu riskieren.',
+    kb.story.append(BOX('Eine Implementierung und ein alter Einstieg', [
+        'Die einzige Implementierung steht in <font face="DVSM">r2_postproc.py</font>. '
+        '<font face="DVSM">r2_postproc_next.py</font> ist ein Kompatibilitätseinstieg '
+        'und benötigt die kanonische Datei. Er ist kein zweiter Prozessor und kein '
+        'automatischer Fallback. Alte Engine-Wahlwerte und Optionen schalten nicht '
+        'mehr um. Updates und Rücksetzungen benötigen ein vollständiges passendes Paket.',
     ], 'warn'))
 
     # ============================================================ Kapitel 2
@@ -610,13 +610,12 @@ def build(toc_seiten=None):
     # ============================================================ Kapitel 12
     kb.story += H1('Messwerte eines echten Laufs', '12')
     kb.story += P(
-        'Der folgende Lauf ist reproduzierbar und in diesem Repository '
-        'enthalten:')
-    kb.story += CODE(
-        'python3 tools/samples/make_statprobe.py        # Quelle erzeugen\n'
-        'python3 tools/r2_postproc.py --watch tools/samples --once\n'
-        '# [ok] statprobe.gcode: +104 APPLY_TYPE, _FILE_INFO layers=30, by_object=False\n'
-        '# [i] initial scan done: 1 gcode file(s) found, 1 processed, 0 errors')
+        'Die folgenden Werte werden beim Erzeugen dieses Dokuments mit einer '
+        'synthetischen Quelldatei und einer bearbeiteten Kopie in einem privaten '
+        'temporären Verzeichnis gemessen. Dabei wird kein Watcher gestartet. '
+        'Für eigene Prüfungen eine gesicherte Kopie verwenden; --watch --once '
+        'ist kein rein lesender Diagnosebefehl und kann bei laufendem Wächter '
+        'übersprungen werden.')
     kb.story += TBL(['Feature', 'Wege', 'Weglänge', 'Q max (mm³/s)', 'Anteil Wege'],
                     [[k.replace('-', ' '), str(st[k]['n']), '%.0f mm' % st[k]['len'],
                       '%.2f' % st[k]['rmax'],
@@ -644,7 +643,7 @@ def build(toc_seiten=None):
     kb.story += H1('Werkzeuge und Aufrufe', '13')
     kb.story += TBL(['Aufruf', 'Zweck', 'Beispiel'],
                     [['--watch DIR', 'Daemon, verarbeitet laufend neue Dateien', 'r2_postproc.py --watch /home/pi/printer_data/gcodes'],
-                     ['--watch DIR --once', 'einmalig alles verarbeiten, Zusammenfassung, Ende', 'für Nachlauf und Test'],
+                     ['--watch DIR --once', 'schreibender Wächterlauf; kann bei aktivem Wächter übersprungen werden', 'nicht als reine Diagnose verwenden'],
                      ['--label "TEXT1|TEXT2" W H', 'Schriftzug als G-Code (Font, Basis-/Textschichten, Brim, Ironing, Loch)', 'LESBAR auf dem Bett'],
                      ['--reso X|Y|BOTH', 'Auflösungs-/Raster-Testkörper aus CSV', 'Kalibrierbild'],
                      ['--bridge', 'Brückentest', 'Überhang-Fähigkeit'],
@@ -679,8 +678,8 @@ def build(toc_seiten=None):
         'Fixes nur bei Leerlauf; vorher wissen, was sie ändern.',
         'Nach einem Fix: Datei neu prüfen (File check) und die Anzeige im '
         'File-info-Zweig gegenlesen.',
-        'Nie den laufenden Postprozessor direkt umbauen - Kopie, Testlauf, '
-        'dann tauschen.')
+        'Keine Änderungen am laufenden System ohne geprüftes Paket und passenden '
+        'Wartungszeitpunkt; es gibt keinen automatischen Engine-Fallback.')
     kb.story += SP(6)
     kb.story.append(Paragraph(
         'Ende · Das Python-Postprocessing · R2-D2 Macro System', S['end']))

@@ -1,0 +1,17 @@
+{
+  "file": "Retract-V0001a-Tower--N6.gcode",
+  "bytes": 130673,
+  "sha256": "64d454ee53f848c050dd5f5e6ddeee2ac0d66793c980f04e76af8e06a1a7436b",
+  "print_stats": "complete",
+  "layers": 150,
+  "measurement_blocks": 6,
+  "actual_dispatched_moves": 2463,
+  "print_stats_layer_path": "info.current_layer",
+  "result": {
+    "start": 0.5,
+    "step": 0.5,
+    "blocks": 6,
+    "job": "316e2102c35eb4bad3e76c706c7fa536e4501c47e28a404672b2e21028351e43"
+  },
+  "hardware_acceptance": false
+}

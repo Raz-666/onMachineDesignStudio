@@ -1,0 +1,9 @@
+{
+  "original": "docs-notes/verification-26.45/task-source-index.json",
+  "replacement": "docs-notes/verification-26.45/task-source-index.json.xz",
+  "bytes": 1740464,
+  "sha256": "ecc01c4a1c04d3dd032c8b0b3757bd7143ddfb1276098526eeec06cfd05aaacb",
+  "exact_original_git_blob": true,
+  "lossless_roundtrip": true,
+  "restore": "python3 -c \"import lzma,pathlib; p=pathlib.Path('docs-notes/verification-26.45/task-source-index.json.xz'); p.with_suffix('').write_bytes(lzma.decompress(p.read_bytes()))\""
+}

@@ -16,9 +16,9 @@
 #  only the modulation is replaced by expressive 16-bit audio playback.
 #
 #  What it does:
-#    1) synthesizes an 16-bit (signed PCM) WAV from the frequency/duration
-#       list - a curved-pitch harmonic voice with a soft attack/decay envelope (click-free,
-#       original electronic robot character), mono, 22050 Hz.
+#    1) copies a locally generated named-voice WAV into private temporary
+#       space (or synthesizes it if absent). Custom frequency/duration lists
+#       are synthesized. All are mono 16-bit signed PCM, 22050 Hz.
 #    2) plays it through the Pi's audio output (aplay first, then paplay,
 #       then ffplay as fallbacks). If no player is available it falls back
 #       to reporting failure (no silent success). Temporary WAVs are cleaned up.
@@ -32,8 +32,6 @@
 set -u
 
 SELF_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-WAV_DIR="${SELF_DIR}/.audio_cache"
-mkdir -p "$WAV_DIR" 2>/dev/null || true
 
 # --- parse PARAMS (from one quoted argument OR separate KIAUH arguments, or stdin) --------------------------------
 ARGS="$*"
@@ -65,7 +63,7 @@ done
 fi
 
 # Use a private temporary WAV: simultaneous calls must not overwrite playback.
-WAV_PATH="$(mktemp "${WAV_DIR}/r2_voice.XXXXXX.wav")" || exit 1
+WAV_PATH="$(mktemp "${TMPDIR:-/tmp}/r2_voice.XXXXXX.wav")" || exit 1
 trap 'rm -f "$WAV_PATH"' EXIT
 python3 "${SELF_DIR}/r2_audio_synth.py" "$WAV_PATH" "${TOKENS[@]}" || exit 1
 

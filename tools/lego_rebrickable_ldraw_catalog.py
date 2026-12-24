@@ -4,10 +4,11 @@ No import-time prompts/network. See CATALOGUES-26.40 for scope and limitations.
 BOTANICALS_SETS = {'10280-1': 'Blumenstrauß', '10281-1': 'Bonsai-Baum', '10289-1': 'Paradiesvogelblume', '10309-1': 'Sukkulenten', '10311-1': 'Orchidee', '10313-1': 'Wildblumenstrauß', '10314-1': 'Trockenblumengesteck', '10328-1': 'Rosenstrauß', '10329-1': 'Mini-Pflanzen', '10342-1': 'Schöner rosafarbener Blumenstrauß', '10343-1': 'Mini-Orchidee', '10344-1': 'Glücksbambus', '10345-1': 'Blumenarrangement', '10347-1': 'Kleiner Sommerstrauß', '10348-1': 'Japanischer Roter Ahorn – Bonsai-Baum', '10349-1': 'Fröhliche Pflanzen', '10368-1': 'Chrysantheme', '10369-1': 'Pflaumenblüte', '10370-1': 'Weihnachtsstern', '10371-1': 'Gemütliche Pflanzen', '10372-1': 'Hibiskus', '10374-1': 'Rosa Rosenstrauß', '11501-1': 'Tulpenstrauß', '11502-1': 'Sonnenblumenstrauß', '11503-1': 'Blumen an der Wand', '11504-1': 'Friedenslilie', '11505-1': 'Waldpilze', '11506-1': 'Schaukelnde Pflanzen', '11509-1': 'Blühender Kaktus', '11510-1': 'Magnolienzweige', '11511-1': 'Seerosen', '11515-1': 'Pfingstrosenstrauß', '11516-1': 'Kirschblütenzweige', '11519-1': 'Wilde Orchidee', '11522-1': 'Pastellfarbiger Blumenstrauß', '30701-1': 'Feldblumen (Polybag)', '40460-1': 'Rosen', '40461-1': 'Tulpen', '40524-1': 'Sonnenblumen', '40646-1': 'Narzissen', '40647-1': 'Lotusblumen', '40683-1': 'Blumenrankgitter', '40725-1': 'Kirschblüten', '40747-1': 'Narzissen', '11508-1': 'Gänseblümchen', '11514-1': 'Kosmeen'}
 
 import math
-from pathlib import PurePosixPath
+from functools import lru_cache
+from pathlib import Path, PurePosixPath
 import re
 import urllib.parse
-from r2_catalog import CatalogError, atomic, identifier
+from r2_catalog import CatalogError, CatalogSourceMissing, atomic, identifier, require_part_inventory
 
 BASE = 'https://rebrickable.com/api/v3/lego/'
 
@@ -52,12 +53,100 @@ def refresh(store, http, force=False):
         store.db.execute("INSERT OR REPLACE INTO meta VALUES ('bricks_updated',datetime('now'))")
 
 
+@lru_cache(maxsize=1)
+def _bundled_botanical_snapshot():
+    """Load the retained .107 inventory snapshot, not an invented BOM.
+
+    It is dated and may be incomplete/outdated; no part geometry is bundled.
+    Source-file hashes and historical inventory IDs remain in the snapshot.
+    """
+    import hashlib, json, lzma
+    path = Path(__file__).with_name('r2_botanical_inventory_107.json.xz')
+    try:
+        with path.open('rb') as stream:
+            raw = stream.read(1024 * 1024 + 1)
+        if len(raw) > 1024 * 1024 or hashlib.sha256(raw).hexdigest() != \
+                'aaf8e67d3bf9c420f4a3374388ca4c65385da3c7cf5da8d3e330a9f4a226a5b5':
+            raise ValueError('snapshot hash mismatch')
+        decoder = lzma.LZMADecompressor(memlimit=64 * 1024 * 1024)
+        text = decoder.decompress(raw, max_length=8 * 1024 * 1024 + 1)
+        if not decoder.eof or decoder.unused_data or len(text) > 8 * 1024 * 1024:
+            raise ValueError('snapshot exceeds budget')
+        data = json.loads(text)
+        if not isinstance(data.get('names'), dict) or not isinstance(data.get('requested'), dict):
+            raise ValueError('invalid snapshot')
+        return data
+    except (OSError, ValueError, lzma.LZMAError) as exc:
+        raise CatalogError('Botanicals: gespeicherter Inventarsnapshot fehlt oder ist beschaedigt') from exc
+
+
+def _bundled_botanical_rows(set_num):
+    data = _bundled_botanical_snapshot()
+    raw_rows = data['requested'].get(set_num, [])
+    if not isinstance(raw_rows, list) or len(raw_rows) > 4096:
+        raise CatalogError('Botanicals: ungueltiger Inventarsnapshot')
+    rows = []
+    for row in raw_rows:
+        if not isinstance(row, dict) or not isinstance(row.get('data'), dict):
+            raise CatalogError('Botanicals: ungueltige Inventarposition')
+        ident = identifier(row.get('id', ''))
+        color = str(row.get('color', ''))
+        qty = row.get('quantity')
+        if (str(row['data'].get('part_num', '')) != ident or
+                not re.fullmatch(r'[0-9]{1,6}', color) or
+                type(qty) is not int or not 1 <= qty <= 100000):
+            raise CatalogError('Botanicals: ungueltige Inventarposition')
+        item = dict(row['data'])
+        item.update(part_num=ident, color_id=color, quantity=qty, is_spare=False,
+                    source_set=set_num, inventory_source_status='bundled-107-may-be-outdated')
+        item.pop('contributions', None)
+        rows.append(item)
+    if sum(row['quantity'] for row in rows) > 100000:
+        raise CatalogError('Botanicals: Inventar ueberschreitet Mengenbudget')
+    return rows
+
+
+def seed_botanicals(store):
+    """Keep known set choices visible offline, without inventing inventories.
+
+    Refreshed catalogue rows always win.  These names are a local index only;
+    selecting one still obtains its actual inventory through the normal path.
+    """
+    import json
+    with store.db:
+        names = dict(_bundled_botanical_snapshot()['names'])
+        names.update(BOTANICALS_SETS)
+        for ident, name in names.items():
+            identifier(ident)
+            payload=dict(set_num=ident, name=name, local_index_only=True)
+            store.db.execute('INSERT OR IGNORE INTO items VALUES (?,?,?,?,?)',
+                             ('bricks','botanicals',ident,name,json.dumps(payload)))
+
+
 def inventory(store, http, set_num, force=False):
     set_num = identifier(set_num)
     # Authoritative inventory, not the uploaded adapted flower draft.
-    records = list(pages(http, 'sets/'+set_num+'/parts/', {'page_size':1000,'inc_minifig_parts':1}, force))
-    if not records:
-        raise CatalogError('Set inventory empty')
+    budget={'nodes':0,'rows':0}
+    def gather(number,stack=()):
+        if number in stack or len(stack)>=8:raise CatalogError('Cyclic/deep set bundle')
+        budget['nodes']+=1
+        if budget['nodes']>128:raise CatalogError('Set bundle expansion budget')
+        found=list(pages(http,'sets/'+number+'/parts/',{'page_size':1000,'inc_minifig_parts':1},force))
+        if not found:
+            children=list(pages(http,'sets/'+number+'/sets/',{'page_size':1000},force))
+            if not children:raise CatalogError('Set inventory empty')
+            for child in children:
+                count=child['quantity'];child_num=identifier(child['set']['set_num'])
+                if type(count)is not int or not 1<=count<=100000:raise CatalogError('Invalid child-set quantity')
+                for row in gather(child_num,stack+(number,)):
+                    row=dict(row);row['quantity']*=count
+                    row['source_inventory_path']=[number]+row.get('source_inventory_path',[child_num])
+                    found.append(row)
+        budget['rows']+=len(found)
+        if budget['rows']>100000 or sum(r['quantity']for r in found)>100000:
+            raise CatalogError('Set bundle quantity budget')
+        return found
+    records=gather(set_num)
     with store.db:
         store.db.execute("DELETE FROM items WHERE domain='bricks' AND kind=?", ('inventory-'+set_num,))
         for index,row in enumerate(records):
@@ -67,6 +156,7 @@ def inventory(store, http, set_num, force=False):
                       dict(part_num=p['part_num'], name=p['name'], color_id=c['id'],
                            color_name=c['name'], color_rgb=c.get('rgb'), color_is_trans=bool(c.get('is_trans',False)), quantity=int(row['quantity']),
                            is_spare=bool(row.get('is_spare')), source_set=set_num,
+                           source_inventory_path=row.get('source_inventory_path',[set_num]),
                            external_ids=p.get('external_ids',{})))
     return records
 
@@ -74,13 +164,48 @@ def inventory(store, http, set_num, force=False):
 def add_set(store, http, set_num, multiplier=1):
     if not 1 <= int(multiplier) <= 100:
         raise CatalogError('Set count must be 1..100')
-    inventory(store,http,set_num)
+    set_num = identifier(set_num)
+    cached = False
+    bundled = None
+    try:
+        inventory(store, http, set_num)
+    except CatalogError as exc:
+        # A successfully stored inventory is committed as one transaction.
+        # Permit a labelled snapshot when transport/credentials are unavailable
+        # or a set is absent/empty. Never disguise malformed data as fresh.
+        from r2_retry_policy import is_remote_unavailable
+        unavailable = (is_remote_unavailable(exc) or
+                       str(exc).startswith('Rebrickable key missing -') or
+                       str(exc).startswith('Catalogue HTTP 404') or
+                       str(exc) == 'Set inventory empty')
+        has_snapshot = store.db.execute(
+            "SELECT 1 FROM items WHERE domain='bricks' AND kind=? LIMIT 1",
+            ('inventory-'+set_num,)).fetchone()
+        if not unavailable:
+            raise
+        if not has_snapshot:
+            bundled = _bundled_botanical_rows(set_num)
+            if not bundled:
+                snapshot = _bundled_botanical_snapshot()
+                if set_num not in snapshot['requested'] or snapshot['requested'][set_num] != []:
+                    raise
+                # This is an explicit request marker, not a fictitious part or
+                # invented BOM. It remains in the snapshot and every report.
+                ident = 'SET-' + set_num
+                marker = dict(part_num=ident, source_set=set_num, inventory_unavailable=True,
+                              name='Set inventory unknown', color_id='0', quantity=1, is_spare=False)
+                store.add('bricks', ident, '0', int(multiplier), marker)
+                return {'cached_inventory': False, 'inventory_unknown': True, 'rows': 0}
+        cached = True
     rows = store.db.execute("SELECT payload FROM items WHERE domain='bricks' AND kind=?",
-                            ('inventory-'+identifier(set_num),)).fetchall()
+                            ('inventory-'+set_num,)).fetchall()
     import json
     # One enclosing transaction: never leave half an inventory in a parts list.
     # Store.add uses a committing context, so apply via savepoint-free preflight.
-    payloads = [json.loads(row[0]) for row in rows]
+    payloads = bundled if bundled is not None else [json.loads(row[0]) for row in rows]
+    if cached and bundled is None:
+        for row in payloads:
+            row['inventory_source_status'] = 'cached-offline-may-be-outdated'
     total = sum(r['quantity']*int(multiplier) for r in payloads if not r['is_spare'])
     current = sum(r['quantity'] for r in store.basket('bricks'))
     if total+current > 100000:
@@ -96,6 +221,7 @@ def add_set(store, http, set_num, multiplier=1):
     except BaseException:
         store.db.rollback()
         raise
+    return {'cached_inventory': cached, 'rows': len(payloads)}
 
 
 class LDraw:
@@ -132,7 +258,7 @@ class LDraw:
                         notices=[line[2:].strip() for line in text.splitlines() if line.startswith('0 !LICENSE') or line.startswith('0 Author:')])
                     self.texts[path]=text
                     return path,text
-        raise CatalogError('LDraw geometry or dependency missing - no substitute exported')
+        raise CatalogSourceMissing('LDraw geometry or dependency missing - no substitute exported')
 
     def visit(self,name,transform=None,stack=(),color='16',inverted=False,texture=None):
         self.tick()
@@ -232,6 +358,7 @@ class LDraw:
 
 
 def part_mesh(http, row, tick=lambda:None):
+    require_part_inventory(row)
     ident=identifier(row['part_num'])
     detail=http.json(BASE+'parts/'+urllib.parse.quote(ident,safe='')+'/')
     names=detail.get('external_ids',{}).get('LDraw',[])

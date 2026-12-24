@@ -10,6 +10,8 @@ Every scenario prints PASS/FAIL + the numbers that matter. Exit code is
 non-zero if anything fails. No printer required - pure file simulation.
 """
 import os
+import atexit
+import shutil
 import re
 import sys
 import time
@@ -55,6 +57,7 @@ def stripped(path):
 
 
 D = tempfile.mkdtemp(prefix='r91sim_')
+atexit.register(shutil.rmtree, D, ignore_errors=True)
 
 # ---------------------------------------------------------------------------
 print('=== 1. vase mode (spiral, every layer is outer wall) ===')
@@ -78,14 +81,14 @@ check('vase: all but the first vertex scattered, E-line count identical',
       moved == info['shifted'] == len(src) - 1 and len(dst) == len(src),
       '%d/%d shifted (1st stays)' % (info['shifted'], len(src)))
 check('vase: source untouched, new tool-first Texture file', os.path.exists(vase)
-      and os.path.basename(tx) == 'Texture-V01a-vase-sim.gcode')
+      and os.path.basename(tx) == 'vase-sim-TexRIDGES.gcode')
 
 # ---------------------------------------------------------------------------
 print('=== 2. other slicer spellings (OrcaSlicer / Bambu) ===')
 for spelling in ('Outer wall', 'OUTER WALL', 'outer wall', 'Outer Wall'):
     p = os.path.join(D, '00_spell.gcode')
     with open(p, 'w', encoding='utf-8') as f:
-        f.write(';TYPE:%s\n' % spelling)
+        f.write('G90\nM83\n;TYPE:%s\n' % spelling)
         # R186: 12 moves - the tool refuses wall fragments below its
         # minimum vertex count (a clear error since R175), 6 was below it
         for i in range(12):
@@ -98,17 +101,17 @@ for spelling in ('Outer wall', 'OUTER WALL', 'outer wall', 'Outer Wall'):
           'shifted=%d' % i2['shifted'])
 p = os.path.join(D, '00_spell.gcode')
 with open(p, 'w', encoding='utf-8') as f:
-    f.write(';TYPE:Perimeter\n;TYPE:Wall-outer\nG1 X20 Y20 E0.1\n')
-# R186: since R175 the tool REFUSES files without a recognized outer wall
-# (a clear error instead of a silent no-op - bare 'Perimeter' is not
-# unambiguously an OUTER wall and 'Wall-outer' is nobody's real spelling)
-try:
-    apply_texture(p, out_dir=D, mode='FUZZY')
-    check('unknown type names: clear refusal, no silent touch',
-          False, 'no exception raised')
-except ValueError as e:
-    check('unknown type names: clear refusal, no silent touch',
-          'no outer wall' in str(e), str(e)[:70])
+    f.write(';TYPE:Perimeter\n;TYPE:Unclassified\nG1 X20 Y20 E0.1\n')
+# Unrecognized feature names use the explicitly advertised all-path
+# fallback, rather than pretending to recognize either tag.
+with open(p, 'w', encoding='utf-8') as f:
+    f.write('G90\nM83\n;TYPE:Perimeter\n;TYPE:Unclassified\n')
+    for i in range(12):
+        f.write('G1 X%d Y20 E0.1\n' % (20 + i))
+t_unknown, unknown = apply_texture(p, out_dir=D, mode='FUZZY')
+check('unknown feature: explicit fallback textures extruded path',
+      unknown['shifted'] > 0 and 'R175 fallback:' in open(t_unknown).read(),
+      'shifted=%d' % unknown['shifted'])
 
 # ---------------------------------------------------------------------------
 print('=== 3. absolute E (M82) + retractions + E-only moves ===')
@@ -156,7 +159,7 @@ _ang91 = [i * 2 * _m91.pi / 16 + 0.13 * _m91.sin(i * 1.7)
           for i in range(16)]      # irregular: no vertex on a grid node
 _pts91 = [(60 + 15 * _m91.cos(a), 60 + 13 * _m91.sin(a)) for a in _ang91]
 with open(p, 'wb') as f:
-    f.write(b';TYPE:outer wall\r\n')
+    f.write(b'G90\r\nM83\r\n;TYPE:outer wall\r\n')
     for _z91 in (0.2, 0.4, 0.6, 0.8):
         f.write(b'G1 Z%.1f F600\r\n' % _z91)
         for _px91, _py91 in _pts91:
@@ -188,7 +191,7 @@ check('CRLF: parser tolerates \\r, body byte-identical to LF twin '
 print('=== 5. part at the bed edge (clamping) ===')
 p = os.path.join(D, '00_edge.gcode')
 with open(p, 'w', encoding='utf-8') as f:
-    f.write(';TYPE:outer wall\n')
+    f.write('G90\nM83\n;TYPE:outer wall\n')
     for i in range(24):
         f.write('G1 X%.3f Y%.3f E0.1\n' % (0.05 + 0.02 * i, 100))
 tx, i5 = apply_texture(p, out_dir=D, mode='FUZZY', fuzzy_thick=0.5)
@@ -203,18 +206,17 @@ print('=== 6. texture on a texture (idempotent chaining) ===')
 base, _ = make_frame(preset='9x13', depth=4, frame_w=4, out_dir=D, bed=BED)
 t1, _ = apply_texture(base, out_dir=D, mode='FUZZY', fuzzy_thick=0.2)
 t2, i6 = apply_texture(t1, out_dir=D, mode='FUZZY', fuzzy_thick=0.2)
-_v1 = int(re.fullmatch(r'Texture-V(\d+)[a-z]+-.+\.gcode',os.path.basename(t1))[1])
-_v2 = int(re.fullmatch(r'Texture-V(\d+)[a-z]+-.+\.gcode',os.path.basename(t2))[1])
-check('chaining: _TX of _TX works, versions keep counting',
-      os.path.basename(t2).endswith('-Frame-9x13-FLATx4--TX.gcode')
-      and _v2 == _v1 + 1 and i6['shifted'] > 0,
+check('chaining: both texture markers preserve the frame history',
+      os.path.basename(t1).startswith('Rect90x130-TexRIDGES-')
+      and os.path.basename(t2) == 'Rect90x130-TexRIDGES-TexRIDGES-FrameP9x13.gcode'
+      and i6['shifted'] > 0,
       '%s -> %s' % (os.path.basename(t1), os.path.basename(t2)))
 
 # ---------------------------------------------------------------------------
-print('=== 7. version overflow past V99 ===')
+print('=== 7. repeated output collisions ===')
 p = os.path.join(D, '00_ver.gcode')
 with open(p, 'w', encoding='utf-8') as f:
-    f.write(';TYPE:outer wall\n')
+    f.write('G90\nM83\n;TYPE:outer wall\n')
     for i in range(8):
         f.write('G1 X%d Y60 E0.2\n' % (90 + i))
 names = []
@@ -226,30 +228,32 @@ for _ in range(120):
     except ValueError as e99:
         overflow = str(e99)
         break
-check('folder-global numbers: 120 unique outputs, including V100 and beyond (no overwrite)',
+check('120 collision-safe outputs preserve the base and texture marker',
       overflow is None and len(names) == 120 and len(set(names)) == 120
-      and any(n.startswith('Texture-V100a-') for n in names),
+      and names[0] == 'ver-TexRIDGES.gcode'
+      and names[-1] == 'ver-TexRIDGES' + 'B' * 119 + '.gcode',
       'n=%d last=%s, err=%r' % (len(names), names[-1] if names else '-', overflow))
 
 # Remaining degenerate/performance cases get an independent output folder.
 D = tempfile.mkdtemp(prefix='r91sim2_')
+atexit.register(shutil.rmtree, D, ignore_errors=True)
 
 # ---------------------------------------------------------------------------
 print('=== 8. degenerate files ===')
 p1 = os.path.join(D, '00_one.gcode')
 with open(p1, 'w', encoding='utf-8') as f:
     f.write(';TYPE:outer wall\nG1 X10 Y70 E0.1\n')     # single vertex
-# R186: since R175 degenerate inputs get ONE clear refusal instead of a
-# silent no-op return (single vertex, empty file, E-only - none of them
-# carries a wall the tool could texture)
+# A single XY vertex has no direction and is published unchanged; it
+# must not fabricate displacement. Truly non-XY files are rejected.
+t_one, i_one = apply_texture(p1, out_dir=D, mode='FUZZY')
+check('single outer vertex: no fabricated displacement',
+      i_one['shifted'] == 0 and stripped(p1) == stripped(t_one))
 def _refuses186(path, mode):
     try:
         apply_texture(path, out_dir=D, mode=mode)
         return False, ''
     except ValueError as e:
-        return 'no outer wall' in str(e), str(e)[:60]
-_r1, _d1 = _refuses186(p1, 'FUZZY')
-check('single outer vertex: clear refusal (nothing to texture)', _r1, _d1)
+        return 'no extruding XY path' in str(e), str(e)[:60]
 p2 = os.path.join(D, '00_empty.gcode')
 open(p2, 'w').write('')
 _r2, _d2 = _refuses186(p2, 'BUMPS')

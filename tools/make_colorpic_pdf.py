@@ -503,7 +503,9 @@ def build_pdf(out_pdf):
                 'Garantie: Das Bild wird in 2 bis 8 Helligkeitsbänder quantisiert und streng von '
                 'HELL nach DUNKEL gestapelt. Da jedes dunklere Band eine echte Teilmenge aller '
                 'darunterliegenden Bänder bildet, druckt niemals eine Bahn in die Luft, und an '
-                'jedem Punkt (x, y) zeigt die oberste geglättete Deckschicht exakt ihre Zielfarbe.',
+                'jedem Punkt (x, y) zeigt die oberste geglättete Deckschicht exakt ihre Zielfarbe. '
+                '<b>Invert tones</b> kehrt das Motiv um, nicht die eingestellte Reihenfolge der Filamente; '
+                'an der Konsole schaltet <b>INVERT=1</b> die Tonumkehr ein.',
             ],
             tabelle=cover_tbl,
         )

@@ -99,6 +99,30 @@ class PostprocPaket4Tests(unittest.TestCase):
                                    return_value=fake_status):
                 self.assertTrue(PP._preview_dup_skip('part.gcode', str(p)))
 
+    def test_preview_dedupe_queries_its_required_objects(self):
+        with tempfile.TemporaryDirectory(prefix='r2-preview-') as td:
+            p = Path(td) / 'part.gcode'
+            p.write_text('G28\n', encoding='utf-8')
+            PP._preview_remember('part.gcode', str(p), True)
+            available = {'gcode_macro _PREVIEW': {'name': 'part.gcode', 'total_layers': 42},
+                         'gcode_macro _STATE': {'total_layers': 42}}
+            calls = []
+            def query(host='127.0.0.1', port=7125, objs=None):
+                calls.append(objs)
+                return {k: available[k] for k in (objs or []) if k in available}
+            with mock.patch.object(PP, '_moonraker_status', side_effect=query):
+                self.assertTrue(PP._preview_dup_skip('part.gcode', str(p)))
+                self.assertEqual(['gcode_macro _PREVIEW', 'gcode_macro _STATE'], calls[-1])
+                available.pop('gcode_macro _STATE')
+                self.assertFalse(PP._preview_dup_skip('part.gcode', str(p)))
+                available['gcode_macro _STATE'] = {'total_layers': 42}
+                available['gcode_macro _PREVIEW']['name'] = 'other.gcode'
+                self.assertFalse(PP._preview_dup_skip('part.gcode', str(p)))
+                available['gcode_macro _PREVIEW']['name'] = 'part.gcode'
+                self.assertFalse(PP._preview_dup_skip('part.gcode', str(p), now=PP._preview_last['t'] + PP._PREVIEW_DEDUP_WIN + 1))
+                p.write_text('G28\nG1 X1\n', encoding='utf-8')
+                self.assertFalse(PP._preview_dup_skip('part.gcode', str(p)))
+
     # ---- 4b: _GeomScan modal G90/G91 + Klipper E-rel + G92 ----------------
     def test_4b_geomscan_honors_g91_klipper_e_g92_and_inline_comments(self):
         gs = PP._GeomScan()
@@ -203,7 +227,7 @@ class PostprocPaket4Tests(unittest.TestCase):
             self.assertGreater(obj_info['obj_vertices'], 0)
 
             # OBJ file exists (the only object export - no STL).
-            self.assertTrue(obj_rel.endswith('_object.obj.gcode'))
+            self.assertTrue(obj_rel.endswith('-Obj.obj.gcode'))
             obj_path = Path(td) / obj_rel
             self.assertTrue(obj_path.is_file())
             self.assertEqual([], list(Path(td).glob('*_object.stl.gcode')))
@@ -236,7 +260,7 @@ class PostprocPaket4Tests(unittest.TestCase):
 
     # ---- 4d: C4 cross-slicer aliases, no duplicate keys, inert non-print --
     def test_4d_type_map_has_no_duplicate_keys_and_resolves_c4_aliases(self):
-        tree = ast.parse(ENGINES[SELECTED_ENGINE].read_text(encoding='utf-8'))
+        tree = ast.parse(Path(PP.__file__).read_text(encoding='utf-8'))
         found = False
         for node in tree.body:
             if (isinstance(node, ast.Assign)

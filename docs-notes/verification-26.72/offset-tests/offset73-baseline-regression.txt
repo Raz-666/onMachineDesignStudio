@@ -1,0 +1,16 @@
+test_real_source_mask_and_full_paths_remain_inside_unchanged_mask (test_release73_bricks_support_offsets.SupportInsetTests.test_real_source_mask_and_full_paths_remain_inside_unchanged_mask) ... FAIL
+
+======================================================================
+FAIL: test_real_source_mask_and_full_paths_remain_inside_unchanged_mask (test_release73_bricks_support_offsets.SupportInsetTests.test_real_source_mask_and_full_paths_remain_inside_unchanged_mask)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/onMachineDesignStudio/tools/test_release73_bricks_support_offsets.py", line 51, in test_real_source_mask_and_full_paths_remain_inside_unchanged_mask
+    for path in walls+fill:self.assertTrue(shape.covers(LineString(path)))
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: False is not true
+
+----------------------------------------------------------------------
+Ran 1 test in 0.033s
+
+FAILED (failures=1)
+EXPECTED baseline regression failure preserved; no production source changed for this countercheck

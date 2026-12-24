@@ -171,16 +171,22 @@ Everything the LCD does is a normal macro — Mainsail can drive it all.
 
 ## 9. The printed diagram + shaper pick (.48)
 
-`CALIBRATE_SHAPER` prints its recommendation into the console — nice on a
-screen, gone later. **Vibration Cal. > Diagram (print)** makes the watcher
-build `Resonance_XY.gcode` from your CSVs (newest per axis; `save_path` from
-`[resonance_tester]`, fallback `/tmp`): one plate per axis with the PSD curve
-(log scale like Klipper's graph), all 5 shaper response curves, the peak
-marker with its Hz and the **shaper table** (nr / shaper / freq / remaining
-vibrations % / smoothing) — the recommendation boxed + "OK". **Diagram
-(plot)** draws the same with a pen (`Resonance_XY_plot.gcode`). The print
-goes through the normal start flow (mesh + purge line + temperatures,
-babystepping works), single color, ~1.5 mm thin.
+`CALIBRATE_SHAPER` prints its recommendation into the console. Choose
+**Vibration Cal. > Diagram (print)** or **Diagram (plot)** to create a diagram.
+`AXIS=BOTH` schedules X and Y as independent jobs: wait for each saved
+confirmation. Each accepted job copies its selected CSV and freezes settings, so
+it resumes after restart even if the original CSV is removed. If one axis has
+no CSV, that axis reports the problem and the other can still complete.
+
+The newest suitable CSV per axis is selected from the configured `save_path`,
+`/tmp`, and the installation's measurement/configuration directories; a CSV
+with a shaper table is preferred. Files may be up to 8 MiB and 20,000 data rows.
+The result is `Towers/X-Resonance.gcode` or `Towers/Y-Resonance.gcode` for
+printing, and `X-ResonancePlot.gcode` or `Y-ResonancePlot.gcode` for plotting;
+repeated names acquire B. Each has a downloadable path preview. Diagrams show
+the PSD curve, shaper responses, peak and recommendation table. The print uses
+the normal start flow (mesh, purge and temperatures). If Klipper cannot save a
+recommendation immediately, the saved job automatically retries it.
 
 Read the paper, then **Vibration Cal. > Apply result > X/Y > shaper** — the
 stored frequency of that shaper applies via `SET_INPUT_SHAPER` (live) and is

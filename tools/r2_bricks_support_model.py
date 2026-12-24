@@ -107,7 +107,7 @@ def _attach(plan,tick,expanded):
             if mask.difference(reachable.buffer(JOIN_MM)).area>1e-6:
                 axial_needed=True
             walls,fill,on_model,support_bridge,ordered,change=support_paths(
-                mask,width,bool(n%2),previous,base,h,n,tick,_model_start)
+                mask,width,bool(n%2),previous,base,h,n,tick,_model_start,overlays=overlay)
             ink=deposited(walls+fill,width)
             if change is not None:support_changes.append(dict(layer=n+1,**change))
             if ink.difference(mask.buffer(JOIN_MM*2)).area>1e-5:

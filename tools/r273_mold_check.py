@@ -11,7 +11,7 @@ Checks:
   A  signature & validation: shape enum, pocket type per shape, rim and
      floor limits, engine-level pocket consistency (one shape only,
      no depth without a pocket)
-  B  medallion: 2 files (blank source + FormOben), pocket info, boss
+  B  medallion: private blank reference + visible mold, pocket info, boss
      cell count ANALYTIC (pi*r^2 per layer within 5%), boss wall in the
      FIRST cavity layer near the center (grows off the back floor),
      nothing central in the LAST cavity layer, pocket_t=0 builds the
@@ -117,6 +117,7 @@ def main():
     _, _, e = try_blank(D, shape='PLAQUE', pocket_d=20.0)
     check('A6 plaque wants the rect pocket',
           e is not None and 'RECTANGULAR pocket' in e, e)
+    open(os.path.join(D, 'x.gcode'), 'w').write('; placeholder\n')
     try:
         pp.make_mold(os.path.join(D, 'x.gcode'), out_dir=D,
                      pocket_d=20.0, pocket_t=0.0)
@@ -136,13 +137,13 @@ def main():
     print('B  medallion (dia 40 x 8, pocket D30 x 2)')
     Db = tempfile.mkdtemp(prefix='r273b_')
     _, ib, eb = try_blank(Db, shape='MEDALLION', dia=40.0, thick=8.0)
-    check('B1 builds blank + mold, pocket D30',
+    check('B1 builds private blank + mold, pocket D30',
           eb is None and len(ib['files']) == 1
-          and os.path.isfile(os.path.join(Db, ib['blank']['file']))
+          and ib['blank']['file'] is None and len(os.listdir(Db)) == 1
           and ib['pocket']['d'] == 30.0 and ib['pocket']['layers'] == 10,
           eb or (ib['files'], ib['blank'], ib['pocket']))
     if ib:
-        fn = [f for f in os.listdir(Db) if 'FormOben' in f][0]
+        fn = ib['files'][0]
         lays = layer_lines(os.path.join(Db, fn))
         CW = max(2, int(round(5.0 / LH)))
         first_cav = extr_points(lays[CW])
@@ -175,7 +176,7 @@ def main():
           ec is None and ic['pocket']['w'] == 48.0
           and ic['pocket']['h'] == 28.0, ec or ic['pocket'])
     if ic:
-        fn = [f for f in os.listdir(Dc) if 'FormOben' in f][0]
+        fn = ic['files'][0]
         lays = layer_lines(os.path.join(Dc, fn))
         CW = max(2, int(round(5.0 / LH)))
         first_cav = extr_points(lays[CW])
@@ -202,7 +203,7 @@ def main():
           and idb['pocket']['h'] == 22.0, ed or idb['pocket'])
     if idb:
         cx = 122.0
-        fn = [f for f in os.listdir(Dd) if 'FormOben' in f][0]
+        fn = idb['files'][0]
         lays = layer_lines(os.path.join(Dd, fn))
         CW = max(2, int(round(5.0 / LH)))
         # per-layer cavity width, central points only (pin circles AND
@@ -228,7 +229,7 @@ def main():
     ok_d3 = ed2 is None
     if ok_d3:
         cx = 122.0
-        fn = [f for f in os.listdir(Dd2) if 'FormOben' in f][0]
+        fn = id2['files'][0]
         lays = layer_lines(os.path.join(Dd2, fn))
         CW = max(2, int(round(5.0 / LH)))
         cav_w = []
@@ -251,11 +252,11 @@ def main():
     De2 = tempfile.mkdtemp(prefix='r273e2_')
     _, ie2, ee2 = try_blank(De2, shape='MEDALLION', dia=40.0, thick=8.0,
                             part='BOTH')
-    check('E2 part=BOTH builds both halves + the blank source',
+    check('E2 part=BOTH builds both halves with a private blank',
           ee2 is None and len(ie2['files']) == 2
-          and sum(1 for f in ie2['files'] if 'FormUnten' in f) == 1
-          and sum(1 for f in ie2['files'] if 'FormOben' in f) == 1
-          and os.path.isfile(os.path.join(De2, ie2['blank']['file'])),
+          and len(set(ie2['files'])) == 2
+          and all(os.path.isfile(os.path.join(De2, f)) for f in ie2['files'])
+          and ie2['blank']['file'] is None and len(os.listdir(De2)) == 2,
           ee2 or (ie2['files'], ie2['blank']))
     _, ie3, ee3 = try_blank(tempfile.mkdtemp(prefix='r273e3_'),
                             shape='MEDALLION', dia=40.0, thick=8.0,
@@ -274,7 +275,7 @@ def main():
                             surface='FINE')
     ok_e5 = ee5 is None
     if ok_e5:
-        fn = [f for f in os.listdir(De5) if 'FormOben' in f][0]
+        fn = ie5['files'][0]
         txt = open(os.path.join(De5, fn), errors='replace').read(4000)
         fi = [ln for ln in txt.splitlines()
               if ln.startswith('_FILE_INFO')][0]

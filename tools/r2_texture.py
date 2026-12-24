@@ -32,13 +32,10 @@ anchored to the absolute angle at the loop start:
   the wall pair moves as one - a reversed inner loop's own s runs mirrored
   and would shear the walls through each other.
 
-R266 DEEP RELIEF (amp above 1.0mm, BUMPS only): the same displacement
-engine, but honest about extrusion - a displaced chord has a REAL length,
-and on relative-E files each chord's E rides it (E_new = E_old * L_new /
-L_old, total per move preserved to the rounding digit). Steep flanks are
-subdivided to ~0.4mm height steps so the relief resolves; the wall stays
-closed (continuous displacement, inner walls follow per R224). On
-absolute-E files E stays slicer-true and the header says so.
+FLOW: FUZZY, BUMPS and DISPLACE apply the written/original XY chord
+length ratio to deposited extrusion, while preserving explicit retract
+recovery. The E frame is tracked through absolute/relative modes and G92.
+Deep relief refines subdivisions; geometry and printability are estimates.
 
 Modes
 - FUZZY: random displacement of every OUTER WALL vertex within +- thick
@@ -106,9 +103,7 @@ Patterns (all seamless, all seeded where random)
 
 What it never touches
 - ;TYPE: tags, LAYER_MARK / APPLY_TYPE, EXCLUDE_OBJECT_*, temps, fans,
-  retracts, speeds, Z values - the feature system stays intact. E stays
-  untouched too, EXCEPT deep relief on relative-E files (R266: chord E
-  follows the displaced length, totals preserved)
+  explicit retracts, speeds and Z values. Deposited E follows displaced length.
 - the source file: the result is a NEW file Vnn_name_TX.gcode (one
   folder-global running number, never reused) - never an overwrite, no
   auto-start (viewer hint instead)
@@ -168,6 +163,63 @@ def _parse_arc(ls):
     return (m.group(1), _tok(body, 'X'), _tok(body, 'Y'), _tok(body, 'Z'),
             _tok(body, 'I'), _tok(body, 'J'), _tok(body, 'R'),
             _tok(body, 'E'), _tok(body, 'F'))
+
+class _TextureExpandedSource:
+    """Stream absolute XY moves with known omitted coordinates made explicit.
+
+    All geometry/emission passes see the same expanded words. Lines and
+    comments retain their order, and E/Z/feed values are untouched. Missing
+    position before homing or the first complete XY move is never invented.
+    """
+    def __init__(self, path, *, arcs_only=False, object_name=None):
+        self.path = path
+        self.arcs_only = arcs_only
+        self.object_name = object_name
+
+    def __enter__(self):
+        self.file = open(self.path, encoding='utf-8', errors='replace')
+        return self._lines()
+
+    def __exit__(self, *args):
+        self.file.close()
+
+    def _lines(self):
+        x = y = None
+        absolute = True
+        selected = self.object_name is None
+        for raw in self.file:
+            code, sep, comment = raw.partition(';')
+            command = code.strip()
+            if self.object_name is not None and command.startswith('EXCLUDE_OBJECT_START '):
+                match = re.search(r'(?:^|\s)NAME=([^\s;]+)', command)
+                selected = bool(match and match.group(1) == self.object_name)
+            elif self.object_name is not None and command.startswith('EXCLUDE_OBJECT_END'):
+                selected = False
+            if command == 'G90': absolute = True
+            elif command == 'G91': absolute = False
+            elif command.startswith('G28'):
+                x = y = None
+            move = _parse_move(code)
+            arc = None if move else _parse_arc(code)
+            if absolute and (move or arc):
+                m = move or arc
+                nx = m[1] if m[1] is not None else x
+                ny = m[2] if m[2] is not None else y
+                has_xy = m[1] is not None or m[2] is not None
+                if ((not self.arcs_only or arc) and selected and
+                        (has_xy or arc) and nx is not None and ny is not None):
+                    extra = ''
+                    if m[1] is None: extra += ' X' + format(nx, '.10f').rstrip('0').rstrip('.')
+                    if m[2] is None: extra += ' Y' + format(ny, '.10f').rstrip('0').rstrip('.')
+                    if extra:
+                        newline = '\n' if raw.endswith('\n') else ''
+                        head = code.rstrip('\r\n')
+                        tail = (sep + comment.rstrip('\r\n')) if sep else ''
+                        raw = head.rstrip() + extra + (' ' if tail else '') + tail + newline
+                if has_xy or arc:
+                    x, y = nx, ny
+            yield raw
+
 # R95: slicers with arc fitting emit the OUTER WALL as G2/G3 arcs - the R91
 # scatter only touched G1 vertices, so round parts (vases!) carried texture
 # only in the few straight bits between arcs ("only the corners"). Arcs are
@@ -180,8 +232,8 @@ def _arc_points(x0, y0, x1, y1, i=None, j=None, rr=None, cw=True,
     I/J = center offset from the start, R = radius form. Returns None when
     the arc cannot be resolved (garbage input stays untouched)."""
     cx = cy = None
-    if i is not None and j is not None:
-        cx, cy = x0 + i, y0 + j
+    if i is not None or j is not None:
+        cx, cy = x0 + (i or 0.0), y0 + (j or 0.0)
     elif rr is not None and rr != 0:
         mx, my = (x0 + x1) / 2.0, (y0 + y1) / 2.0
         d = math.hypot(x1 - x0, y1 - y0) / 2.0
@@ -260,6 +312,16 @@ _INNER_ALIASES = {
 def _is_inner_wall(t):
     t = re.sub(r'[^a-z]+', ' ', (t or '').strip().lower()).strip()
     return t in _INNER_ALIASES
+
+
+_TOP_SURFACE_ALIASES = {
+    'top surface', 'top surface infill', 'top solid infill',
+    'top solid fill', 'surface top', 'top skin',
+}
+
+def _is_top_surface(t):
+    t = re.sub(r'[^a-z]+', ' ', (t or '').strip().lower()).strip()
+    return t in _TOP_SURFACE_ALIASES
 
 
 # =====================================================================================
@@ -360,19 +422,19 @@ def _map_prepare(img):
         border.append(pi[0, y])
         border.append(pi[iw - 1, y])
     bmean = sum(border) / float(len(border))
-    bg_dark = bmean < best_t
-    span = max(1, (255 - best_t) if bg_dark else best_t)
+    bg_dark = bmean <= best_t
+    span = max(1.0, (255.0 - bmean) if bg_dark else bmean)
     from PIL import Image as _I238
     out = _I238.new('L', (iw, ih))
     po = out.load()
     for y in range(ih):
         for x in range(iw):
             v = pi[x, y]
-            fg = (v > best_t) if bg_dark else (v < best_t)
+            fg = (v > best_t) if bg_dark else (v <= best_t)
             if not fg:
                 po[x, y] = 0
             else:
-                po[x, y] = min(255, 60 + int(abs(v - best_t) * 195 / span))
+                po[x, y] = min(255, 60 + int(max(0.0, (v - bmean) if bg_dark else (bmean - v)) * 195 / span))
     return out.filter(ImageFilter.GaussianBlur(1.2))
 
 
@@ -463,22 +525,18 @@ def _build_patterns(k, n, seed, img, map_mode='TILE', map_pos='CENTER',
         # along its own direction (rounded spine), arches over the
         # crossing and dips into the shoulders of the strip passing
         # under - the classic over/under weave cue.
-        i = s * k
-        j = t * n
-        col = int(math.floor(i))
-        row = int(math.floor(j))
-        fx, fy = i - col, j - row
-        # rounded strip cross-profiles (0 at the borders, 1 on the spine)
-        H = _smoothstep(0.04, 0.32, fy) * (1.0 - _smoothstep(0.68, 0.96, fy))
-        V = _smoothstep(0.04, 0.32, fx) * (1.0 - _smoothstep(0.68, 0.96, fx))
-        if (col + row) % 2:
-            # vertical strip on top: its rounded back crosses OVER the
-            # horizontal spine (0.9*V), the horizontal strip's shoulders
-            # carve in from the sides
-            v = 0.90 * V - 0.55 * (1.0 - H)
-        else:
-            v = 0.90 * H - 0.55 * (1.0 - V)
-        return max(-1.0, min(1.0, v))
+        # Even counts close the weave parity on both wraps. Blend the
+        # over/under transition continuously instead of switching abruptly
+        # at each cell boundary.
+        ke=max(2,k+(k & 1)); ne=max(2,n+(n & 1))
+        i,j=s*ke,t*ne
+        fx,fy=i%1.0,j%1.0
+        H=_smoothstep(.04,.32,fy)*(1.0-_smoothstep(.68,.96,fy))
+        V=_smoothstep(.04,.32,fx)*(1.0-_smoothstep(.68,.96,fx))
+        mix=.5+.5*math.cos(math.pi*i)*math.cos(math.pi*j)
+        a=.90*V-.55*(1.0-H)
+        b=.90*H-.55*(1.0-V)
+        return max(-1.0,min(1.0,mix*a+(1.0-mix)*b))
     pats['BASKET'] = _basket
 
     def _rope(s, t):
@@ -564,18 +622,18 @@ def _build_patterns(k, n, seed, img, map_mode='TILE', map_pos='CENTER',
     pats['BARK'] = _bark
 
     def _scales(s, t):
-        # REPTILE SCALES: staggered domed shingles (imbricate roof tiles)
-        ke = k + (k & 1)
-        i = s * ke
-        col = int(math.floor(i))
-        fx = i - col
-        j = t * n
-        row = int(math.floor(j))
-        fy = j - row
-        fx2 = (fx + (0.5 if row % 2 else 0.0)) % 1.0
-        d = math.hypot((fx2 - 0.5) * 1.15, (fy - 0.72) * 0.9)
-        return max(-1.0, min(1.0,
-                             1.5 * (1.0 - _smoothstep(0.18, 0.55, d)) - 0.5))
+        # Wrapped staggered domes: sample neighbouring rows as well so
+        # each scale fades continuously through row and tile boundaries.
+        ke=max(2,k+(k & 1)); rows=max(2,n+(n & 1))
+        x,y=s*ke,t*rows
+        row0=int(math.floor(y)); best=0.0
+        for row in (row0-1,row0,row0+1):
+            xphase=(x+(0.5 if row & 1 else 0.0))%1.0
+            dx=xphase-.5
+            dy=y-(row+.72)
+            d=math.hypot(dx*1.15,dy*.9)
+            best=max(best,1.0-_smoothstep(.18,.55,d))
+        return max(-1.0,min(1.0,1.5*best-.5))
     pats['SCALES'] = _scales
 
     def _facets(s, t):
@@ -1025,8 +1083,8 @@ def _build_patterns(k, n, seed, img, map_mode='TILE', map_pos='CENTER',
                 M = m
         zc = max(1, n // M)
         i = s * ke
-        col = int(math.floor(i))
-        fx = i - col
+        col = int(math.floor(i)) % ke
+        fx = i - math.floor(i)
         stagger = row_rnd[min(col, ke - 1 - col) % len(row_rnd)]
         z = (t * zc + stagger * 0.5) % 1.0
         bevel = _smoothstep(0.02, 0.16, min(fx, 1.0 - fx))
@@ -1037,8 +1095,8 @@ def _build_patterns(k, n, seed, img, map_mode='TILE', map_pos='CENTER',
         grain *= bevel * (1.0 - 0.8 * end_joint)
         face = 0.40 + (tone - 0.5) * 0.28
         return max(-1.0, min(1.0,
-            face * (0.35 + 0.65 * bevel) + grain
-            - 0.55 * (1.0 - bevel) - 0.70 * end_joint))
+            0.40 * (0.35 + 0.65 * bevel) + (face - 0.40) * bevel + grain
+            - 0.55 * (1.0 - bevel) - 0.70 * end_joint * bevel))
     pats['LAMINATE'] = _laminate
 
     def _maze(s, t):
@@ -1119,8 +1177,8 @@ def _build_patterns(k, n, seed, img, map_mode='TILE', map_pos='CENTER',
         j = t * rc
         ci, cj = int(math.floor(i)), int(math.floor(j))
         fx, fy = i - ci, j - cj
-        band = ((ci + cj) // 2) % 2        # 2-over-2-under diagonal
-        gloss = 0.42 if band == 0 else -0.18
+        # Continuous twill phase: no 0.6-mm-equivalent jump at cell edges.
+        gloss = 0.12 + 0.30 * math.cos(math.pi * (i + j) / 2.0)
         seam = (1.0 - _smoothstep(0.00, 0.16, min(fx, 1.0 - fx))) \
             + (1.0 - _smoothstep(0.00, 0.16, min(fy, 1.0 - fy)))
         # fine thread relief ALONG the diagonal (period 1/4 cell)
@@ -1165,7 +1223,8 @@ def _build_patterns(k, n, seed, img, map_mode='TILE', map_pos='CENTER',
         d_oct = max(dx, dy, (dx + dy) * 0.70710678)   # octagon norm
         tone = noise(math.floor(i) / float(kp),
                      row / float(rows), kp, rows)
-        face = 0.36 + (tone - 0.5) * 0.12
+        border = min(fx,1.0-fx,fy,1.0-fy)
+        face = 0.36 + (tone - 0.5) * 0.12 * _smoothstep(0.0,0.12,border)
         oct_r = 0.40 - (tone - 0.5) * 0.05             # size jitter
         oct_face = _smoothstep(oct_r - 0.07, oct_r, d_oct)
         # corner squares: one step below the octagon face
@@ -1196,8 +1255,8 @@ def _build_patterns(k, n, seed, img, map_mode='TILE', map_pos='CENTER',
         w1 *= 0.55 + 0.45 * math.cos(math.pi * min(1.0, d1 / 0.16))
         w2 *= 0.55 + 0.45 * math.cos(math.pi * min(1.0, d2 / 0.16))
         # weave parity: which family rides on top in this diamond
-        cell = math.floor(k * s + F * t) + math.floor(k * s - F * t)
-        top1 = 0.95 if (int(cell) % 2 == 0) else 0.60
+        parity = math.cos(math.pi*(k*s+F*t))*math.cos(math.pi*(k*s-F*t))
+        top1 = 0.775 + 0.175*parity
         top2 = 1.05 - top1
         return max(-1.0, min(1.0,
             -0.55 + 0.85 * (w1 * top1 + w2 * top2)))
@@ -1223,8 +1282,9 @@ def _build_patterns(k, n, seed, img, map_mode='TILE', map_pos='CENTER',
         vs *= 0.55 + 0.45 * math.cos(math.pi * min(1.0, ds / 0.14))
         hs *= 0.55 + 0.45 * math.cos(math.pi * min(1.0, dt / 0.14))
         # knot: a little dome at the crossing, alternating with parity
-        knot = ((ci + cj) % 2) * 0.22 * vs * hs
-        weave = 0.7 if (ci + cj) % 2 == 0 else 1.0
+        parity = math.cos(math.pi*i)*math.cos(math.pi*j)
+        knot = (1.0-parity)*0.11*vs*hs
+        weave = 0.85-0.15*parity
         return max(-1.0, min(1.0,
             -0.62 + 0.80 * vs * weave + 0.80 * hs * (2.0 - weave)
             + 0.35 * knot))
@@ -1241,7 +1301,7 @@ def _build_patterns(k, n, seed, img, map_mode='TILE', map_pos='CENTER',
     # signature of real growth rings) and groove widths jitter per ring.
     # Period n in the ring index: boundary n == boundary 0, the t-wrap
     # closes exactly.
-    _rg_n = max(2, n)
+    _rg_n = max(1, n)
     _rg_off = [(rng.random() - 0.5) * 0.55 for _ in range(_rg_n)]
     _rg_w0 = [rng.random() for _ in range(_rg_n)]
 
@@ -1351,7 +1411,9 @@ def _build_patterns(k, n, seed, img, map_mode='TILE', map_pos='CENTER',
         ix, iy = int(math.floor(x)), int(math.floor(y))
         f1 = f2 = 1e18
         tone = 0.5
-        for dj in (-1, 0, 1):
+        # Anisotropic distance can make the second-closest site two rows
+        # away; a 3-row window changes f2 at a wrapped cell boundary.
+        for dj in (-2, -1, 0, 1, 2):
             for di in (-1, 0, 1):
                 cx, cy = ix + di, iy + dj
                 jx, jy = _ob_sites[cx % _ob_gx][cy % _ob_gy]
@@ -1370,7 +1432,7 @@ def _build_patterns(k, n, seed, img, map_mode='TILE', map_pos='CENTER',
         cross = noise(s, t, max(2, _ob_gx * 3), max(2, _ob_gy * 3))
         cross_brk = max(0.0, cross - 0.82) * 3.0
         return max(-1.0, min(1.0,
-            0.34 + 0.46 * plate + (tone - 0.5) * 0.30
+            0.34 + 0.46 * plate + (tone - 0.5) * 0.30 * _smoothstep(0.0,0.20,d2-d1)
             - 0.95 * furrow - 0.40 * cross_brk))
     pats['OLDBARK'] = _oldbark
 
@@ -1662,7 +1724,10 @@ def _build_patterns(k, n, seed, img, map_mode='TILE', map_pos='CENTER',
             lum = img.getpixel((px, py))
             if isinstance(lum, tuple):
                 lum = (lum[0] * 299 + lum[1] * 587 + lum[2] * 114) / 1000.0
-            return (lum / 255.0) * 2.0 - 1.0
+            # _map_prepare encodes untouched background as zero.  Mapping
+            # it to -1 would shift the entire background by one amplitude;
+            # preserve zero and use positive coverage for the foreground.
+            return max(0.0, min(1.0, lum / 255.0))
         pats['MAP'] = _map
 
 
@@ -1690,6 +1755,7 @@ def _build_patterns(k, n, seed, img, map_mode='TILE', map_pos='CENTER',
     def _hex_v2(s, t):
         cols = max(2, int(round(k * 1.5)))
         rows = max(2, int(round(2.0 * max(1, n) / math.sqrt(3.0))))
+        rows += rows & 1  # stagger parity closes at the Z wrap
         dy = math.sqrt(3.0) / 2.0
         x, y = s * cols, t * rows * dy
         r0 = int(round(y / dy))
@@ -1707,9 +1773,9 @@ def _build_patterns(k, n, seed, img, map_mode='TILE', map_pos='CENTER',
     pats['HEX_V2'] = _hex_v2
     # BARK_V2: gröbere Rinde (mehr Tiefe, längere Streiche).
     pats['BARK_V2'] = (
-        lambda s, t: (math.sin(two_pi * s * k * 0.6) * 0.7
-                      + math.sin(two_pi * s * k * 2.4) * 0.3)
-        * (0.5 + 0.5 * math.sin(two_pi * t * n * 0.5)))
+        lambda s, t: (math.sin(two_pi * s * max(1,round(k*.6))) * 0.7
+                      + math.sin(two_pi * s * max(1,round(k*2.4))) * 0.3)
+        * (0.5 + 0.5 * math.sin(two_pi * t * max(1,round(n*.5)))))
     # LEATHER_V2: tiefes, rautiges Gewebe (Kreuz-Kombination).
     pats['LEATHER_V2'] = (
         lambda s, t: (math.sin(two_pi * s * k) * math.sin(two_pi * t * n)
@@ -1830,12 +1896,14 @@ def _build_patterns(k, n, seed, img, map_mode='TILE', map_pos='CENTER',
 
     # MOSAIC - mosaik-Fugen
     def _mosaic(s, t):
-        gs, gt = int(s * k * 4.0), int(t * n * 4.0)
-        offset = (gt & 1) * 0.5
-        x = (s * k * 4.0) - gs - offset
-        y = (t * n * 4.0) - gt
-        d = max(abs(x), abs(y))
-        return math.cos(two_pi * (d / 0.4))
+        # Staggered, eased tiles with real grout rather than discontinuous
+        # modulo resets. Fourfold row count preserves the wrap parity.
+        rows=max(4,n*4); cols=max(4,k*4)
+        y=t*rows; row=math.floor(y)
+        fy=y-row
+        fx=(s*cols-.5*(int(row)&1))%1.0
+        edge=min(fx,1.0-fx,fy,1.0-fy)
+        return -0.75+1.45*_smoothstep(.02,.14,edge)
     pats['MOSAIC'] = _mosaic
 
     # PEARL - perlen-Punkte
@@ -1943,9 +2011,8 @@ def _build_patterns(k, n, seed, img, map_mode='TILE', map_pos='CENTER',
     # rivets, zipper, suture (user: mehr organische Texturen, Stoffe
     # längs/quer, Zellmuster, Stein, Asphalt, Nieten, Reißverschluss,
     # Operationsnaht). All seamless (integer k/n periods). Each pattern is
-    # scaled so its max stays < 1.0 WITHOUT clamping - a clamp would break
-    # the seamless wrap at the period boundary (the boundary value would
-    # clip on one side and not on the other).
+    # generally scaled near [-1,1]; the emitter also bounds the field before
+    # multiplying by DEPTH so no preset exceeds the selected displacement.
     _cell_p = max(2, int(round(k * 2)))
     _cell_q = max(2, int(round(n * 2)))
     def noise2(s, t):
@@ -2043,52 +2110,40 @@ def _build_patterns(k, n, seed, img, map_mode='TILE', map_pos='CENTER',
         lambda s, t: math.sin(two_pi * s * k * 4.0)
                      * (0.7 + 0.3 * math.sin(two_pi * t * n)))
 
-    # ---- R286: Z-NAHT-TEXTUREN (z-Seam) - kaschieren die Z-Naht ----
-    # The Z-seam is the layer-change line (t = 0 mod 1/n). A narrow band
-    # around t=0 overlays the seam with a fitting pattern that either
-    # fades into the background (organic bark fold) or directly covers
-    # the seam (rivets, suture, zipper). At the band edge the value
-    # drops cleanly to 0 -> a clean transition to the normal geometry.
-    # GEOMETRY IMPACT: only inside the seam band; outside, no change.
-    def _seam_band(t):
-        # narrow band centered on the layer-change line (t = 0 mod 1/n)
-        seam = 0.5 + 0.5 * math.cos(two_pi * t * n)
-        return max(0.0, min(1.0, seam * 3.0 - 0.8))
+    # Seam profiles use s as distance around the current loop and t as
+    # height. Emission makes s=0 the start of that loop; height-band masks
+    # would instead create stripes around the entire object.
+    def _seam_coord(s):
+        return ((s + .5) % 1.0 - .5) * max(1, k)
 
-    # SEAM_BARK - bark fold over the seam (organic, recedes)
+    def _seam_band(s):
+        return 1.0 - _smoothstep(.18, .65, abs(_seam_coord(s)))
+
     def _seam_bark(s, t):
-        b = _seam_band(t)
-        return b * math.sin(two_pi * s * k * 4.0 + two_pi * t * n)
+        u=_seam_coord(s)
+        return _seam_band(s) * math.sin(two_pi * (u * 1.4 + .20 * math.sin(two_pi*t*n)))
     pats['SEAM_BARK'] = _seam_bark
 
-    # SEAM_RIDGE - ridge pattern over the seam
     def _seam_ridge(s, t):
-        b = _seam_band(t)
-        return b * math.sin(two_pi * s * k * 6.0)
+        return _seam_band(s) * math.cos(math.pi * _seam_coord(s))
     pats['SEAM_RIDGE'] = _seam_ridge
 
-    # SEAM_NIET - rivets on the seam (covers it directly)
     def _seam_nieten(s, t):
-        b = _seam_band(t)
-        xu = (s * k) % 1.0 - 0.5
-        yu = (t * n * 4.0) % 1.0 - 0.5   # rivets only in the seam height
-        d = math.hypot(xu, yu * 4.0)     # stretched in t (band is narrow)
-        return b * (_smoothstep(0.30, 0.46, d) * 2 - 1)
+        u=_seam_coord(s)
+        v=(t*n*4.0 + .5) % 1.0 - .5
+        d=math.hypot(u, v)
+        return _seam_band(s) * (1.0 - _smoothstep(.15,.42,d))
     pats['SEAM_NIET'] = _seam_nieten
 
-    # SEAM_SUTURE - medical suture (the seam reads as sewn)
     def _seam_suture(s, t):
-        b = _seam_band(t)
-        d1 = math.sin(two_pi * (s * k + t * n * 2.0))
-        d2 = math.sin(two_pi * (s * k - t * n * 2.0))
-        cross = abs(d1) + abs(d2)
-        return b * 0.66 * (cross - 0.5)
+        u=_seam_coord(s)
+        cross=math.sin(two_pi*(u+t*n*2.0))*math.sin(two_pi*(u-t*n*2.0))
+        return _seam_band(s) * cross
     pats['SEAM_SUTURE'] = _seam_suture
 
-    # SEAM_ZIP - zipper (the seam reads as zipped shut)
     def _seam_zip(s, t):
-        b = _seam_band(t)
-        return b * math.sin(two_pi * s * k * 2.0)
+        u=_seam_coord(s)
+        return _seam_band(s) * math.cos(two_pi*t*n*4.0) * math.tanh(8.0*u)
     pats['SEAM_ZIP'] = _seam_zip
 
     return pats
@@ -2169,12 +2224,216 @@ PATTERN_TILT = {
 }
 
 
-def apply_texture(src, out_dir=None, mode='FUZZY', fuzzy_thick=0.3,
+class _TextureExtrusionState:
+    """Track E deltas consistently in each geometry pass, including G92."""
+    def __init__(self):
+        self.xyz_absolute = True
+        self.e_absolute = True
+        self.e = 0.0
+
+    def feed(self, line):
+        code = line.split(';', 1)[0].strip()
+        if code == 'G90': self.xyz_absolute = True
+        elif code == 'G91': self.xyz_absolute = False
+        elif code == 'M82': self.e_absolute = True
+        elif code == 'M83': self.e_absolute = False
+        elif code.startswith('G92 '):
+            self.e = float(code.split()[1][1:])
+        else:
+            move = _parse_move(code)
+            arc = None if move else _parse_arc(code)
+            value = move[4] if move else (arc[7] if arc else None)
+            if value is not None:
+                relative = not self.xyz_absolute or not self.e_absolute
+                delta = value if relative else value - self.e
+                self.e = self.e + value if relative else value
+                return delta
+        return None
+
+
+class _ExtrusionOffsetWriter:
+    """Translate absolute E to the modified extrusion coordinate frame.
+
+    Relative commands keep their delta. G92 E establishes a common new origin.
+    The caller records the difference after each compensated source move.
+    """
+    _motion = re.compile(r'^(?:G0|G1|G2|G3)(?:\s|$)')
+    _e = re.compile(r'(?<![A-Z])E(-?(?:\d+(?:\.\d*)?|\.\d+))')
+    _reset = re.compile(r'^G92\s+E-?(?:\d+(?:\.\d*)?|\.\d+)(?:\s|;|$)')
+
+    def __init__(self, wrapped, relative):
+        self.wrapped, self.relative = wrapped, relative
+        self.offset = 0.0
+
+    def write(self, text):
+        code = text.split(';', 1)[0]
+        if self._reset.match(text):
+            self.offset = 0.0
+        elif not self.relative() and self._motion.match(code) and self.offset:
+            head, sep, comment = text.partition(';')
+            head = self._e.sub(lambda m: 'E%.5f' % (float(m[1]) + self.offset), head, count=1)
+            text = head + (sep + comment if sep else '')
+        self.wrapped.write(text)
+
+    def record(self, original, changed):
+        self.offset += round(changed, 5) - original
+
+    def flush(self):
+        self.wrapped.flush()
+
+
+class _TextureMergeWriter:
+    """Merge only demonstrably equivalent collinear moves.
+
+    Preserve annotated moves and extrusion distribution. Absolute-E moves are
+    intentionally not merged: this writer does not own the G92/E modal state.
+    """
+    _move = re.compile(r'^G1\s+X([\d.\-]+)\s+Y([\d.\-]+)(?:\s+Z([\d.\-]+))?(?:\s+E([\d.\-]+))?(?:\s+F([\d.]+))?\s*(;.*)?$')
+
+    def __init__(self, fh, relative_e, stats):
+        self._fh, self._relative_e, self._stats = fh, relative_e, stats
+        self._pend = None
+        self._prev_xy = (None, None)
+
+    def _flush_pend(self):
+        if self._pend is not None:
+            p = self._pend
+            self._fh.write(p['raw'] + '\n')
+            self._prev_xy = (p['x1'], p['y1'])
+            self._pend = None
+
+    def write(self, text):
+        line = text.rstrip('\n')
+        m = self._move.match(line)
+        if m:
+            x1, y1 = float(m[1]), float(m[2])
+            has_z, has_e = m[3] is not None, m[4] is not None
+            z1 = float(m[3]) if has_z else None
+            e1 = float(m[4]) if has_e else 0.0
+            feed = float(m[5]) if m[5] is not None else (self._pend['feed'] if self._pend else 0.0)
+            comment = m[6]
+            if self._pend is not None:
+                p = self._pend
+                dx, dy = x1 - p['x1'], y1 - p['y1']
+                len0, len1 = math.hypot(p['dx'], p['dy']), math.hypot(dx, dy)
+                same_z = (not has_z and not p['has_z']) or (has_z and p['has_z'] and abs(z1-p['z1']) < 1e-6)
+                same_flow = (not has_e or (self._relative_e() and e1 > 0 and p['e1'] > 0 and
+                             len0 > 1e-6 and len1 > 1e-6 and
+                             abs(p['e1']/len0 - e1/len1) <= 1e-6))
+                if (len0 > 1e-6 and len1 > 1e-6 and same_z and has_e == p['has_e']
+                        and not comment and not p['comment'] and same_flow
+                        and abs(feed-p['feed']) < 1e-6
+                        and abs(dx*p['dy']-dy*p['dx'])/(len0*len1) < 1e-4
+                        and dx*p['dx']+dy*p['dy'] > 0):
+                    combined_e = p['e1'] + e1
+                    fstr = p['f_str'] or m[5]
+                    result = 'G1 X%.3f Y%.3f' % (x1, y1)
+                    if has_z: result += ' Z%.3f' % z1
+                    if has_e: result += ' E%.5f' % combined_e
+                    if fstr: result += ' F%s' % fstr
+                    p.update(raw=result, x1=x1, y1=y1, e1=combined_e, f_str=fstr,
+                             dx=x1-p['x0'], dy=y1-p['y0'])
+                    self._stats['merged_segments'] = self._stats.get('merged_segments', 0) + 1
+                    return
+                self._flush_pend()
+            x0, y0 = self._prev_xy if None not in self._prev_xy else (x1, y1)
+            self._pend = {'raw': line, 'x0': x0, 'y0': y0, 'x1': x1, 'y1': y1,
+                          'has_z': has_z, 'z1': z1, 'has_e': has_e, 'e1': e1,
+                          'feed': feed, 'f_str': m[5], 'comment': comment,
+                          'dx': x1-x0, 'dy': y1-y0}
+        else:
+            self._flush_pend()
+            move = _parse_move(line) or _parse_arc(line)
+            if move:
+                x = move[1] if move[1] is not None else self._prev_xy[0]
+                y = move[2] if move[2] is not None else self._prev_xy[1]
+                self._prev_xy = (x, y)
+            self._fh.write(line + '\n')
+
+    def flush(self):
+        self._flush_pend()
+        self._fh.flush()
+
+
+def _texture_motion_preflight(path, mode, tick=None):
+    """Reject motion states the texture's multiple XY prepasses cannot model."""
+    absolute = True
+    moved = False
+    absolute_e = True
+    e_position = 0.0
+    cur_outer = cur_inner = any_outer = False
+    pos_x = pos_y = None
+    word = re.compile(r'([XYZEFIJR])(-?(?:\d+(?:\.\d*)?|\.\d+))')
+    with open(path, encoding='utf-8', errors='strict') as f:
+        for number, raw in enumerate(f, 1):
+            if tick and number % 2048 == 0: tick()
+            marker = _TYPE.match(raw.strip()) or _APPLY152.match(raw.strip())
+            if marker:
+                name = marker.group(1).strip().lower()
+                cur_outer = _is_outer_wall(name)
+                cur_inner = _is_inner_wall(name)
+                any_outer = any_outer or cur_outer
+            code = raw.split(';', 1)[0].strip()
+            if not code: continue
+            parts = code.split(None, 1)
+            cmd, args = parts[0], parts[1] if len(parts) == 2 else ''
+            def fail(reason):
+                raise ValueError('texture: unsupported line %d (%s); no output published' % (number, reason))
+            if raw[:1].isspace() and (re.match(r'(?i)^G[0-9]', cmd) or cmd.upper() in ('M82', 'M83')):
+                fail('indented motion or modal command')
+            if cmd in ('G90', 'G91'):
+                if args: fail('invalid coordinate mode')
+                absolute = cmd == 'G90'
+            elif cmd in ('G0', 'G1', 'G2', 'G3'):
+                found = [word.fullmatch(part) for part in args.split()]
+                if any(m is None for m in found) or len({m[1] for m in found}) != len(found):
+                    fail('unsupported motion parameter syntax')
+                vals = {m[1]: float(m[2]) for m in found}
+                if any(not math.isfinite(v) for v in vals.values()): fail('invalid motion value')
+                if cmd in ('G0', 'G1') and any(k in vals for k in 'IJR'):
+                    fail('unsupported linear motion parameter')
+                if not absolute and any(k in vals for k in 'XYZ'):
+                    fail('relative XYZ motion')
+                delta_e = None
+                if 'E' in vals:
+                    delta_e = vals['E'] if not absolute or not absolute_e else vals['E'] - e_position
+                    e_position = e_position + vals['E'] if not absolute or not absolute_e else vals['E']
+                if cmd in ('G2', 'G3'):
+                    if (vals.get('X', pos_x) is None or vals.get('Y', pos_y) is None):
+                        fail('arc endpoint is unknown')
+                    if 'R' in vals and 'X' not in vals and 'Y' not in vals:
+                        fail('radius arc needs an endpoint')
+                pos_x, pos_y = vals.get('X', pos_x), vals.get('Y', pos_y)
+                moved = moved or any(k in vals for k in 'XYZ')
+            elif cmd in ('M82', 'M83'):
+                if args: fail('invalid extrusion mode')
+                absolute_e = cmd == 'M82'
+            elif cmd == 'G92':
+                if not re.fullmatch(r'E-?(?:\d+(?:\.\d*)?|\.\d+)', args):
+                    fail('only G92 E is supported')
+                e_position = float(args[1:])
+                if not math.isfinite(e_position): fail('invalid extruder reset')
+            elif cmd in ('G20', 'M200', 'SET_GCODE_OFFSET', 'SET_KINEMATIC_POSITION', 'ACTIVATE_EXTRUDER') or re.fullmatch(r'T[0-9]+', cmd):
+                fail('units, coordinate offset or tool change')
+            elif cmd == 'G28':
+                if moved: fail('homing after movement')
+            elif cmd in ('G10', 'G11') and args:
+                fail('parameterised firmware retract')
+            elif re.match(r'(?i)^G[0-9]', cmd) and cmd not in ('G4', 'G10', 'G11', 'G21'):
+                fail('unsupported G-code command')
+            elif re.match(r'(?i)^M(?:82|83|200)', cmd):
+                # Compact/malformed modal commands must never pass through as
+                # an ignored command while affecting the printer's E mode.
+                fail('unsupported extrusion mode syntax')
+
+
+
+def _apply_texture_impl(src, out_dir=None, mode='FUZZY', fuzzy_thick=0.3,
                   fuzzy_density=100.0, bump_pattern='RIDGES', bump_scale=10.0,
                   bump_amp=0.35, direction='OUT', bed=None, version=1,  # version: retired (R158, folder-global auto)
                   seed=91, zsize=None, map_file=None,
                   map_mode='TILE', map_pos='CENTER', tilt=False, progress=None,
-                  blur=0.0):
+                  blur=0.0, tick=None, name_hint=None, top_surface=False):
     """Returns (new_path, info). Raises ValueError on bad parameters.
 
     R175 parameter semantics (the LCD speaks these names):
@@ -2198,8 +2457,16 @@ def apply_texture(src, out_dir=None, mode='FUZZY', fuzzy_thick=0.3,
     mode = str(mode).upper()
     direction = str(direction).upper()
     bump_pattern = str(bump_pattern).upper()
-    if mode not in ('FUZZY', 'BUMPS'):
-        raise ValueError('mode %r must be FUZZY or BUMPS' % mode)
+    # 26.37 DISPLACE: echtes Displacement (Delta bis 25mm) - dieselbe
+    # Engine wie BUMPS, aber Flow wird IMMER mitgefuehrt (Konvention),
+    # und prozedurale Muster laufen Z-kohaerent (immer stuetzbar).
+    _displace273 = (mode == 'DISPLACE')
+    if mode not in ('FUZZY', 'BUMPS', 'DISPLACE'):
+        raise ValueError('mode %r must be FUZZY, BUMPS or DISPLACE' % mode)
+    if _displace273:
+        mode = 'BUMPS'
+    if top_surface and (mode != 'BUMPS' or _displace273 or bump_pattern == 'MAP' or bump_pattern.startswith('SEAM_') or tilt or float(blur) != 0):
+        raise ValueError('top relief currently requires BUMPS with an ordinary procedural pattern, no tilt or blur')
     if direction not in ('OUT', 'IN'):
         raise ValueError('direction %r must be OUT or IN' % direction)
     if not (0.05 <= float(fuzzy_thick) <= 1.5):
@@ -2222,24 +2489,30 @@ def apply_texture(src, out_dir=None, mode='FUZZY', fuzzy_thick=0.3,
     _blur = float(blur)
     if not (0.0 <= _blur <= 2.0):
         raise ValueError('blur %.2fmm out of range (0..2.0)' % _blur)
-    if not (0.05 <= float(bump_amp) <= 4.0):
-        raise ValueError('pattern depth %.2fmm out of range (0.05..4.0)'
-                         % float(bump_amp))
-    # R266 DEEP RELIEF: above 1.0mm the displaced path gets LONGER (and
-    # shorter) in places - leaving E untouched would thin the lines on
-    # stretched flanks. In deep mode (BUMPS only) every chord's E rides
-    # its real length (relative E only - on absolute-E files we stay
-    # slicer-true and SAY so in the header), the subdivision refines by
-    # field steepness so the structure resolves before the nozzle
-    # smooths it, and the wall stays CLOSED: displacement is continuous
-    # and inner walls keep following (R224). Steep flanks print as
-    # overhangs - that is physics, not a hole.
-    _deep = (mode == 'BUMPS' and float(bump_amp) > 1.0)
+    if not (0.05 <= float(bump_amp) <= (25.0 if _displace273 else 4.0)):
+        raise ValueError('pattern depth %.2fmm out of range (0.05..%s)'
+                         % (float(bump_amp),
+                            '25.0 - DELTA displacement' if _displace273
+                            else '4.0'))
+    # Deep relief refines subdivision for detail. All modes compensate E
+    # for the actual displaced chord length during the write pass.
+    _deep = (mode == 'BUMPS' and
+             (float(bump_amp) > 1.0 or _displace273))
     if not os.path.isfile(src):
         raise ValueError('source file not found: %s' % src)
 
+    from r2_job_service import sha256_file
+    def _source_revision():
+        st = os.stat(src)
+        return (st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns, st.st_ctime_ns)
+    revision = _source_revision()
+    source_hash = sha256_file(src)
+    if _source_revision() != revision:
+        raise ValueError('texture: source changed while reading; no output published')
+    _texture_motion_preflight(src, mode, tick=tick)
+
     img = None
-    if bump_pattern == 'MAP':
+    if mode == 'BUMPS' and bump_pattern == 'MAP':
         if not map_file:
             raise ValueError('PATTERN=MAP needs an image '
                              '(pick one in the SD browser, it copies to the '
@@ -2264,7 +2537,31 @@ def apply_texture(src, out_dir=None, mode='FUZZY', fuzzy_thick=0.3,
                              % (map_file, ' | '.join(_cands237)))
         # R238 (master prompt): Otsu background -> alpha, soft feathered
         # foreground (bump-mapping - layer adhesion survives)
-        img = _map_prepare(Image.open(_mp).convert('L'))
+        # Read a bounded, stable regular file before Pillow allocates pixels.
+        # Import lazily to share the active watcher's limits (also in CLI use).
+        import io
+        from r2_postproc import _read_image_bytes, _image_dimensions_checked
+        try:
+            with Image.open(io.BytesIO(_read_image_bytes(_mp))) as source_image:
+                _image_dimensions_checked(*source_image.size)
+                # MAP shares the white background used by other image tools;
+                # convert('L') alone silently discards PNG palette/alpha.
+                if source_image.format == 'PNG' and source_image.mode in ('I;16', 'I'):
+                    # Pillow's I;16 -> RGBA conversion clips most values to
+                    # white instead of scaling, and may discard tRNS. Decode
+                    # the 16-bit gray samples before applying the white ground.
+                    transparent = source_image.info.get('transparency')
+                    plane = bytes(255 if transparent is not None and v == transparent
+                                  else max(0, min(255, v >> 8))
+                                  for v in source_image.getdata())
+                    gray = Image.frombytes('L', source_image.size, plane)
+                else:
+                    rgba = source_image.convert('RGBA')
+                    background = Image.new('RGBA', rgba.size, (255, 255, 255, 255))
+                    gray = Image.alpha_composite(background, rgba).convert('L')
+                img = _map_prepare(gray)
+        except (OSError, SyntaxError, Image.DecompressionBombError) as exc:
+            raise ValueError('cannot decode MAP image: %s' % exc) from exc
         map_mode = str(map_mode).upper()
         map_pos = str(map_pos).upper()
         if map_mode not in ('TILE', 'ONCE'):
@@ -2279,14 +2576,24 @@ def apply_texture(src, out_dir=None, mode='FUZZY', fuzzy_thick=0.3,
 
     base = os.path.basename(src)
     stem = base[:-6] if base.lower().endswith('.gcode') else base
-    from r2_output_names import make_name, next_version, Output
-    _version = next_version(out_dir)
-    fname = make_name('Texture', _version, src)
+    from r2_output_names import make_name, Output
+    fname = make_name('Texture', src, name_hint=name_hint or bump_pattern)
 
     rng = random.Random(seed)
     sign = 1.0 if direction == 'OUT' else -1.0
     sig = float(bump_amp)
     dens = float(fuzzy_density) / 100.0
+
+    # Resolve material-side normals per closed contour, not by summing all
+    # loops at a Z (which conflates holes, islands and reverse windings).
+    # An open path has no unique material side: retain path-relative fallback.
+    from r2_texture_contours import contour_sides
+    import bisect
+    _normal_spans, _normal_ambiguous = contour_sides(
+        src, _parse_move, _parse_arc, _arc_points, _is_outer_wall,
+        _is_inner_wall, _TYPE, _APPLY152, tick=tick)
+    _normal_starts = [span[0] for span in _normal_spans]
+    _normal_side = 1.0
 
     # ---- R175 PASS 1: measure the geometry (streaming, no buffers) -----------
     # center: EXCLUDE_OBJECT CENTER lines if the file has them, else the
@@ -2314,14 +2621,16 @@ def apply_texture(src, out_dir=None, mode='FUZZY', fuzzy_thick=0.3,
     minz = 1e9
     maxz = -1e9
     px2 = py2 = None
+    e_track = _TextureExtrusionState()
     cur_type = ''
     cur_outer = False
     cur_inner = False       # R224 task 15: inner walls follow the embossing
-    wind_o = {}             # per-Z shoelace winding of the outer wall
-    wind_i = {}             # per-Z shoelace winding of the inner wall
-    with open(src, errors='replace') as fi:
-        for line in fi:
+    with _TextureExpandedSource(src) as fi:
+        for _read_i, line in enumerate(fi):
+            if tick and _read_i % 2048 == 0:
+                tick()
             ls = line.rstrip('\n')
+            e_delta = e_track.feed(ls)
             me = _EOD_CENTER.match(ls)
             if me:
                 centers.append((float(me.group(1)), float(me.group(2))))
@@ -2356,9 +2665,14 @@ def apply_texture(src, out_dir=None, mode='FUZZY', fuzzy_thick=0.3,
                 # G0 too: a G0 X.. Y.. sets the position the first arc
                 # of the wall starts from (lost that in the first draft -
                 # arc-only vases measured zero circumference)
-                if g[0] in ('G0', 'G1') and g[1] is not None:
-                    mpts = [(g[1], g[2] if g[2] is not None else py2)]
-                    extruding = (g[4] is not None and g[4] > _MIN_E)
+                if g[1] is not None or g[2] is not None:
+                    nx = g[1] if g[1] is not None else px2
+                    ny = g[2] if g[2] is not None else py2
+                    if nx is None or ny is None:
+                        px2, py2 = nx, ny
+                    else:
+                        mpts = [(nx, ny)]
+                    extruding = (e_delta is not None and e_delta > _MIN_E)
             else:
                 ga = _parse_arc(ls)
                 if ga is not None:
@@ -2367,14 +2681,14 @@ def apply_texture(src, out_dir=None, mode='FUZZY', fuzzy_thick=0.3,
                     if ga[1] is not None:
                         ay = ga[2] if ga[2] is not None else py2
                         if ay is not None:
-                            if px2 is not None:
+                            if px2 is not None and py2 is not None:
                                 apts = _arc_points(px2, py2, ga[1], ay,
                                                    i=ga[4], j=ga[5], rr=ga[6],
                                                    cw=(ga[0] == 'G2'))
                                 mpts = apts or [(ga[1], ay)]
                             else:
                                 mpts = [(ga[1], ay)]
-                            extruding = (ga[7] is not None and ga[7] > _MIN_E)
+                            extruding = (e_delta is not None and e_delta > _MIN_E)
             for x, y in mpts:
                 # R266 field fix (vwbus fixture): a purge line 'G1 X60 E9'
                 # carries X but NO Y - before any Y is known the point has
@@ -2393,7 +2707,7 @@ def apply_texture(src, out_dir=None, mode='FUZZY', fuzzy_thick=0.3,
                             alast_z = cur_z
                         aminz = min(aminz, cur_z)
                         amaxz = max(amaxz, cur_z)
-                    if px2 is not None:
+                    if px2 is not None and py2 is not None:
                         achord += math.hypot(x - px2, y - py2)
                 if cur_outer and extruding:
                     sx += x
@@ -2407,36 +2721,22 @@ def apply_texture(src, out_dir=None, mode='FUZZY', fuzzy_thick=0.3,
                             last_extrude_z = z_here
                         minz = min(minz, z_here)
                         maxz = max(maxz, z_here)
-                    if px2 is not None:
+                    if px2 is not None and py2 is not None:
                         chord += math.hypot(x - px2, y - py2)
-                        _zk = round(z_here, 3) if z_here is not None else -1.0
-                        wind_o[_zk] = wind_o.get(_zk, 0.0) + (px2 * y - x * py2)
-                elif cur_inner and extruding and px2 is not None:
-                    _zk = round(cur_z, 3) if cur_z is not None else -1.0
-                    wind_i[_zk] = wind_i.get(_zk, 0.0) + (px2 * y - x * py2)
                 px2, py2 = x, y
     all_is_wall = False
-    if cnt < 8 and not any_outer and acnt >= 8:
-        # no wall marker ANYWHERE (lithophanes, raw extrusion art): the
-        # whole extrusion body becomes the texture surface
+    if cnt == 0 and acnt > 0:
+        # No detectable outer-wall path: allow other extruded paths too.
+        # The user can apply this modifier to any object/source type.
         all_is_wall = True
         sx, sy, cnt = ax, ay, acnt
         chord = achord
         layers_seen = alayers
         minz, maxz = aminz, amaxz
-    if cnt < 8:
-        raise ValueError('no outer wall found in %s - the texture only '
+    if cnt == 0:
+        raise ValueError('no extruding XY path found in %s - the texture only '
                          'works on files with outer walls (or files without '
                          'any type markers at all)' % base)
-    # R224 task 15: if the slicer runs an inner loop the OPPOSITE way
-    # round (a strength option in some slicers), a naive same-value shift
-    # would push it AWAY from the outer wall - the per-layer winding
-    # comparison catches that and flips the inner displacement back.
-    flip_by_z = {}
-    for _zk, _wi in wind_i.items():
-        _wo = wind_o.get(_zk)
-        if _wo is not None and _wi and _wo and (_wo > 0) != (_wi > 0):
-            flip_by_z[_zk] = -1.0
     if centers:
         cx = sum(c[0] for c in centers) / len(centers)
         cy = sum(c[1] for c in centers) / len(centers)
@@ -2445,16 +2745,8 @@ def apply_texture(src, out_dir=None, mode='FUZZY', fuzzy_thick=0.3,
     else:
         cx, cy = sx / cnt, sy / cnt
         src_center = 'wall centroid'
-    # ---- R286 WALL-THICKNESS MEASUREMENT (Haftung / adhesion guarantee) ----
-    # Hard-contrast BUMPS patterns (rivets, zippers, sutures, deep relief)
-    # displace every outer-wall vertex in XY. Z is never touched, so the
-    # layer-to-layer Z contact holds - but a displacement LARGER than the
-    # wall thickness can push a vertex OVER the wall edge (vase mode: a
-    # continuous thin wall, no inner loop). The embossing must never exceed
-    # the wall's own thickness. This streaming pass measures the mean
-    # radial gap between the outer and inner wall (outer_radius - inner_
-    # radius). Files without an inner wall (vase mode, single-wall prints)
-    # get a conservative DEFAULT estimate instead.
+    # The radial wall estimate is informational only. It is not a minimum
+    # thickness or an adhesion guarantee for arbitrary/non-concentric parts.
     def _measure_wall_thickness():
         r_o_sum = r_o_cnt = 0.0
         r_i_sum = r_i_cnt = 0.0
@@ -2462,9 +2754,13 @@ def apply_texture(src, out_dir=None, mode='FUZZY', fuzzy_thick=0.3,
         cur_inner = False
         cur_z = None
         px = py = None
-        with open(src, errors='replace') as f:
-            for line in f:
+        e_track = _TextureExtrusionState()
+        with _TextureExpandedSource(src) as f:
+            for _read_i, line in enumerate(f):
+                if tick and _read_i % 2048 == 0:
+                    tick()
                 ls = line.rstrip('\n')
+                e_delta = e_track.feed(ls)
                 m = _TYPE.match(ls)
                 if m:
                     t = m.group(1).strip().lower()
@@ -2484,12 +2780,15 @@ def apply_texture(src, out_dir=None, mode='FUZZY', fuzzy_thick=0.3,
                 # on a separate move; M83/M82 handled by _parse_move)
                 if g[0] in ('G1', 'G0') and g[3] is not None:
                     cur_z = g[3]
-                x, y = g[1], g[2]
+                x = g[1] if g[1] is not None else px
+                y = g[2] if g[2] is not None else py
+                if g[1] is None and g[2] is None:
+                    continue
                 if x is None or y is None:
                     px, py = x, y
                     continue
                 extruding = (g[0] == 'G1' and g[4] is not None
-                             and g[4] > _MIN_E)
+                             and e_delta is not None and e_delta > _MIN_E)
                 if not extruding:
                     px, py = x, y
                     continue
@@ -2505,27 +2804,11 @@ def apply_texture(src, out_dir=None, mode='FUZZY', fuzzy_thick=0.3,
         return 0.0, r_o_cnt, 0
 
     wall_thick, w_o_cnt, w_i_cnt = _measure_wall_thickness()
-    _vase_thin = (w_i_cnt == 0)      # no inner wall = thin/single-wall (vase)
     if w_i_cnt == 0:
-        # vase mode / single-wall: no inner loop to measure against - the
-        # safe default is the classic 0.8mm line-width assumption. The
-        # direction is forced INWARD (into the material) so a displacement
-        # can never push the wall edge into open air.
-        wall_thick = 0.8
-        if direction == 'OUT' and mode == 'BUMPS':
-            direction = 'IN'
-            print('[r2_texture] R286: vase/single-wall - BUMPS direction '
-                  'forced IN (Haftung: displacement never over the wall edge)')
-    # Depth limit: the embossing never exceeds 80% of the wall thickness.
-    # The 0.15 floor keeps shallow textures usable on thick walls too.
-    _safe_amp = max(0.15, min(float(bump_amp), wall_thick * 0.8))
-    if _safe_amp < float(bump_amp):
-        print('[r2_texture] R286: bump_amp %.2fmm limited to %.2fmm '
-              '(wall thickness %.2fmm - Haftung guarantee)'
-              % (float(bump_amp), _safe_amp, wall_thick))
-        bump_amp = _safe_amp
-        sig = float(bump_amp)
-        sign = 1.0 if direction == 'OUT' else -1.0
+        wall_thick = 0.8  # rough display estimate only; no inferred direction
+    # Honor the requested amplitude and direction. Especially on single-wall
+    # and intricate geometry the operator must verify the resulting path and
+    # physical layer adhesion in a viewer and on the printer.
     # ---- R231: loop-length pre-pass ---------------------------------------
     # The arc-anchored mapping needs every wall loop's own length BEFORE the
     # emission shifts its vertices. This walk mirrors the emission's gating
@@ -2539,9 +2822,13 @@ def apply_texture(src, out_dir=None, mode='FUZZY', fuzzy_thick=0.3,
         cur_outer_l = False
         cur_inner_l = False
         px_l = py_l = None
-        with open(src, errors='replace') as f:
-            for line in f:
+        e_track = _TextureExtrusionState()
+        with _TextureExpandedSource(src) as f:
+            for _read_i, line in enumerate(f):
+                if tick and _read_i % 2048 == 0:
+                    tick()
                 ls = line.rstrip('\n')
+                e_delta = e_track.feed(ls)
                 m = _TYPE.match(ls)
                 if m:
                     cur_type_l = m.group(1).strip().lower()
@@ -2571,15 +2858,21 @@ def apply_texture(src, out_dir=None, mode='FUZZY', fuzzy_thick=0.3,
                 gated = (cur_outer_l or all_is_wall
                          or (cur_inner_l and mode == 'BUMPS'))
                 g = _parse_move(ls)
-                if g is not None and g[1] is not None:
+                if g is not None and (g[1] is not None or g[2] is not None):
+                    if g[1] is None or g[2] is None:
+                        if cur_len > 0.0:
+                            lens.append(cur_len); cur_len = 0.0; ang_acc = 0.0
+                        px_l = g[1] if g[1] is not None else px_l
+                        py_l = g[2] if g[2] is not None else py_l
+                        continue
                     if (g[0] == 'G1' and gated and g[4] is not None
-                            and g[4] > _MIN_E and g[2] is not None):
+                            and e_delta is not None and e_delta > _MIN_E and g[2] is not None):
                         if (g[3] is not None and cur_len > 0.0
                                 and abs(ang_acc) >= 2.0 * math.pi - 1e-3):
                             lens.append(cur_len)
                             cur_len = 0.0
                             ang_acc = 0.0
-                        if px_l is not None:
+                        if px_l is not None and py_l is not None:
                             cur_len += math.hypot(g[1] - px_l, g[2] - py_l)
                             _da = (math.atan2(g[2] - cy, g[1] - cx)
                                    - math.atan2(py_l - cy, px_l - cx)
@@ -2596,7 +2889,7 @@ def apply_texture(src, out_dir=None, mode='FUZZY', fuzzy_thick=0.3,
                 ga = _parse_arc(ls)
                 if (ga is not None and ga[1] is not None
                         and px_l is not None and py_l is not None):
-                    if (gated and ga[7] is not None and ga[7] > _MIN_E):
+                    if (gated and e_delta is not None and e_delta > _MIN_E):
                         pts = _arc_points(px_l, py_l, ga[1], ga[2], ga[4],
                                           ga[5], ga[6], cw=(ga[0] == 'G2'))
                         if pts:
@@ -2671,7 +2964,7 @@ def apply_texture(src, out_dir=None, mode='FUZZY', fuzzy_thick=0.3,
                            map_pos=str(map_pos).upper(),
                            map_frac=map_frac,
                            ar=(eff_zsize / eff_size) if eff_size > 0 else 1.0)
-    pattern_fn = pats[bump_pattern]
+    pattern_fn = pats.get(bump_pattern, pats['GRID'])
 
     # ---- R290: per-object object-tag regexes ------------------------------
     _EOD_DEF = re.compile(
@@ -2707,12 +3000,21 @@ def apply_texture(src, out_dir=None, mode='FUZZY', fuzzy_thick=0.3,
                     'aminz': 1e9, 'amaxz': -1e9, 'alayers': 0, 'alast_z': None}
 
         cur_obj = None
+        global_x = global_y = None
+        e_track = _TextureExtrusionState()
         g_type = ''
         g_outer = False
         g_inner = False
-        with open(src, errors='replace') as f:
-            for line in f:
+        with _TextureExpandedSource(src) as f:
+            for _read_i, line in enumerate(f):
+                if tick and _read_i % 2048 == 0:
+                    tick()
                 ls = line.rstrip('\n')
+                modal_xy = _parse_move(ls) or _parse_arc(ls)
+                if modal_xy:
+                    global_x = modal_xy[1] if modal_xy[1] is not None else global_x
+                    global_y = modal_xy[2] if modal_xy[2] is not None else global_y
+                e_delta = e_track.feed(ls)
                 m = _TYPE.match(ls)
                 if m:
                     g_type = m.group(1).strip().lower()
@@ -2759,6 +3061,7 @@ def apply_texture(src, out_dir=None, mode='FUZZY', fuzzy_thick=0.3,
                     if cur_obj not in ostats:
                         ostats[cur_obj] = _new(); order.append(cur_obj)
                     st = ostats[cur_obj]
+                    st['px'], st['py'] = global_x, global_y
                     st['cur_type'] = g_type
                     st['cur_outer'] = g_outer
                     st['cur_inner'] = g_inner
@@ -2789,9 +3092,14 @@ def apply_texture(src, out_dir=None, mode='FUZZY', fuzzy_thick=0.3,
                 if g is not None:
                     if g[3] is not None:
                         cz = g[3]
-                    if g[0] in ('G0', 'G1') and g[1] is not None:
-                        mpts = [(g[1], g[2] if g[2] is not None else st['py'])]
-                        extruding = (g[4] is not None and g[4] > _MIN_E)
+                    if g[1] is not None or g[2] is not None:
+                        nx = g[1] if g[1] is not None else st['px']
+                        ny = g[2] if g[2] is not None else st['py']
+                        if nx is None or ny is None:
+                            st['px'], st['py'] = nx, ny
+                        else:
+                            mpts = [(nx, ny)]
+                        extruding = (e_delta is not None and e_delta > _MIN_E)
                 else:
                     ga = _parse_arc(ls)
                     if ga is not None:
@@ -2800,7 +3108,7 @@ def apply_texture(src, out_dir=None, mode='FUZZY', fuzzy_thick=0.3,
                         if ga[1] is not None:
                             ay = ga[2] if ga[2] is not None else st['py']
                             if ay is not None:
-                                if st['px'] is not None:
+                                if st['px'] is not None and st['py'] is not None:
                                     apts = _arc_points(st['px'], st['py'],
                                                         ga[1], ay, i=ga[4],
                                                         j=ga[5], rr=ga[6],
@@ -2808,8 +3116,7 @@ def apply_texture(src, out_dir=None, mode='FUZZY', fuzzy_thick=0.3,
                                     mpts = apts or [(ga[1], ay)]
                                 else:
                                     mpts = [(ga[1], ay)]
-                                extruding = (ga[7] is not None
-                                             and ga[7] > _MIN_E)
+                                extruding = (e_delta is not None and e_delta > _MIN_E)
                 for x, y in mpts:
                     if y is None:
                         continue
@@ -2821,7 +3128,7 @@ def apply_texture(src, out_dir=None, mode='FUZZY', fuzzy_thick=0.3,
                                 st['alayers'] += 1; st['alast_z'] = cz
                             st['aminz'] = min(st['aminz'], cz)
                             st['amaxz'] = max(st['amaxz'], cz)
-                        if st['px'] is not None:
+                        if st['px'] is not None and st['py'] is not None:
                             st['achord'] += math.hypot(x - st['px'], y - st['py'])
                     _gated_obj = (st['cur_outer']
                                   or (st['cur_inner'] and mode == 'BUMPS'))
@@ -2833,7 +3140,7 @@ def apply_texture(src, out_dir=None, mode='FUZZY', fuzzy_thick=0.3,
                                 st['layers'] += 1; st['last_z'] = cz
                             st['minz'] = min(st['minz'], cz)
                             st['maxz'] = max(st['maxz'], cz)
-                        if st['px'] is not None:
+                        if st['px'] is not None and st['py'] is not None:
                             st['chord'] += math.hypot(x - st['px'], y - st['py'])
                     if _gated_obj and extruding:
                         if (cz is not None and st['cur_len'] > 0.0
@@ -2841,7 +3148,7 @@ def apply_texture(src, out_dir=None, mode='FUZZY', fuzzy_thick=0.3,
                             st['loops'].append(st['cur_len'])
                             st['cur_len'] = 0.0
                             st['ang'] = 0.0
-                        if st['px'] is not None:
+                        if st['px'] is not None and st['py'] is not None:
                             st['cur_len'] += math.hypot(x - st['px'], y - st['py'])
                             _ocx, _ocy = obj_defs.get(cur_obj, (None, None))
                             if _ocx is None:
@@ -2862,7 +3169,8 @@ def apply_texture(src, out_dir=None, mode='FUZZY', fuzzy_thick=0.3,
             if st['cur_len'] > 0.0:
                 st['loops'].append(st['cur_len'])
                 st['cur_len'] = 0.0
-            if st['cnt'] < 8 and not st['any_outer'] and st['acnt'] >= 8:
+            object_fallback = st['cnt'] == 0 and st['acnt'] > 0
+            if object_fallback:
                 # no wall marker in this object: lithophane-style - the
                 # whole extrusion body is the texture surface (mirrors the
                 # global all_is_wall rule)
@@ -2871,7 +3179,7 @@ def apply_texture(src, out_dir=None, mode='FUZZY', fuzzy_thick=0.3,
                 st['layers'] = st['alayers']
                 st['minz'], st['maxz'] = st['aminz'], st['amaxz']
                 st['any_outer'] = True
-            if st['cnt'] < 8:
+            if st['cnt'] == 0:
                 continue   # object has no wall geometry: skip (no texture)
             if st['loops'] and len(st['loops']) > 1:
                 _ll = sorted(l for l in st['loops'] if l > 1.0)
@@ -2895,7 +3203,7 @@ def apply_texture(src, out_dir=None, mode='FUZZY', fuzzy_thick=0.3,
                                    map_pos=str(map_pos).upper(),
                                    map_frac=map_frac,
                                    ar=(_eff_z / _eff_s) if _eff_s > 0 else 1.0)
-            _pf = _pats[bump_pattern]
+            _pf = _pats.get(bump_pattern, _pats['GRID'])
             _m238 = 0
             _tilt = PATTERN_TILT.get(bump_pattern, 2.0)
             if _tilt > 0.0 and circum > 0 and h > 0:
@@ -2906,7 +3214,7 @@ def apply_texture(src, out_dir=None, mode='FUZZY', fuzzy_thick=0.3,
                 'n': _nn, 'k': _kk, 'm238': _m238,
                 'eff_size': _eff_s, 'eff_zsize': _eff_z,
                 'loops': st['loops'], 'wall_thick': wall_thick,
-                'pattern_fn': _pf}))
+                'pattern_fn': _pf, 'all_is_wall': object_fallback}))
         return out
 
     obj_ctx = _scan_objects()
@@ -2925,7 +3233,19 @@ def apply_texture(src, out_dir=None, mode='FUZZY', fuzzy_thick=0.3,
            'n': n, 'k': k, 'm238': m238, 'eff_size': eff_size,
            'eff_zsize': eff_zsize, 'loops': loops231,
            'multi': len(obj_ctx) > 1, 'wall_thick': wall_thick,
-           'pattern_fn': pattern_fn}
+           'pattern_fn': pattern_fn, 'all_is_wall': all_is_wall}
+
+    def spatial_field(x, y, z):
+        """Periodic three-plane material field, identical at shared XYZ points."""
+        f=cur['pattern_fn']
+        # Physical periods stay meaningful even on a very thin object; its
+        # measured height is not a usable wavelength for a planar top.
+        a=max(.1,float(bump_scale)*cur['k'])
+        b=max(.1,float(zsize)*cur['n'])
+        x-=cur['cx'];y-=cur['cy'];z-=cur['minz']
+        vals=(f((x/a)%1.0,(y/b)%1.0), f((y/a)%1.0,(z/b)%1.0),
+              f((z/a)%1.0,(x/b)%1.0))
+        return max(-1.0,min(1.0,sum(vals)/3.0))
 
     def pattern(x, y, z, s_arc=None):
         """R175: cylinder coordinates around the OBJECT -> seamless.
@@ -2935,6 +3255,8 @@ def apply_texture(src, out_dir=None, mode='FUZZY', fuzzy_thick=0.3,
         concave sections (vase notches) instead of stretching.
         R290: reads the ACTIVE object context `cur`, so each object is
         projected with its own center/height/circumference."""
+        if top_surface and not bump_pattern.startswith('SEAM_'):
+            return spatial_field(x,y,z)
         _cx = cur['cx']; _cy = cur['cy']; _minz = cur['minz']
         _height = cur['height']; _n = cur['n']; _k = cur['k']
         _m238 = cur['m238']
@@ -2971,13 +3293,26 @@ def apply_texture(src, out_dir=None, mode='FUZZY', fuzzy_thick=0.3,
                     _wacc += _w
             if _wacc > 0.0:
                 v = _acc / _wacc
-        return v
+        # DEPTH is a bound on requested displacement, even for a pattern
+        # whose raw analytic combination exceeds its nominal [-1, 1] range.
+        # Clipping is continuous and therefore does not introduce a seam.
+        return max(-1.0, min(1.0, v))
 
+    if _displace273 and bump_pattern != 'MAP' and not top_surface:
+        # 26.37 DISPLACE: Z-kohaerent - dasselbe Muster in jeder Schicht
+        # = vertikale Rippen/Rinnen, stehen immer auf der Schicht darunter
+        # (keine schwebenden Pfade, keine Ueberhaenge, keine Luftluecken).
+        # MAP behaelt Z (Bildplatzierung TOP/CENTER/BOTTOM braucht es -
+        # dort gilt die Ueberhang-Physik des Bildes, siehe Header).
+        _patz273 = pattern
+        def pattern(x, y, z, s_arc=None, _p=_patz273):
+            return _p(x, y, 0.0, s_arc)
     stats = {'moves': 0, 'shifted': 0, 'clamped': 0, 'layers': 0, 'arcs': 0,
              'inner_shifted': 0, 'm204_scrub': 0, 'e_riden': 0,
              'merged_segments': 0}
     cur_type = ''
     cur_outer = False       # R152: alias-normalized outer-wall check
+    cur_top = False
     cur_inner = False       # R224 task 15: BUMPS lets inner walls follow
     t0 = time.time()
     # px/py = None until the first move is seen: a vertex with no known
@@ -2991,7 +3326,15 @@ def apply_texture(src, out_dir=None, mode='FUZZY', fuzzy_thick=0.3,
     # arc's extrusion (relative: distributed by chord length; absolute:
     # interpolated from the last E to the arc's end value)
     e_rel = False
+    _xyz_abs = True
+    _extruder_abs = True
     last_e = 0.0
+    _top_written_z = None
+    _top_first_z = None
+    _modal_feed = None
+    _top_depth = min(0.12, max(0.01, float(bump_amp)*0.25))
+    from r2_transform_safety import RetractionBalance
+    retract_balance = RetractionBalance()
     # R266 deep relief: _sh_out = the position the LAST _shift_txt call
     # actually WROTE (rounded, clamped); _wr = the last position written
     # to the file at all (shifted wall moves and untouched travels both
@@ -3059,7 +3402,12 @@ def apply_texture(src, out_dir=None, mode='FUZZY', fuzzy_thick=0.3,
         if _L231 is None or _st231['anchor'] is None:
             _st231['fb'] += 1
             return None
-        return (_st231['anchor'] + (_st231['arc'] + ln) / _L231) % 1.0
+        # Seam textures are positioned at the actual loop start, not the
+        # global cylinder angle (and not at a repeating Z height).
+        phase = (_st231['arc'] + ln) / _L231
+        if bump_pattern.startswith('SEAM_'):
+            return phase % 1.0
+        return (_st231['anchor'] + phase) % 1.0
 
     def _shift_txt(txt, x, y, z, inner=False, s_arc=None):
         """R91 displacement on ONE move line -> possibly shifted text.
@@ -3079,8 +3427,9 @@ def apply_texture(src, out_dir=None, mode='FUZZY', fuzzy_thick=0.3,
         if ln <= 0.01:
             _sh_out[0], _sh_out[1] = x, y
             return txt
-        # left-hand normal of the move direction (consistent sign)
-        ox, oy = -dy / ln, dx / ln
+        # Right normal, oriented by the classified contour/material side.
+        # An unclassified open path falls back to the right side of travel.
+        ox, oy = _normal_side * dy / ln, -_normal_side * dx / ln
         nx = ny = 0.0
         if mode == 'FUZZY':
             if rng.random() <= dens:
@@ -3107,11 +3456,6 @@ def apply_texture(src, out_dir=None, mode='FUZZY', fuzzy_thick=0.3,
                 # (inner printed first) -> classic angle fraction below.
                 s_arc = _sout_get231(zz, x, y)
             amp = pattern(x, y, zz, s_arc=s_arc) * sig * sign
-            if inner:
-                # same angle -> same pattern value as the outer wall:
-                # the stack moves as one, contact kept. The flip realigns
-                # opposite-running inner loops (see flip_by_z above).
-                amp *= flip_by_z.get(round(zz, 3), 1.0)
             nx = ox * amp
             ny = oy * amp
         if nx or ny:
@@ -3130,92 +3474,11 @@ def apply_texture(src, out_dir=None, mode='FUZZY', fuzzy_thick=0.3,
             _sh_out[0], _sh_out[1] = x, y
         return txt
 
-    # R286 MCU-OPTIMIZATION: a buffered writer that merges consecutive
-    # collinear G1 moves into one move. On long straight walls the slicer
-    # emits many short chords; merging them cuts the MCU command count
-    # without changing the geometry (same endpoint, same total E).
-    _G1_RE = re.compile(r'^G1\s+X([\d.\-]+)\s+Y([\d.\-]+)(?:\s+Z([\d.\-]+))?(?:\s+E([\d.\-]+))?(?:\s+F([\d.]+))?\s*(;.*)?$')
-    _G1_RE_local = _G1_RE
-    class _MergeWriter(object):
-        def __init__(self, fh):
-            self._fh = fh
-            self._G1_RE = _G1_RE_local
-            self._pend = None   # buffered G1 dict
-            self._prev_xy = None
-        def _flush_pend(self):
-            if self._pend is not None:
-                self._fh.write(self._pend['raw'] + '\n')
-                self._prev_xy = (self._pend['x1'], self._pend['y1'])
-                self._pend = None
-        def write(self, text):
-            line = text.rstrip('\n')
-            m = self._G1_RE.match(line)
-            if m:
-                x1 = float(m.group(1)); y1 = float(m.group(2))
-                has_z = m.group(3) is not None
-                z1 = float(m.group(3)) if has_z else None
-                has_e = m.group(4) is not None
-                e1 = float(m.group(4)) if has_e else 0.0
-                has_f = m.group(5) is not None
-                feed = float(m.group(5)) if has_f else (self._pend['feed'] if self._pend else 0.0)
-                cmt = m.group(6)
-                if self._pend is not None:
-                    p = self._pend
-                    dx = x1 - p['x1']; dy = y1 - p['y1']
-                    ldx, ldy = p['dx'], p['dy']
-                    len0 = math.hypot(ldx, ldy); len1 = math.hypot(dx, dy)
-                    same_z = (not has_z and not p['has_z']) or (
-                        has_z and p['has_z'] and abs(z1 - p['z1']) < 1e-6)
-                    if (len0 > 1e-6 and len1 > 1e-6
-                            and same_z
-                            and has_e == p['has_e']
-                            and abs(feed - p['feed']) < 1e-6
-                            and abs(dx * ldy - dy * ldx) / (len0 * len1) < 1e-4
-                            and (dx * ldx + dy * ldy) > 0):
-                        comb_e = (p['e1'] + e1) if (has_e and e_rel) else e1
-                        comb_f_str = p['f_str'] or m.group(5)
-                        comb_cmt = cmt or p['cmt']
-                        nl = 'G1 X%.3f Y%.3f' % (x1, y1)
-                        if has_z:
-                            nl += ' Z%.3f' % z1
-                        if has_e:
-                            nl += ' E%.5f' % comb_e
-                        if comb_f_str:
-                            nl += ' F%s' % comb_f_str
-                        if comb_cmt:
-                            nl += ' ' + comb_cmt
-                        p['raw'] = nl
-                        p['x1'], p['y1'] = x1, y1
-                        p['e1'] = comb_e
-                        p['f_str'] = comb_f_str
-                        p['cmt'] = comb_cmt
-                        p['dx'] = x1 - p['x0']
-                        p['dy'] = y1 - p['y0']
-                        stats['merged_segments'] = stats.get('merged_segments', 0) + 1
-                        return
-                    self._flush_pend()
-                x0, y0 = self._prev_xy if self._prev_xy is not None else (x1, y1)
-                self._pend = {
-                    'raw': line, 'x0': x0, 'y0': y0, 'x1': x1, 'y1': y1,
-                    'has_z': has_z, 'z1': z1, 'has_e': has_e, 'e1': e1,
-                    'feed': feed, 'f_str': m.group(5), 'cmt': cmt,
-                    'dx': x1 - x0, 'dy': y1 - y0,
-                }
-            else:
-                self._flush_pend()
-                if line.startswith('G0 '):
-                    mg0 = _parse_move(line)
-                    if mg0 and mg0[1] is not None and mg0[2] is not None:
-                        self._prev_xy = (mg0[1], mg0[2])
-                self._fh.write(line + '\n')
-        def flush(self):
-            self._flush_pend()
-            self._fh.flush()
-
     with Output(out_dir, fname) as _output:
         out = _output.path
-        with open(src, errors='replace') as fi, open(out, 'w') as _fo_raw:
-            fo = _MergeWriter(_fo_raw) if mode == 'BUMPS' else _fo_raw
+        with _TextureExpandedSource(src) as fi, open(out, 'w') as _fo_raw:
+            merge = _TextureMergeWriter(_fo_raw, lambda: e_rel, stats) if mode == 'BUMPS' else _fo_raw
+            fo = _ExtrusionOffsetWriter(merge, lambda: e_rel)
             fo.write('; %s applied to %s: mode %s%s\n' % (
                 TAG, base, mode,
                 ' thick %.2f density %.0f%%' % (float(fuzzy_thick),
@@ -3231,35 +3494,40 @@ def apply_texture(src, out_dir=None, mode='FUZZY', fuzzy_thick=0.3,
             fo.write('; center from %s at %.1f,%.1f - object height %.1fmm, '
                      'mean circumference %.1fmm, seed %d\n'
                      % (src_center, cx, cy, height, circum, int(seed)))
-            if _deep and e_rel:
-                fo.write('; fuzzy scatters / bumps displace ONLY outer-wall '
-                         'vertices - tags, features, Z stay untouched; R266: '
-                         'chord E follows the displaced length (totals kept)\n')
-            else:
-                fo.write('; fuzzy scatters / bumps displace ONLY outer-wall '
-                         'vertices - tags, features, E and Z stay untouched\n')
+            fo.write('; displaced paths: E follows written XY chord lengths; '
+                     'explicit retract recovery is unchanged\n')
             fo.write('; R95: G2/G3 outer-wall arcs are flattened into textured '
                      'chords (arc-fitted files get a seamless all-around texture)\n')
             fo.write('; R231 arc-anchored: %d wall loop(s) measured - every '
                      'pattern cell keeps its physical size, walls that run '
                      'inward (notches, cut-outs) carry the structure too\n'
                      % len(loops231))
-            if mode == 'BUMPS' and wind_i:
-                fo.write('; R224: inner walls follow the embossing - they no '
-                         'longer cap the valleys (invisible behind the surface) '
-                         'and keep wall contact\n')
+            if mode == 'BUMPS':
+                fo.write('; R2 contour normals: %d classified loops; %d ambiguous/open paths use path-relative fallback; inspect preview\n'
+                         % (len(_normal_spans), _normal_ambiguous))
             if all_is_wall:
-                fo.write('; R175 fallback: no wall markers in this file - the '
-                         'texture runs on ALL extrusion paths (lithophane mode)\n')
+                fo.write('; R175 fallback: no printable outer-wall path detected - '
+                         'texture runs on ALL extrusion paths\n')
             if _deep:
-                fo.write('; R266 DEEP RELIEF: depth %.2fmm - on relative-E '
-                         'sections every chord E rides its real length '
-                         '(totals kept), steep flanks are subdivided; '
-                         'absolute-E sections stay slicer-true\n'
-                         % float(bump_amp))
+                fo.write('; R266/26.37 DEEP RELIEF: depth %.2fmm - every '
+                         'chord E rides its real length (relative AND '
+                         'absolute E, flow convention - totals can change), '
+                         'steep flanks subdivided%s\n'
+                         % (float(bump_amp),
+                            '; DISPLACE: Z-coherent vertical relief (layer '
+                            'on layer; check printability)' if (_displace273
+                            and bump_pattern != 'MAP') else ''))
+            if top_surface:
+                fo.write('; R2-TEXTURE top relief: nonplanar, max %.3fmm; verify clearance and later layers\n' % _top_depth)
             _led240 = [0, 0]                # R240: [bytes seen, lines seen]
             _led240_sz = max(1, os.path.getsize(src))
-            for line in fi:
+            for _source_line, line in enumerate(fi):
+                _span_i = bisect.bisect_right(_normal_starts, _source_line) - 1
+                _normal_side = (_normal_spans[_span_i][2]
+                                if _span_i >= 0 and _source_line <= _normal_spans[_span_i][1]
+                                else 1.0)
+                if tick and _source_line % 2048 == 0:
+                    tick()
                 # R240: progress tracking for this texture job (best effort)
                 if progress is not None:
                     _led240[0] += len(line)
@@ -3303,7 +3571,8 @@ def apply_texture(src, out_dir=None, mode='FUZZY', fuzzy_thick=0.3,
                             _st231['len'] = None
                             _st231['z'] = None
                             _sout231.clear()
-                            px = py = None
+                            # Position remains modal across object tags.
+
                 _r240 = _M204SET_SCRUB.sub(
                     r'\1M204 S\2', _M204_SCRUB.sub(r'\1M204\2', line))
                 if _r240 != line:
@@ -3315,6 +3584,7 @@ def apply_texture(src, out_dir=None, mode='FUZZY', fuzzy_thick=0.3,
                     cur_type = m.group(1).strip().lower()
                     cur_outer = _is_outer_wall(cur_type)
                     cur_inner = _is_inner_wall(cur_type)
+                    cur_top = _is_top_surface(cur_type)
                     _loop_close231()      # R231: a type switch ends the loop
                     fo.write(ls + '\n')
                     continue
@@ -3323,6 +3593,7 @@ def apply_texture(src, out_dir=None, mode='FUZZY', fuzzy_thick=0.3,
                     cur_type = _ma152.group(1).strip().lower()
                     cur_outer = _is_outer_wall(cur_type)
                     cur_inner = _is_inner_wall(cur_type)
+                    cur_top = _is_top_surface(cur_type)
                     _loop_close231()      # R231: a type switch ends the loop
                 if ls.startswith(';LAYER_CHANGE') or ls.strip() == 'LAYER_MARK':
                     if ls.startswith(';LAYER_CHANGE'):
@@ -3335,7 +3606,12 @@ def apply_texture(src, out_dir=None, mode='FUZZY', fuzzy_thick=0.3,
                 else:
                     _me266 = _EMODE.match(ls.split(';', 1)[0].strip())
                     if _me266:
-                        e_rel = _me266.group(1) in ('G91', 'M83')
+                        _mode = _me266.group(1)
+                        if _mode in ('G90', 'G91'):
+                            _xyz_abs = (_mode == 'G90')
+                        else:
+                            _extruder_abs = (_mode == 'M82')
+                        e_rel = not _xyz_abs or not _extruder_abs
                 g = _parse_move(ls)
                 # R287 FIX: preserve _prev_z_e BEFORE updating cur_z_e so subdivided
                 # spiral-vase edges interpolate Z smoothly from _prev_z_e -> z instead
@@ -3343,9 +3619,122 @@ def apply_texture(src, out_dir=None, mode='FUZZY', fuzzy_thick=0.3,
                 _prev_z_e = cur_z_e
                 if g is not None and g[3] is not None:
                     cur_z_e = g[3]           # R186: emission-pass Z tracking
-                if (g and g[0] == 'G1' and (cur_outer or all_is_wall
+                # Optional non-planar top relief, using the same XYZ material
+                # field as the wall. Source Z remains tracked independently;
+                # travel moves are lifted before crossing the freshly raised
+                # paths and the source plane is restored before other extrusion.
+                ga_top = _parse_arc(ls) if top_surface else None
+                if top_surface and (g or ga_top):
+                    _original_feed = _tok(ls.split(';',1)[0], 'F')
+                    if _original_feed is not None:
+                        _modal_feed = _original_feed
+                _top_e = (g[4] if g else (ga_top[7] if ga_top else None))
+                _top_delta = (_top_e if e_rel else _top_e-last_e) if _top_e is not None else None
+                _top_candidate = (top_surface and cur_top and _top_delta is not None
+                                  and _top_delta > _MIN_E and px is not None and py is not None
+                                  and ((g and g[0]=='G1' and g[1] is not None and g[2] is not None)
+                                       or (ga_top and ga_top[1] is not None and ga_top[2] is not None)))
+                if top_surface and cur_top and _top_delta is not None and _top_delta > _MIN_E and (g or ga_top) and not _top_candidate:
+                    raise ValueError('texture top: extrusion without explicit XY or unsupported motion')
+                if top_surface and _top_first_z is not None and _top_delta is not None and _top_delta > _MIN_E and cur_z_e is not None and cur_z_e > _top_first_z + .001:
+                    raise ValueError('texture top: later higher extrusion may collide with relief; no output published')
+                if _top_candidate:
+                    if _modal_feed is None:
+                        raise ValueError('texture top: unknown modal feed rate')
+                    _base0 = _prev_z_e
+                    _target_z = g[3] if g else ga_top[3]
+                    if _base0 is None:
+                        raise ValueError('texture top: source Z is unknown; no output published')
+                    _base1 = _base0 if _target_z is None else _target_z
+                    if abs(_base1-_base0)>.001:
+                        raise ValueError('texture top: sloped source extrusion unsupported')
+                    if _top_first_z is None:
+                        _top_first_z = _base0
+                    _endx,_endy = (g[1],g[2]) if g else (ga_top[1],ga_top[2])
+                    if ga_top:
+                        _ends = _arc_points(px,py,_endx,_endy,ga_top[4],ga_top[5],ga_top[6],cw=ga_top[0]=='G2')
+                        if not _ends:
+                            raise ValueError('texture top: unresolved arc; no output published')
+                    else:
+                        _ends = [(_endx,_endy)]
+                    _poly=[(px,py)]+_ends
+                    _length=sum(math.dist(a,b) for a,b in zip(_poly,_poly[1:]))
+                    if _length < 1e-8:
+                        raise ValueError('texture top: zero-length extrusion; no output published')
+                    def _top_height(x,y,z):
+                        field=spatial_field(x,y,z)
+                        return z+_top_depth*(field*sign+1.0)*.5
+                    _start_h=_top_height(px,py,_base0)
+                    # A preceding displaced wall can end away from the source
+                    # point. Approach the unmodified hatch start at clearance,
+                    # never draw a diagonal extrusion from that shifted wall.
+                    if None not in _wr and math.hypot(_wr[0]-px,_wr[1]-py)>.001:
+                        fo.write('G0 Z%.3f F300 ; R2-TEXTURE top approach clearance\n'%(_base0+_top_depth+.20))
+                        fo.write('G0 X%.3f Y%.3f F%g ; R2-TEXTURE top approach\n'%(px,py,_modal_feed))
+                        _top_written_z=None
+                        _wr[0],_wr[1]=px,py
+                    if _top_written_z is None or abs(_top_written_z-_start_h)>.0005:
+                        fo.write('G0 Z%.3f F300 ; R2-TEXTURE top start\n'%_start_h)
+                        fo.write('G1 F%g ; R2-TEXTURE restore feed\n'%_modal_feed)
+                    _written=round(_start_h,3);_travel=0.0;_tot=0.0;_rounded=0.0
+                    _feed_txt=_tok(ls.split(';',1)[0],'F')
+                    _comment=ls.partition(';')[2]
+                    for _edge,(_a,_b) in enumerate(zip(_poly,_poly[1:])):
+                        _edge_len=math.dist(_a,_b)
+                        _steps=max(1,int(math.ceil(_edge_len/1.0)))
+                        if _steps > 4096:
+                            raise ValueError('texture top: path requires too many segments')
+                        for _j in range(1,_steps+1):
+                            _f=_j/float(_steps);_x=_a[0]+(_b[0]-_a[0])*_f;_y=_a[1]+(_b[1]-_a[1])*_f
+                            _progress=(_travel+_edge_len*_f)/_length
+                            _nomz=_base0+(_base1-_base0)*_progress
+                            _zout=round(_top_height(_x,_y,_nomz),3)
+                            _seg=_edge_len/_steps
+                            _ratio=math.hypot(_seg,_zout-_written)/_seg if _seg>1e-9 else 1.0
+                            _tot+=retract_balance.scale(_top_delta*(_seg/_length),_ratio)
+                            if e_rel:
+                                _e=round(_tot,5)-_rounded;_rounded+=_e
+                            else:
+                                _e=last_e+_tot
+                            _out='G1 X%.3f Y%.3f Z%.3f E%.5f'%(_x,_y,_zout,_e)
+                            if _feed_txt is not None:_out+=' F%g'%_feed_txt
+                            if _comment and _edge==len(_poly)-2 and _j==_steps:_out+=' ;'+_comment
+                            fo.write(_out+'\n');_written=_zout
+                        _travel+=_edge_len
+                    fo.record(_top_delta,_tot)
+                    last_e = last_e+_top_e if e_rel else _top_e
+                    px,py=_endx,_endy;_wr[0],_wr[1]=_endx,_endy
+                    cur_z_e=_base1;_top_written_z=_written
+                    stats['top_moves']=stats.get('top_moves',0)+1
+                    continue
+                if top_surface and _top_written_z is not None and (g or ga_top):
+                    _move=g or ga_top
+                    _source_z=_move[3]
+                    _xy=(_move[1] is not None or _move[2] is not None)
+                    # Before travel or retract, keep the nozzle above relief;
+                    # before ordinary extrusion restore the source's Z plane.
+                    if _xy and _source_z is not None and (_top_delta is None or _top_delta <= _MIN_E):
+                        raise ValueError('texture top: combined XYZ travel after relief unsupported')
+                    if _xy and (_top_delta is None or _top_delta <= _MIN_E):
+                        _safe=(_prev_z_e if _prev_z_e is not None else cur_z_e)+_top_depth+.20
+                        if _safe>_top_written_z+.0005:
+                            fo.write('G0 Z%.3f F300 ; R2-TEXTURE top clearance\n'%_safe)
+                            fo.write('G1 F%g ; R2-TEXTURE restore feed\n'%_modal_feed)
+                            _top_written_z=round(_safe,3)
+                    elif _top_delta is not None and _top_delta>_MIN_E:
+                        if _prev_z_e is not None:
+                            fo.write('G0 Z%.3f F300 ; R2-TEXTURE restore source plane\n'%_prev_z_e)
+                            fo.write('G1 F%g ; R2-TEXTURE restore feed\n'%_modal_feed)
+                        _top_written_z=None
+                    if _source_z is not None:
+                        # A source Z-only hop changes the physical nozzle
+                        # height, not the fact that relief lies below it.
+                        # Keep tracking it so the next XY travel is raised
+                        # when the original hop was too small.
+                        _top_written_z=_source_z
+                if (g and g[0] == 'G1' and (cur_outer or (cur['all_is_wall'] if _active_obj_name[0] is not None else all_is_wall)
                                             or (cur_inner and mode == 'BUMPS'))
-                        and g[4] is not None and g[4] > _MIN_E
+                        and g[4] is not None and (g[4] if e_rel else g[4] - last_e) > _MIN_E
                         and g[1] is not None and g[2] is not None):
                     x, y = g[1], g[2]
                     z = g[3]
@@ -3376,7 +3765,7 @@ def apply_texture(src, out_dir=None, mode='FUZZY', fuzzy_thick=0.3,
                     _e0 = last_e
                     _edelta = (g[4] if e_rel else g[4] - _e0)
                     _acc_e = 0.0
-                    _tgt_e = 0.0 if (_deep and e_rel) else g[4]
+                    _tgt_e = 0.0
                     _feed = _tok(ls.split(';', 1)[0], 'F')
                     for _part in range(1, _parts + 1):
                         _f = _part / float(_parts)
@@ -3388,9 +3777,7 @@ def apply_texture(src, out_dir=None, mode='FUZZY', fuzzy_thick=0.3,
                         _sar231 = _s231(_qx, _qy, _zz_sub, _seglen)
                         if cur_outer:
                             _sout_put231(_zz_sub, _qx, _qy, _sar231)
-                        # R266: displace FIRST, then let E ride the written
-                        # chord length (relative E + deep mode only - every
-                        # other file keeps the exact legacy numbers)
+                        # E follows each written chord, after explicit retract recovery.
                         if _part == _parts:
                             _outtxt = _shift_txt(ls, _qx, _qy, _qz,
                                 inner=(cur_inner and not cur_outer
@@ -3410,46 +3797,47 @@ def apply_texture(src, out_dir=None, mode='FUZZY', fuzzy_thick=0.3,
                                 inner=(cur_inner and not cur_outer
                                        and mode == 'BUMPS'), s_arc=_sar231)
                         _f266 = 1.0
-                        if _deep and e_rel:
-                            _lnew266 = (
-                                math.hypot(_sh_out[0] - _wr[0],
-                                           _sh_out[1] - _wr[1])
-                                if _wr[0] is not None else _seglen)
-                            _f266 = (max(0.1, min(8.0, _lnew266 / _seglen))
-                                     if _seglen > 1e-9 else 1.0)
-                            if _f266 > 1.8 or _f266 < 0.45:
-                                stats['steep'] = stats.get('steep', 0) + 1
-                            _tgt_e += _edelta * _f266 / _parts
-                            stats['e_riden'] += 1
+                        _lnew266 = (
+                            math.hypot(_sh_out[0] - _wr[0],
+                                       _sh_out[1] - _wr[1])
+                            if _wr[0] is not None else _seglen)
+                        _f266 = ((_lnew266 / _seglen)
+                                 if _seglen > 1e-9 else 1.0)
+                        if _f266 > 1.8 or _f266 < 0.45:
+                            stats['steep'] = stats.get('steep', 0) + 1
+                        _tgt_e += retract_balance.scale(_edelta / _parts, _f266)
+                        stats['e_riden'] += 1
                         _wr[0], _wr[1] = _sh_out[0], _sh_out[1]
                         if e_rel:
-                            if _part == _parts:
-                                _qe = max(0.0, round(_tgt_e, 5) - _acc_e)
-                            else:
-                                _qe = round(_edelta * _f266 / _parts, 5)
-                                _acc_e += _qe
+                            _qe = max(0.0, round(_tgt_e, 5) - _acc_e)
+                            _acc_e += _qe
                             _outtxt = re.sub(r'(?<![A-Z])E-?[\d.]+',
                                              'E%.5f' % _qe, _outtxt, count=1)
                         else:
-                            _qe = g[4] if _part == _parts else _e0 + _edelta * _f
-                            if _part != _parts:
-                                _outtxt = re.sub(r'(?<![A-Z])E-?[\d.]+',
-                                                 'E%.5f' % _qe, _outtxt, count=1)
+                            # 26.37 FLOW-KONVENTION: absolute-E reitet mit -
+                            # jede Sehne bekommt _edelta * _f266, kumuliert
+                            # (der Original-Tracker last_e bleibt im alten
+                            # Frame, die Original-Deltas bleiben korrekt).
+                            _qe = _e0 + _tgt_e
+                            _outtxt = re.sub(r'(?<![A-Z])E-?[\d.]+',
+                                             'E%.5f' % _qe, _outtxt, count=1)
                         fo.write(_outtxt + '\n')
                         _st231['arc'] += _seglen
                     _st231['ang'] += _da231
                     stats['subdivisions'] = stats.get('subdivisions', 0) + _parts - 1
                     px, py = x, y
-                    last_e = g[4]
+                    fo.record(_edelta, _tgt_e)
+                    last_e = last_e + g[4] if e_rel else g[4]
                     continue
                 # ---- R95: outer-wall G2/G3 arcs -> short G1 chords, textured ---
                 ga = _parse_arc(ls)
                 if ga is not None and ga[3] is not None:
                     cur_z_e = ga[3]           # R186: emission-pass Z tracking
-                if (ga and (cur_outer or all_is_wall
+                if (ga and (cur_outer or (cur['all_is_wall'] if _active_obj_name[0] is not None else all_is_wall)
                             or (cur_inner and mode == 'BUMPS')) and ga[7] is not None
-                        and ga[7] > _MIN_E and px is not None and py is not None):
-                    x1, y1 = ga[1], ga[2]
+                        and (ga[7] if e_rel else ga[7] - last_e) > _MIN_E and px is not None and py is not None):
+                    x1 = ga[1] if ga[1] is not None else px
+                    y1 = ga[2] if ga[2] is not None else py
                     z1 = ga[3]
                     pts = _arc_points(
                         px, py, x1, y1, ga[4], ga[5], ga[6],
@@ -3457,70 +3845,88 @@ def apply_texture(src, out_dir=None, mode='FUZZY', fuzzy_thick=0.3,
                     if pts:
                         stats['arcs'] += 1
                         e_arc = ga[7]
+                        _e_arc_start = last_e
+                        _arc_delta = e_arc if e_rel else e_arc - _e_arc_start
+                        _arc_fraction = 0.0
                         _all = [(px, py)] + pts[:-1]
                         arc_len = sum(math.hypot(b[0] - a[0], b[1] - a[1])
                                       for a, b in zip(_all, pts))
                         f_txt = (' F%g' % ga[8]) if ga[8] else ''
                         _accA266 = 0.0
-                        _tgtA266 = 0.0 if (_deep and e_rel) else e_arc
-                        for (ax, ay), (qx, qy) in zip(_all, pts):
+                        _tgtA266 = 0.0
+                        for _arc_i, ((ax, ay), (qx, qy)) in enumerate(zip(_all, pts)):
                             cl = math.hypot(qx - ax, qy - ay)
                             frac = (cl / arc_len) if arc_len > 1e-9 else 0.0
-                            if e_rel:
-                                ec = e_arc * frac
-                            else:
-                                ec = last_e + (e_arc - last_e) * frac
-                            ch = 'G1 X%.3f Y%.3f E%.5f%s' % (qx, qy, ec, f_txt)
-                            _zz231 = z1 if z1 is not None else cur_z_e
+                            _arc_fraction += frac
+                            ec = 0.0  # placeholder, replaced with compensated E below
+                            _arc_z = (None if z1 is None else
+                                      (_prev_z_e if _prev_z_e is not None else z1) +
+                                      (z1 - (_prev_z_e if _prev_z_e is not None else z1)) * _arc_fraction)
+                            ch = 'G1 X%.3f Y%.3f%s E%.5f%s' % (qx, qy,
+                                 (' Z%.5f' % _arc_z) if _arc_z is not None else '', ec, f_txt)
+                            _zz231 = _arc_z if _arc_z is not None else cur_z_e
                             _sar231 = _s231(qx, qy, _zz231, cl)
                             if cur_outer:
                                 _sout_put231(_zz231, qx, qy, _sar231)
                             _outA266 = _shift_txt(
-                                ch, qx, qy, z1,
+                                ch, qx, qy, _arc_z,
                                 inner=(cur_inner and not cur_outer
                                        and mode == 'BUMPS'),
                                 s_arc=_sar231)
-                            if _deep and e_rel:
-                                # R266: arc chord, same rule as straight moves
-                                _lA266 = (
-                                    math.hypot(_sh_out[0] - _wr[0],
-                                               _sh_out[1] - _wr[1])
-                                    if _wr[0] is not None else cl)
-                                _fA266 = (max(0.1, min(8.0, _lA266 / cl))
-                                          if cl > 1e-9 else 1.0)
-                                if _fA266 > 1.8 or _fA266 < 0.45:
-                                    stats['steep'] = stats.get('steep', 0) + 1
-                                _tgtA266 += e_arc * frac * _fA266
-                                stats['e_riden'] += 1
+                            # R266: arc chord, same rule as straight moves
+                            _lA266 = (
+                                math.hypot(_sh_out[0] - _wr[0],
+                                           _sh_out[1] - _wr[1])
+                                if _wr[0] is not None else cl)
+                            _fA266 = ((_lA266 / cl)
+                                      if cl > 1e-9 else 1.0)
+                            if _fA266 > 1.8 or _fA266 < 0.45:
+                                stats['steep'] = stats.get('steep', 0) + 1
+                            _tgtA266 += retract_balance.scale(_arc_delta * frac, _fA266)
+                            stats['e_riden'] += 1
+                            if e_rel:
                                 ec = max(0.0, round(_tgtA266, 5) - _accA266)
                                 _accA266 += ec
-                                _outA266 = re.sub(r'(?<![A-Z])E-?[\d.]+',
-                                                  'E%.5f' % ec, _outA266, count=1)
+                            else:
+                                ec = _e_arc_start + _tgtA266
+                            _outA266 = re.sub(r'(?<![A-Z])E-?[\d.]+',
+                                              'E%.5f' % ec, _outA266, count=1)
                             _wr[0], _wr[1] = _sh_out[0], _sh_out[1]
                             fo.write(_outA266 + '\n')
                             _st231['arc'] += cl
-                            if not e_rel:
-                                last_e = ec
                         px, py = x1, y1
-                        if not e_rel:
-                            last_e = e_arc
+                        fo.record(_arc_delta, _tgtA266)
+                        last_e = _e_arc_start + e_arc if e_rel else e_arc
                         continue
                     # unresolvable arc geometry -> untouched passthrough (below)
                 gm = _parse_move(ls)
-                if gm and gm[1] is not None:
-                    _loop_close231()   # R231: a travel ends the wall loop
-                    if gm[2] is not None:      # R266: X-only keeps the last
-                        px, py = gm[1], gm[2]  # known position (no crash)
-                        # R266: a travel line WRITES a position too - the next
-                        # wall chord measures its length from HERE, not from
-                        # the last wall vertex before the travel
-                        _wr[0], _wr[1] = gm[1], gm[2]
-                    if gm[4] is not None:
-                        last_e = gm[4]
+                passthrough = gm or ga
+                if passthrough and (passthrough[1] is not None or passthrough[2] is not None):
+                    _loop_close231()
+                    if passthrough[1] is not None:
+                        px = passthrough[1]
+                        _wr[0] = passthrough[1]
+                    if passthrough[2] is not None:
+                        py = passthrough[2]
+                        _wr[1] = passthrough[2]
+                # Track E-only retractions and all unmodified moves, including
+                # relative-E sections, so a positive absolute coordinate is not
+                # mistaken for positive extrusion.
+                if gm and gm[4] is not None:
+                    delta = gm[4] if e_rel else gm[4] - last_e
+                    retract_balance.scale(delta, 1.0)
+                    last_e = last_e + delta
+                elif ga and ga[7] is not None:
+                    delta = ga[7] if e_rel else ga[7] - last_e
+                    retract_balance.scale(delta, 1.0)
+                    last_e = last_e + delta
                 fo.write(ls + '\n')
+            if top_surface and not stats.get('top_moves', 0):
+                raise ValueError('texture top: no supported top surface extrusion found; no output published')
             fo.flush()
 
-        info = {'file': fname, 'src': base, 'mode': mode, 'version': _version,
+        info = {'normal_loops': len(_normal_spans), 'normal_ambiguous': _normal_ambiguous,
+                'file': fname, 'src': base, 'mode': mode, 'version': None,  # no sequential versions
                 'fuzzy_thick': float(fuzzy_thick) if mode == 'FUZZY' else 0.0,
                 'fuzzy_density': float(fuzzy_density) if mode == 'FUZZY' else 0.0,
                 'pattern': bump_pattern if mode == 'BUMPS' else '',
@@ -3537,7 +3943,12 @@ def apply_texture(src, out_dir=None, mode='FUZZY', fuzzy_thick=0.3,
                 'arc_loops': len(loops231), 'arc_fallback': _st231['fb'],
                 'subdivisions': stats.get('subdivisions', 0),
                 'sample_step_mm': 1.5,
+                'top_surface': bool(top_surface), 'top_moves': stats.get('top_moves',0),
+                'top_depth': _top_depth if top_surface else 0.0,
                 'deep': bool(_deep),
+                'displace': bool(_displace273),
+                'z_coh': bool(_displace273 and bump_pattern != 'MAP'),
+                'e_compensated': bool(stats['e_riden'] > 0),
                 'deep_e_compensated': bool(_deep and stats['e_riden'] > 0),
                 'deep_e_chords': stats['e_riden'],
                 'deep_step_mm': (0.4 if _deep else 0.0),
@@ -3558,10 +3969,62 @@ def apply_texture(src, out_dir=None, mode='FUZZY', fuzzy_thick=0.3,
                                             fuzzy_thick=fuzzy_thick, mode=mode,
                                             sample_step_mm=1.5),
                 'secs': round(time.time() - t0, 2)}
+        if _source_revision() != revision or sha256_file(src) != source_hash or _source_revision() != revision:
+            raise ValueError('texture: source changed while processing; no output published')
         out = _output.publish()
         info['file'] = os.path.basename(out)
         return out, info
 
+
+
+def apply_texture(src, out_dir=None, mode='FUZZY', fuzzy_thick=0.3,
+                  fuzzy_density=100.0, bump_pattern='RIDGES', bump_scale=10.0,
+                  bump_amp=0.35, direction='OUT', bed=None, version=1,
+                  seed=91, zsize=None, map_file=None,
+                  map_mode='TILE', map_pos='CENTER', tilt=False, progress=None,
+                  blur=0.0, tick=None, name_hint=None, top_surface=False):
+    """Texture a stable source, privately normalizing known relative XYZ."""
+    import tempfile
+    from r2_transform_safety import normalize_relative_xyz, source_revision, _digest
+    from r2_output_names import Output
+    directory = os.path.abspath(out_dir or os.path.dirname(os.path.abspath(src)))
+    if not os.path.isfile(src):
+        raise ValueError('source file not found: %s' % src)
+    kwargs = dict(mode=mode, fuzzy_thick=fuzzy_thick, fuzzy_density=fuzzy_density,
+                  bump_pattern=bump_pattern, bump_scale=bump_scale, bump_amp=bump_amp,
+                  direction=direction, bed=bed, version=version, seed=seed,
+                  zsize=zsize, map_file=map_file, map_mode=map_mode, map_pos=map_pos,
+                  tilt=tilt, progress=progress, blur=blur, tick=tick, name_hint=name_hint,
+                  top_surface=top_surface)
+    revision = source_revision(src)
+    digest = _digest(src, tick)
+    if source_revision(src) != revision:
+        raise ValueError('texture: source changed while reading; no output published')
+    with tempfile.TemporaryDirectory(prefix='.r2-texture-', dir=directory) as work:
+        normalized = normalize_relative_xyz(src, work, 'texture', tick=tick)
+        if normalized == src:
+            return _apply_texture_impl(src, out_dir=directory, **kwargs)
+        if map_file and not os.path.isabs(map_file):
+            source_dir = os.path.dirname(os.path.abspath(src))
+            candidates = [os.path.join(source_dir, map_file),
+                          os.path.join(source_dir, os.path.basename(map_file))]
+            kwargs['map_file'] = next((p for p in candidates if os.path.isfile(p)), candidates[0])
+        built, info = _apply_texture_impl(normalized, out_dir=work, **kwargs)
+        if source_revision(src) != revision or _digest(src, tick) != digest or source_revision(src) != revision:
+            raise ValueError('texture: source changed while processing; no output published')
+        with Output(directory, os.path.basename(built)) as output:
+            with open(built, 'rb') as src_file, open(output.path, 'wb') as dest:
+                while True:
+                    chunk = src_file.read(1024 * 1024)
+                    if not chunk: break
+                    dest.write(chunk)
+                    if tick: tick()
+            if source_revision(src) != revision or _digest(src, tick) != digest or source_revision(src) != revision:
+                raise ValueError('texture: source changed before publication; no output published')
+            if tick: tick()
+            result = output.publish()
+        info['file'] = os.path.basename(result)
+        return result, info
 
 # ==============================================================================================
 #  R287: HORIZONTALSTREIFEN-DIAGNOSE (banding diagnostics)

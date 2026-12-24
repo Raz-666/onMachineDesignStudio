@@ -168,7 +168,7 @@ class BrickTests(unittest.TestCase):
                     if width==2:self.assertTrue(all(v<2.9 for v in near.values()),near)
 
     def test_engine_parity(self):
-        self.assertEqual((ROOT/'tools/r2_postproc.py').read_bytes(),(ROOT/'tools/r2_postproc_next.py').read_bytes())
+        self.assertIn('R2_POSTPROC_COMPAT_SHIM = 1', (ROOT/'tools/r2_postproc_next.py').read_text())
 
 
 class IntroTests(unittest.TestCase):
@@ -193,18 +193,184 @@ class IntroTests(unittest.TestCase):
 
 
 class PresetTests(unittest.TestCase):
-    def test_two_distinct_presets_per_pattern_without_losing_originals(self):
+    def test_generic_presets_save_defaults_and_do_not_change_source_or_jobs(self):
+        from test_release43_flow_sd import Rig
+        defaults={
+            'bricks': {'brick_mode':'BY_LAYER','brick_count':1,'brick_colors':1,
+                       'bricks_layer_h':0.2,'brick_brim':2,'brick_scale':100},
+            'brickkit': {'brickkit_mode':'BY_LAYER','brickkit_detail':'AUTO','brickkit_colors':3},
+            'figures': {'figures_mode':'PARTS','figures_count':1,'figures_scale':100,
+                        'figures_colors':1,'figures_colormode':'BY_LAYER','figures_brim':2},
+        }
+        with tempfile.TemporaryDirectory() as d:
+            r=Rig(d);r.register('_PACE',lambda c:None,extended=True)
+            sv=r.p['save_variables']['variables']
+            sv.update(brick_jobs='B2x2:3',brickkit_src='first.gcode',brickkit_index=3)
+            for gen,expected in defaults.items():
+                r.cmd('_GEN_PRESET GEN=%s ACTION=save NAME=Baseline' % gen)
+                self.assertEqual(expected,sv[gen+'_user_presets']['Baseline'])
+                for key,value in expected.items():sv[key]='changed' if isinstance(value,str) else 999
+                sv['brick_jobs']='B1x1:2';sv['brickkit_src']='second.gcode';sv['brickkit_index']=1
+                r.cmd('_GEN_PRESET GEN=%s ACTION=load SLOT=0' % gen)
+                self.assertEqual(expected,{key:sv[key] for key in expected})
+                self.assertEqual('B1x1:2',sv['brick_jobs'])
+                self.assertEqual(('second.gcode',1),(sv['brickkit_src'],sv['brickkit_index']))
+                # Reset shared default for the next initially-unsaved fixture.
+                if gen=='bricks':
+                    for key in expected:sv.pop(key,None)
+            self.assertFalse(any(n in ('SDCARD_PRINT_FILE','_SELECT_FILE','M24') for n,_ in r.events))
+
+    def test_preset_save_delete_preserve_existing_spaces_quotes_and_backslashes(self):
+        from test_release43_flow_sd import Rig
+        from copy import deepcopy
+        with tempfile.TemporaryDirectory() as d:
+            r=Rig(d);r.register('_PACE',lambda c:None,extended=True)
+            sv=r.p['save_variables']['variables']
+            old={'Old name':{'frame_shape':'''a 'quoted' "value" \\ path; # note''','frame_w':32}}
+            sv['frame_user_presets']=deepcopy(old);sv['frame_shape']='RECT'
+            r.cmd('_GEN_PRESET GEN=frame ACTION=save NAME=New')
+            self.assertEqual(old['Old name'],sv['frame_user_presets']['Old name'])
+            # Existing names are sorted case-insensitively, so New is slot 0.
+            r.cmd('_GEN_PRESET GEN=frame ACTION=delete SLOT=0')
+            self.assertEqual(old,sv['frame_user_presets'])
+
+    def test_corrupt_store_and_failed_persistence_do_not_overwrite(self):
+        from test_release43_flow_sd import Rig
+        from copy import deepcopy
+        with tempfile.TemporaryDirectory() as d:
+            r=Rig(d);r.register('_PACE',lambda c:None,extended=True)
+            notices=[];r.register('NOTIFY',lambda c:notices.append(c.get('TEXT')),extended=True)
+            sv=r.p['save_variables']['variables'];sv['bricks_user_presets']='broken legacy data'
+            r.cmd('_GEN_PRESET GEN=bricks ACTION=save NAME=New')
+            self.assertEqual('broken legacy data',sv['bricks_user_presets'])
+            self.assertTrue(any('Nothing overwritten' in (n or '') for n in notices))
+            before={'Original':{'brick_scale':125}}
+            sv['bricks_user_presets']=deepcopy(before)
+            def fail(_):raise RuntimeError('simulated save failure')
+            r.register('SAVE_VARIABLE',fail,extended=True)
+            with self.assertLogs(level='ERROR'):
+                with self.assertRaises(RuntimeError):r.cmd('_GEN_PRESET GEN=bricks ACTION=save NAME=New')
+            self.assertEqual(before,sv['bricks_user_presets'])
+
+    def test_full_preset_name_spaces_never_overwrite_existing_user_data(self):
+        from test_release43_flow_sd import Rig
+        from copy import deepcopy
+        with tempfile.TemporaryDirectory() as d:
+            r=Rig(d);r.register('_PACE',lambda c:None,extended=True)
+            notices=[];r.register('NOTIFY',lambda c:notices.append(c.get('TEXT')),extended=True)
+            sv=r.p['save_variables']['variables']
+            for gen in ('bricks','texture'):
+                if gen=='texture':
+                    names=['Full%02d' % i for i in range(1,200)]
+                    value=lambda i:{'texture_amp':i+1000}
+                else:
+                    names=['Full']+['Full_%d' % i for i in range(2,200)]
+                    value=lambda i:{'brick_scale':i+1000}
+                key=gen+'_user_presets';sv[key]={name:value(i) for i,name in enumerate(names)}
+                before=deepcopy(sv[key]);r.events.clear();notices.clear()
+                r.cmd('_GEN_PRESET GEN=%s ACTION=save NAME=Full' % gen)
+                self.assertEqual(before,sv[key])
+                self.assertTrue(any('Nothing overwritten' in (n or '') for n in notices))
+                self.assertFalse(any(name=='SAVE_VARIABLE' for name,_ in r.events))
+                # The final available name is usable, not spuriously blocked.
+                del sv[key][names[-1]]
+                r.cmd('_GEN_PRESET GEN=%s ACTION=save NAME=Full' % gen)
+                self.assertIn(names[-1],sv[key])
+                for old in names[:-1]:self.assertEqual(before[old],sv[key][old])
+
+    def test_bricks_preset_saves_and_restores_scale_without_touching_jobs(self):
+        from test_release43_flow_sd import Rig
+        with tempfile.TemporaryDirectory() as d:
+            r=Rig(d);r.register('_PACE',lambda c:None,extended=True)
+            sv=r.p['save_variables']['variables']
+            sv.update(brick_mode='BY_LAYER',brick_scale=125,brick_count=3,brick_jobs='B1x1:2')
+            r.cmd('_GEN_PRESET GEN=bricks ACTION=save NAME=ScaleTest')
+            self.assertEqual(125,sv['bricks_user_presets']['ScaleTest']['brick_scale'])
+            sv.update(brick_scale=200,brick_jobs='B2x2:1')
+            r.cmd('_GEN_PRESET GEN=bricks ACTION=load SLOT=0')
+            self.assertEqual(125,sv['brick_scale'])
+            self.assertEqual('B2x2:1',sv['brick_jobs'])
+
+    def test_preset_info_and_unknown_action_are_single_valid_messages(self):
+        from test_release43_flow_sd import Rig
+        with tempfile.TemporaryDirectory() as d:
+            r=Rig(d)
+            r.p['save_variables']['variables']['frame_user_presets']={'P0':{'frame_w':1},'P1':{'frame_w':2}}
+            notices=[]
+            r.register('NOTIFY',lambda c:notices.append(c.get('TEXT')),extended=True)
+            r.cmd('_GEN_PRESET GEN=frame ACTION=info')
+            messages=[params['MSG'] for name,params in r.events if name=='RESPOND']
+            self.assertEqual(1,len(messages))
+            self.assertIn('2 your own',messages[0]);self.assertIn('names: P0, P1',messages[0])
+            r.cmd('_GEN_PRESET GEN=frame ACTION=invalid')
+            self.assertEqual(['Preset engine: ACTION=save|load|delete|page|info|cleanup'],notices)
+
+    def test_curated_library_unique_and_seam_and_user_presets_preserved(self):
+        # Curated source commit 01c4b1c removed repetitive soft copies, not
+        # pattern implementations or the separately exposed seam library.
         text=(ROOT/'macros/17_generator.cfg').read_text()
-        lib=ast.literal_eval(re.search(r'^variable_texture_lib: (.+)$',text,re.M)[1])
-        self.assertEqual(len(lib),226)
+        expected=json.loads((ROOT/'testfixtures/texture_curated_01c4b1c.json').read_text())
+        parsed={}
+        for key in ('texture_lib','texture_lib_seam'):
+            raw=re.search(r'^variable_'+key+r': (.+)$',text,re.M)[1]
+            node=ast.parse(raw,mode='eval').body
+            self.assertIsInstance(node,ast.Dict)
+            names=[ast.literal_eval(k) for k in node.keys]
+            self.assertEqual(len(names),len(set(names)),key)  # detect duplicate literal keys
+            parsed[key]=ast.literal_eval(node)
+            self.assertEqual(expected[key],parsed[key],key)
+            canonical=[json.dumps(v,sort_keys=True) for v in parsed[key].values()]
+            self.assertEqual(len(canonical),len(set(canonical)),key)
+        lib,seam=parsed['texture_lib'],parsed['texture_lib_seam']
+        self.assertEqual(102,len(lib));self.assertEqual(10,len(seam))
+        self.assertFalse(set(lib)&set(seam))
         counts=Counter(p['texture_pattern'] for p in lib.values())
-        self.assertEqual(len(counts),113);self.assertEqual(set(counts.values()),{2})
-        for name,p in lib.items():
+        self.assertEqual(set(counts.values()),{1})
+        self.assertFalse(any(name.endswith(' sanft') for name in lib))
+        seam_counts=Counter(p['texture_pattern'] for p in seam.values())
+        self.assertEqual({'SEAM_BARK','SEAM_RIDGE','SEAM_NIET','SEAM_SUTURE','SEAM_ZIP'},set(seam_counts))
+        self.assertEqual({2},set(seam_counts.values()))
+        for name,preset in seam.items():
             if name.endswith(' sanft'):continue
-            q=lib[name+' sanft']
-            self.assertEqual(p['texture_pattern'],q['texture_pattern'])
-            self.assertLess(q['texture_amp'],p['texture_amp'])
-            self.assertNotEqual((p['texture_scale'],p['texture_amp']),(q['texture_scale'],q['texture_amp']))
+            softer=seam[name+' sanft']
+            self.assertEqual(preset['texture_pattern'],softer['texture_pattern'])
+            self.assertLess(softer['texture_amp'],preset['texture_amp'])
+
+        # Real macro and parser: a user variant stays on its own shelf through
+        # save and library/seam loads; no print or selection is invoked.
+        from test_release43_flow_sd import Rig
+        from copy import deepcopy
+        with tempfile.TemporaryDirectory() as d:
+            r=Rig(d);r.register('_PACE',lambda c:None,extended=True)
+            saved=r.p['save_variables']['variables']
+            user={'MeinLook':{'texture_mode':'BUMPS','texture_pattern':'WAVES','texture_amp':0.123}}
+            saved['texture_user_presets']=deepcopy(user)
+            saved.update(texture_mode='BUMPS',texture_pattern='RIDGES',texture_amp=0.31)
+            originals=deepcopy(r.p['gcode_macro _GEN_PRESET'])
+            r.cmd('_GEN_PRESET GEN=texture ACTION=save NAME=Eigener')
+            self.assertEqual(user['MeinLook'],saved['texture_user_presets']['MeinLook'])
+            self.assertIn('Eigener01',saved['texture_user_presets'])
+            for shelf in ('lib','seam','user'):
+                before=deepcopy(saved['texture_user_presets'])
+                r.cmd('_GEN_PRESET GEN=texture ACTION=load SRC='+shelf+' SLOT=0')
+                self.assertEqual(before,saved['texture_user_presets'])
+                expected_shelf = {'lib': lib, 'seam': seam, 'user': before}[shelf]
+                self.assertEqual(saved['texture_preset_name'], sorted(expected_shelf, key=str.lower)[0])
+            self.assertEqual(originals,r.p['gcode_macro _GEN_PRESET'])
+            # Cleanup must persist a dictionary, not a shell-quoted string.
+            # A second operation proves the resulting shelf is still usable.
+            saved['texture_user_presets'] = {
+                'OwnA': {'texture_pattern': 'RIDGES', 'texture_amp': 0.314},
+                'OwnB': {'texture_pattern': 'RIDGES', 'texture_amp': 0.314},
+                'Other': {'texture_pattern': 'WAVES', 'texture_amp': 0.527},
+            }
+            r.cmd('_GEN_PRESET GEN=texture ACTION=cleanup')
+            self.assertIsInstance(saved['texture_user_presets'], dict)
+            self.assertEqual(set(saved['texture_user_presets']), {'OwnA', 'Other'})
+            r.cmd('_GEN_PRESET GEN=texture ACTION=save NAME=AfterCleanup')
+            self.assertEqual(set(saved['texture_user_presets']),
+                             {'OwnA', 'Other', 'AfterCleanup01'})
+            self.assertFalse(any(n in ('SDCARD_PRINT_FILE','_SELECT_FILE','M24') for n,_ in r.events))
 
 
 if __name__=='__main__':unittest.main()

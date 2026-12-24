@@ -1,0 +1,73 @@
+{
+  "source_ref": "0645365be9b80dd54155f03872c74ab033f1099d",
+  "local_workflow_steps": 8,
+  "local_workflow_all_exit_zero": true,
+  "github_source_ci_run": 47423461549,
+  "github_source_ci": "completed/success",
+  "archive": {
+    "source_ref": "0645365be9b80dd54155f03872c74ab033f1099d",
+    "zip": "klipper-e3-r2d2-UPDATE-R2-2026-11-30.83.zip",
+    "bytes": 74029581,
+    "files": 3433,
+    "crc": true,
+    "git_blobs_exact": true,
+    "git_modes_exact": true,
+    "no_duplicate_paths": true,
+    "sidecar_matches": true,
+    "sha256": "1ceb8a456afaa52246c28f375673ab71bd424fea699f2230dc5da84f71c917c6",
+    "historical_69_70_71_72_73_74_75_76_77_78_79_80_81_82_archives_unchanged": true,
+    "historical_lily_inventory_gcode_proof_not_rerun_here": true,
+    "physical_assembled_sets_verified": 0,
+    "all_botanicals_complete": false
+  },
+  "independent_complete_builds_byte_identical": true,
+  "tests_per_shapely_environment": {
+    "belt": 17,
+    "z": 13,
+    "motion": 14,
+    "cleanup": 14,
+    "stop": 13,
+    "heat": 13
+  },
+  "total_tests_per_environment": 84,
+  "shapely_versions": {
+    "default": "2.2.0",
+    "shapely18": "1.8.5.post1"
+  },
+  "synthetic_math_cases": 30,
+  "independent_decimal_si": true,
+  "wrong_unit_or_mean_counter_mutations": 3,
+  "acquired_belt_sensor_measurements": 0,
+  "calculator_ram_only": true,
+  "automatic_tension_correction": false,
+  "manufacturer_defaults_or_universal_pass_tolerance": false,
+  "legacy_calibrate_belt_body_equal_82": true,
+  "sd_tools": [
+    "Flow",
+    "Smooth",
+    "PA",
+    "Retract",
+    "Temp",
+    "Iron"
+  ],
+  "sd_coexistence_scenarios": 12,
+  "sd_coexistence_successes": 12,
+  "producer_sources_equal_82": true,
+  "pdf_builders": 28,
+  "pdf_stamps_checked": 28,
+  "menu_export_and_embedded_fallback_synced": true,
+  "macro_checks": "2078/2078",
+  "golden_cases_byte_identical": 23,
+  "gen_sweep_checks": 481,
+  "audited_files": 82,
+  "megatest_runs": 224,
+  "megatest_files": 237,
+  "megatest_failures": 0,
+  "hardware_acceptance": false,
+  "physical_assembled_sets_verified": 0,
+  "blockers": [
+    "32607",
+    "93061"
+  ],
+  "master_a38_c39_all_botanicals_complete": false
+}

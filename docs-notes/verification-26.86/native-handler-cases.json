@@ -1,0 +1,111 @@
+[
+  {
+    "case": "corrected",
+    "input_extra": 0.0,
+    "before": {
+      "retract_length": 0.75,
+      "retract_speed": 35.0,
+      "unretract_extra_length": 0.08,
+      "unretract_speed": 40.0
+    },
+    "after": {
+      "retract_length": 0.75,
+      "retract_speed": 35.0,
+      "unretract_extra_length": 0.0,
+      "unretract_speed": 40.0
+    },
+    "saved": 0.0,
+    "mirrored": 0.0,
+    "emitted_relative_e_feed": [
+      {
+        "E": -0.75,
+        "F": 2100.0
+      },
+      {
+        "E": 0.75,
+        "F": 2400.0
+      }
+    ],
+    "synthetic_recording_only": true,
+    "physical_extrusion_verified": false
+  },
+  {
+    "case": "corrected",
+    "input_extra": 0.05,
+    "before": {
+      "retract_length": 0.75,
+      "retract_speed": 35.0,
+      "unretract_extra_length": 0.08,
+      "unretract_speed": 40.0
+    },
+    "after": {
+      "retract_length": 0.75,
+      "retract_speed": 35.0,
+      "unretract_extra_length": 0.05,
+      "unretract_speed": 40.0
+    },
+    "saved": 0.05,
+    "mirrored": 0.05,
+    "emitted_relative_e_feed": [
+      {
+        "E": -0.75,
+        "F": 2100.0
+      },
+      {
+        "E": 0.8,
+        "F": 2400.0
+      }
+    ],
+    "synthetic_recording_only": true,
+    "physical_extrusion_verified": false
+  },
+  {
+    "case": "corrected",
+    "input_extra": 3.0,
+    "before": {
+      "retract_length": 0.75,
+      "retract_speed": 35.0,
+      "unretract_extra_length": 0.08,
+      "unretract_speed": 40.0
+    },
+    "after": {
+      "retract_length": 0.75,
+      "retract_speed": 35.0,
+      "unretract_extra_length": 3.0,
+      "unretract_speed": 40.0
+    },
+    "saved": 3.0,
+    "mirrored": 3.0,
+    "emitted_relative_e_feed": [
+      {
+        "E": -0.75,
+        "F": 2100.0
+      },
+      {
+        "E": 3.75,
+        "F": 2400.0
+      }
+    ],
+    "synthetic_recording_only": true,
+    "physical_extrusion_verified": false
+  },
+  {
+    "case": "historical_counter_witness",
+    "input_extra": 0.05,
+    "native_extra": 0.08,
+    "saved": 0.05,
+    "emitted_g11_e": 0.83,
+    "synthetic_recording_only": true,
+    "physical_extrusion_verified": false
+  },
+  {
+    "case": "save_failure_not_device_disk_transaction",
+    "native_extra": 0.05,
+    "old_saved": 2.5,
+    "query": [
+      "Unretract extra aktuell: 0.05 mm (0 = off)"
+    ],
+    "synthetic_recording_only": true,
+    "physical_extrusion_verified": false
+  }
+]

@@ -1,0 +1,22 @@
+[
+  {
+    "script": "actual73-stem-current",
+    "exit_code": 0
+  },
+  {
+    "script": "actual73-stem-shapely18",
+    "exit_code": 0
+  },
+  {
+    "script": "set73-final-orchid",
+    "exit_code": 0
+  },
+  {
+    "script": "set73-lily",
+    "exit_code": 0
+  },
+  {
+    "script": "check-set73-lily",
+    "exit_code": 0
+  }
+]

@@ -1,0 +1,92 @@
+==== R-AUDIT SWEEP (bed (0.0, -3.0, 220.0, 217.0)) ====
+OK  V01_Frame_9x13_FLATx8.gcode                                layers=40   moves/s<=400
+OK  V01_Frame_9x13_CASEx20.gcode                               layers=100  moves/s<=400
+OK  V01_A_Frame_10x15_FLATx8.gcode                             layers=40   moves/s<=400
+OK  V02_B_Frame_10x15_FLATx8.gcode                             layers=3    moves/s<=278
+OK  V01_A_Frame_10x15_CASEx20.gcode                            layers=100  moves/s<=278
+OK  V02_B_Frame_10x15_CASEx20.gcode                            layers=12   moves/s<=278
+OK  V01_A_Frame_13x18_FLATx8.gcode                             layers=40   moves/s<=400
+OK  V02_B_Frame_13x18_FLATx8.gcode                             layers=3    moves/s<=278
+OK  V01_A_Frame_13x18_CASEx20.gcode                            layers=100  moves/s<=400
+OK  V02_B_Frame_13x18_CASEx20.gcode                            layers=12   moves/s<=400
+OK  V01_A_Frame_A6_FLATx8.gcode                                layers=40   moves/s<=400
+OK  V02_B_Frame_A6_FLATx8.gcode                                layers=3    moves/s<=278
+OK  V01_A_Frame_A6_CASEx20.gcode                               layers=100  moves/s<=400
+OK  V02_B_Frame_A6_CASEx20.gcode                               layers=12   moves/s<=355
+OK  V01_Frame_9x13_FLATx8.gcode                                layers=40   moves/s<=400
+OK  V01_A_Frame_10x15_CASEx20.gcode                            layers=100  moves/s<=400
+OK  V02_B_Frame_10x15_CASEx20.gcode                            layers=3    moves/s<=278
+OK  V01_Frame_9x13_FLATx8.gcode                                layers=44   moves/s<=400
+OK  V01_A_Frame_10x15_CASEx20.gcode                            layers=100  moves/s<=400
+OK  V02_B_Frame_10x15_CASEx20.gcode                            layers=3    moves/s<=278
+OK  V01_Frame_9x13_FLATx8.gcode                                layers=44   moves/s<=400
+OK  V01_A_Frame_10x15_CASEx20.gcode                            layers=100  moves/s<=400
+OK  V02_B_Frame_10x15_CASEx20.gcode                            layers=3    moves/s<=278
+OK  V01_Frame_9x13_FLATx8.gcode                                layers=44   moves/s<=400
+OK  V01_A_Frame_10x15_CASEx20.gcode                            layers=100  moves/s<=400
+OK  V02_B_Frame_10x15_CASEx20.gcode                            layers=3    moves/s<=278
+OK  V01_Frame_9x13_FLATx8.gcode                                layers=40   moves/s<=278
+OK  V01_A_Frame_13x18_CASEx20.gcode                            layers=100  moves/s<=400
+OK  V02_B_Frame_13x18_CASEx20.gcode                            layers=12   moves/s<=400
+OK  V01_Frame_9x13_FLATx8.gcode                                layers=40   moves/s<=400
+OK  V01_A_Frame_13x18_CASEx20.gcode                            layers=100  moves/s<=400
+OK  V02_B_Frame_13x18_CASEx20.gcode                            layers=12   moves/s<=400
+OK  V01_Frame_9x13_FLATx8.gcode                                layers=40   moves/s<=278
+OK  V01_A_Frame_13x18_CASEx20.gcode                            layers=100  moves/s<=400
+OK  V02_B_Frame_13x18_CASEx20.gcode                            layers=12   moves/s<=400
+OK  V01_A_Frame_10x15_FLATx10.gcode                            layers=50   moves/s<=400
+OK  V02_B_Frame_10x15_FLATx10.gcode                            layers=3    moves/s<=278
+OK  V01_A_Frame_10x15_FLATx10.gcode                            layers=50   moves/s<=278
+OK  V02_B_Frame_10x15_FLATx10.gcode                            layers=3    moves/s<=278
+OK  V01_A_Frame_10x15_FLATx10.gcode                            layers=50   moves/s<=278
+OK  V02_B_Frame_10x15_FLATx10.gcode                            layers=3    moves/s<=278
+OK   frame-25                                                   guard as expected: SIDE closure needs a RECT frame - the oval wall curves into
+OK  V01_A_Frame_40x200_FLATx6_KIT.gcode                        layers=30   moves/s<=369
+OK  V02_B_Frame_40x200_FLATx6_KIT.gcode                        layers=3    moves/s<=278
+OK  V01_A_Frame_40x200_FLATx6_KIT.gcode                        layers=34   moves/s<=196
+OK  V02_B_Frame_40x200_FLATx6_KIT.gcode                        layers=3    moves/s<=278
+OK  V01_A_Frame_150x60_FLATx8.gcode                            layers=40   moves/s<=278
+OK  V02_B_Frame_150x60_FLATx8.gcode                            layers=3    moves/s<=278
+OK  V01_Ties_120x8_CLA.gcode                                   layers=10   moves/s<=326
+OK   ties-LOOP-too-long                                         guard as expected: 6 ties of 200mm do not fit the bed - fewer ties or shorter l
+OK  V01_Ties_120x8_LOO.gcode                                   layers=5    moves/s<=400
+OK  V01_Angle_90deg_60x60.gcode                                layers=9    moves/s<=321
+OK  V01_Flat_120x25.gcode                                      layers=6    moves/s<=196
+OK  V01_Seal_40x20x1.2.gcode                                   layers=6    moves/s<= 52
+OK  V01_Bridge_160mm_30pct.gcode                               layers=176  moves/s<=300
+OK  V01_AUDIT.gcode                                            layers=4    moves/s<=400
+OK  V01_R2+4.gcode                                             layers=4    moves/s<=400
+OK  V01_HOCH.gcode                                             layers=100  moves/s<=294
+OK  V01_OVAL.gcode                                             layers=4    moves/s<=400
+OK  V01_RUND.gcode                                             layers=4    moves/s<=333
+[meta] .r2pending-2hlunfej.r2tmp: thumbnail + time + filament added
+OK  Range-V02a-RANGESRC--L2-4.gcode                            layers=3    moves/s<=400
+OK  V01_Litho_grad.gcode                                       layers=833  moves/s<=196
+OK  V01_Bricks.gcode                                           layers=56   moves/s<=278
+OK  V01_Bricks.gcode                                           layers=24   moves/s<=278
+OK   bricks-bad                                                 guard as expected: unknown brick 'B9x9' - catalog: A1x3, A1x4, A1x5, A1x6, AH2x
+OK   bricks-empty                                               guard as expected: no bricks - add some first (LCD: Bricks > Catalog)
+OK  V01_A_BrickKit_box.gcode                                   layers=56   moves/s<=278
+OK  V01_A_BrickKit_box.gcode                                   layers=24   moves/s<=278
+OK  V02_B_BrickKit_box.gcode                                   layers=24   moves/s<=278
+OK  V03_C_BrickKit_box.gcode                                   layers=24   moves/s<=278
+OK  V01_A_BrickKit_box.gcode                                   layers=216  moves/s<=278
+OK  V01_A_BrickKit_vase.gcode                                  layers=56   moves/s<=252
+OK   kit-badcolors                                              guard as expected: colors must be 1..8
+OK  V01_LithoF_sk.gcode                                        layers=6    moves/s<=283
+OK  V01_LithoF_sk.gcode                                        layers=6    moves/s<=278
+OK  V01_LithoF_sk.gcode                                        layers=4    moves/s<=400
+OK  V01_ColorPic_grad.gcode                                    layers=16   moves/s<=400
+OK  V01_Figures_s100_PARTS.gcode                               layers=100  moves/s<=400
+OK  V01_Figures_s050_PARTS.gcode                               layers=50   moves/s<=400
+OK   figures-badscale                                           guard as expected: scale must be 25..300 percent (100 = original size, mates wi
+OK  V01_ColorPic_grad.gcode                                    layers=16   moves/s<=372
+OK  V01_ColorPic_grad.gcode                                    layers=16   moves/s<=375
+OK  V01_ColorPic_grad.gcode                                    layers=12   moves/s<=372
+OK   colorpic-badcolor                                          guard as expected: color 'FOO' unknown - palette: WHT, GRY, BLK, RED, ORG, YEL,
+OK   lithoF-photo-fill                                          step 0 covers  8649 cells (100% of 8649)
+OK   lithoF-photo-fill                                          step 1 covers  7599 cells (106% of 7194)
+OK   lithoF-photo-fill                                          step 2 covers  4948 cells (115% of 4286)
+OK   lithoF-photo-fill                                          terracing 7599 -> 4948 cells
+OK   colorpic-band-fill                                         band2 E=448.2mm vs base E=551.1mm
+==== 82 files checked, 0 FAIL ====

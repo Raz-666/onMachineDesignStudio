@@ -461,7 +461,7 @@ def build_pdf(out_pdf):
                 ['Menüpfad am Display', 'Tools > Plotter  (163 Menü-Sektionen inkl. Live-Stiftjustage & Textname)'],
                 ['G-Code-Makros / Engine', '_PLOT_START/_END · PLT_FRAME · PLOT_CAL · PLOT_TEXT · PLOT_STATUS'],
                 ['Zwei Werkzeugmodi', 'PEN (kalt auf Papier, Babystep = Druck) · FILAMENT (0,20-mm-Spur auf Bett)'],
-                ['Unterstützte Quelldateien', 'PNG · Baseline-JPEG · Vektor-SVG (Pfade/Bezier) · Vektor-PDF · Plain-TXT'],
+                ['Unterstützte Quelldateien', 'PNG · 8-Bit JPEG (Baseline / progressiv mit Pillow) · Vektor-SVG · Vektor-PDF · TXT'],
                 ['Bild-Intelligenz (R62/R64)', 'Rand-Polaritätserkennung (dunkles Board -> Invert) + Otsu-Weißschwelle'],
                 ['Zwei Zeichenstile', 'Mode 0 = Boustrophedon-Schraffurlinien · Mode 1 = Stipple-Punktraster'],
                 ['Reise- & Mesh-Schutz', 'Reisekappe 80 mm/s · Nahzug <= 2,2 mm ohne Hop · R2PLOT-Objektkapsel'],
@@ -510,6 +510,12 @@ def build_pdf(out_pdf):
             '<b>Automatische Dunkel-Polarität (R64):</b> Bei Fotos von dunklen LCD-Schreibtafeln '
             'oder Schiefertafeln misst <b>plot_convert()</b> den Bildrand: Liegt der Rand-Mittelwert '
             'unter <b>110</b>, invertiert die Engine das Bild automatisch (helle Kreide wird zu Tinte!).',
+            '<b>Adaptive Rasterkontur:</b> Raster = ADAPTIVE_CONTOUR zeichnet geschlossene '
+            'Maskenumrisse mit einem Stift. Plot dots wählt Off, Auto (drei Zellen) oder '
+            'eine Mindestfläche in mm² nach der tatsächlichen X/Y-Skalierung. Plot grow '
+            'erweitert die Maske je Seite und verschiebt so die Konturen; kleine Bereiche '
+            'können entfallen, Nachbarn zusammenwachsen oder Löcher schließen. Keine '
+            'automatische Garantie für Strichbreite oder Bilderkennung. SVG/PDF bleiben unverändert.',
             '<b>Dateinamen-Kurzcode ohne Menügang:</b> Wer eine Datei z. B. <b>stern.c3.s50.png</b> '
             'nennt, übergibt direkt im Namen <b>3 Tonbänder</b> (`.c3`, je eigener Stiftblock) und '
             '<b>0,50 mm Schraffurabstand</b> (`.s50`)!',
@@ -537,8 +543,16 @@ def build_pdf(out_pdf):
             'rekursiver Bezier-Glättung sowie unkomprimierte/Flate-komprimierte PDF-Vektorströme.',
             '<b>Kalibrierbogen (PLOT_CAL) & Statusbericht (PLOT_STATUS):</b> <b>PLOT_CAL</b> '
             'erzeugt den einseitigen 100×140-mm-Prüfbogen (Offset-Rahmen, 0,5-mm-Auflösungstest, '
-            'Kreisrundheit, 63 Stipple-Punkte); <b>PLOT_STATUS</b> lässt den Drucker seinen '
-            'eigenen Gesundheits- und Versionsbericht aufs Papier schreiben!'
+            'Kreisrundheit, 63 Stipple-Punkte). Stift oder Filament vorher im Plottermenü auswählen: '
+            'Filament erzeugt jetzt tatsächlich Extrusionsbahnen. PLOT_CAL friert Einstellungen ein, '
+            'wartet nach Speicherbestätigung in der Queue und setzt nach Neustart fort; Ergebnis und '
+            'Vorschau stehen in Plot. Vor dem Start des Ergebnisses das passende Werkzeug vorbereiten. '
+            '<b>PLOT_STATUS</b> lässt den Drucker seinen '
+            'eigenen Gesundheits- und Versionsbericht aufs Papier schreiben. Beim Start werden die '
+            'verfügbaren Werte und Plottereinstellungen eingefroren. Nach der Speicherbestätigung '
+            'wartet der Auftrag in der Queue und läuft auch nach einem Neustart weiter. Fehlende Werte '
+            'erscheinen als Fragezeichen. Die Datei und ihre Vorschau liegen anschließend im Plot-Ordner; '
+            'der Bericht zeigt den Zeitpunkt der Anforderung, nicht den späteren Bearbeitungszeitpunkt.'
         )
         st += [IMG(fig2, width_mm=162)]
         st += CAP(

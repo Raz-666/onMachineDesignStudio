@@ -1,0 +1,9 @@
+{
+  "first_macro_result": "2084/2085 - eight new LCD rows missing from explicit planned-additions manifest",
+  "fix": "Register exactly the eight requested paths; old golden and strict set equality retained",
+  "first_complete_log": "macro_render_first_menu_manifest.txt.xz",
+  "intermediate_macro_run_cancelled": "Strict include-aware host nozzle read added before source freeze; no intermediate PASS claimed",
+  "all_other_qualified_targeted_paths_unchanged": true,
+  "first_task_link_result": "5/6 - new note pushed canonical status link below first 600 chars; link restored at top, no test weakened",
+  "first_web_sweep_result": "480/481 - web live evaluator does not support %g labels; use supported %.2f, same actual nozzle, re-export external AND embedded tree"
+}

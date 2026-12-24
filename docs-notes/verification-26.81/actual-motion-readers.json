@@ -1,0 +1,678 @@
+[
+  {
+    "tool": "Flow",
+    "scenario": "paused_then_complete",
+    "locked_observation": {
+      "limits": {
+        "max_velocity": 300.0,
+        "max_accel": 3000.0,
+        "square_corner_velocity": 5,
+        "minimum_cruise_ratio": 0.37
+      },
+      "speed_factor": 1.0,
+      "flow_factor": 1.0,
+      "dispatched_moves": 5,
+      "blocked_commands": 12,
+      "preferences_unchanged": true
+    },
+    "state": "complete",
+    "heaters_off": true,
+    "results": {},
+    "final_dispatched_moves": 40,
+    "producer_equal_80": true,
+    "producer_sha256": "1d03ded21e8b53359ef0d692bb15ae8c86757b694dcf91a1143c9bbf19b3c5a6",
+    "hardware_acceptance": false
+  },
+  {
+    "tool": "Flow",
+    "scenario": "running_then_complete",
+    "locked_observation": {
+      "limits": {
+        "max_velocity": 300.0,
+        "max_accel": 3000.0,
+        "square_corner_velocity": 5,
+        "minimum_cruise_ratio": 0.37
+      },
+      "speed_factor": 1.0,
+      "flow_factor": 1.0,
+      "dispatched_moves": 5,
+      "blocked_commands": 12,
+      "preferences_unchanged": true
+    },
+    "state": "complete",
+    "heaters_off": true,
+    "results": {},
+    "final_dispatched_moves": 40,
+    "producer_equal_80": true,
+    "producer_sha256": "1d03ded21e8b53359ef0d692bb15ae8c86757b694dcf91a1143c9bbf19b3c5a6",
+    "hardware_acceptance": false
+  },
+  {
+    "tool": "Flow",
+    "scenario": "cancel_failure_then_retry",
+    "locked_observation": {
+      "limits": {
+        "max_velocity": 300.0,
+        "max_accel": 3000.0,
+        "square_corner_velocity": 5,
+        "minimum_cruise_ratio": 0.37
+      },
+      "speed_factor": 1.0,
+      "flow_factor": 1.0,
+      "dispatched_moves": 5,
+      "blocked_commands": 12,
+      "preferences_unchanged": true
+    },
+    "state": "cancelled",
+    "heaters_off": true,
+    "results": {},
+    "final_dispatched_moves": 5,
+    "producer_equal_80": true,
+    "producer_sha256": "1d03ded21e8b53359ef0d692bb15ae8c86757b694dcf91a1143c9bbf19b3c5a6",
+    "hardware_acceptance": false
+  },
+  {
+    "tool": "Flow",
+    "scenario": "cleanup_failure_then_retry",
+    "locked_observation": {
+      "limits": {
+        "max_velocity": 300.0,
+        "max_accel": 5000.0,
+        "square_corner_velocity": 5,
+        "minimum_cruise_ratio": 0.37
+      },
+      "speed_factor": 1.0,
+      "flow_factor": 1.0,
+      "dispatched_moves": 5,
+      "blocked_commands": 12,
+      "preferences_unchanged": true
+    },
+    "state": "cancelled",
+    "heaters_off": true,
+    "results": {},
+    "final_dispatched_moves": 5,
+    "producer_equal_80": true,
+    "producer_sha256": "1d03ded21e8b53359ef0d692bb15ae8c86757b694dcf91a1143c9bbf19b3c5a6",
+    "hardware_acceptance": false
+  },
+  {
+    "tool": "Smooth",
+    "scenario": "paused_then_complete",
+    "locked_observation": {
+      "limits": {
+        "max_velocity": 300.0,
+        "max_accel": 3000.0,
+        "square_corner_velocity": 5,
+        "minimum_cruise_ratio": 0.37
+      },
+      "speed_factor": 1.0,
+      "flow_factor": 1.0,
+      "dispatched_moves": 4,
+      "blocked_commands": 12,
+      "preferences_unchanged": true
+    },
+    "state": "complete",
+    "heaters_off": true,
+    "results": {
+      "smooth_sd_result": {
+        "start": 0.02,
+        "step": 0.01,
+        "lines": 3,
+        "job": "90dc862144133cfda477eae3b9b425e6895a3f79644ba35652e64acbec38ca69"
+      }
+    },
+    "final_dispatched_moves": 61,
+    "producer_equal_80": true,
+    "producer_sha256": "fb8f2a7a51cf75daf10effa9eea3dca959781eeb6c0cf9c9cba87c985862cf82",
+    "hardware_acceptance": false
+  },
+  {
+    "tool": "Smooth",
+    "scenario": "running_then_complete",
+    "locked_observation": {
+      "limits": {
+        "max_velocity": 300.0,
+        "max_accel": 3000.0,
+        "square_corner_velocity": 5,
+        "minimum_cruise_ratio": 0.37
+      },
+      "speed_factor": 1.0,
+      "flow_factor": 1.0,
+      "dispatched_moves": 4,
+      "blocked_commands": 12,
+      "preferences_unchanged": true
+    },
+    "state": "complete",
+    "heaters_off": true,
+    "results": {
+      "smooth_sd_result": {
+        "start": 0.02,
+        "step": 0.01,
+        "lines": 3,
+        "job": "90dc862144133cfda477eae3b9b425e6895a3f79644ba35652e64acbec38ca69"
+      }
+    },
+    "final_dispatched_moves": 61,
+    "producer_equal_80": true,
+    "producer_sha256": "fb8f2a7a51cf75daf10effa9eea3dca959781eeb6c0cf9c9cba87c985862cf82",
+    "hardware_acceptance": false
+  },
+  {
+    "tool": "Smooth",
+    "scenario": "cancel_failure_then_retry",
+    "locked_observation": {
+      "limits": {
+        "max_velocity": 300.0,
+        "max_accel": 3000.0,
+        "square_corner_velocity": 5,
+        "minimum_cruise_ratio": 0.37
+      },
+      "speed_factor": 1.0,
+      "flow_factor": 1.0,
+      "dispatched_moves": 4,
+      "blocked_commands": 12,
+      "preferences_unchanged": true
+    },
+    "state": "cancelled",
+    "heaters_off": true,
+    "results": {
+      "smooth_sd_result": {}
+    },
+    "final_dispatched_moves": 4,
+    "producer_equal_80": true,
+    "producer_sha256": "fb8f2a7a51cf75daf10effa9eea3dca959781eeb6c0cf9c9cba87c985862cf82",
+    "hardware_acceptance": false
+  },
+  {
+    "tool": "Smooth",
+    "scenario": "cleanup_failure_then_retry",
+    "locked_observation": {
+      "limits": {
+        "max_velocity": 300.0,
+        "max_accel": 5000.0,
+        "square_corner_velocity": 5,
+        "minimum_cruise_ratio": 0.37
+      },
+      "speed_factor": 1.0,
+      "flow_factor": 1.0,
+      "dispatched_moves": 4,
+      "blocked_commands": 12,
+      "preferences_unchanged": true
+    },
+    "state": "cancelled",
+    "heaters_off": true,
+    "results": {
+      "smooth_sd_result": {}
+    },
+    "final_dispatched_moves": 4,
+    "producer_equal_80": true,
+    "producer_sha256": "fb8f2a7a51cf75daf10effa9eea3dca959781eeb6c0cf9c9cba87c985862cf82",
+    "hardware_acceptance": false
+  },
+  {
+    "tool": "PA",
+    "scenario": "paused_then_complete",
+    "locked_observation": {
+      "limits": {
+        "max_velocity": 300.0,
+        "max_accel": 3000.0,
+        "square_corner_velocity": 5.0,
+        "minimum_cruise_ratio": 0.5
+      },
+      "speed_factor": 1.0,
+      "flow_factor": 1.0,
+      "dispatched_moves": 4,
+      "blocked_commands": 12,
+      "preferences_unchanged": true
+    },
+    "state": "complete",
+    "heaters_off": true,
+    "results": {
+      "pa_sd_result": {
+        "start": 0.0,
+        "step": 0.005,
+        "lines": 3,
+        "job": "d0fd18285b972752dbbfd3c6882c95edbbc5142924328a9bfd1543a3a929fc58"
+      }
+    },
+    "final_dispatched_moves": 86,
+    "producer_equal_80": true,
+    "producer_sha256": "15739575f484b9b2ab392072194ac1fde8eca51626d12606dd54d33cfb68528e",
+    "hardware_acceptance": false
+  },
+  {
+    "tool": "PA",
+    "scenario": "running_then_complete",
+    "locked_observation": {
+      "limits": {
+        "max_velocity": 300.0,
+        "max_accel": 3000.0,
+        "square_corner_velocity": 5.0,
+        "minimum_cruise_ratio": 0.5
+      },
+      "speed_factor": 1.0,
+      "flow_factor": 1.0,
+      "dispatched_moves": 4,
+      "blocked_commands": 12,
+      "preferences_unchanged": true
+    },
+    "state": "complete",
+    "heaters_off": true,
+    "results": {
+      "pa_sd_result": {
+        "start": 0.0,
+        "step": 0.005,
+        "lines": 3,
+        "job": "d0fd18285b972752dbbfd3c6882c95edbbc5142924328a9bfd1543a3a929fc58"
+      }
+    },
+    "final_dispatched_moves": 86,
+    "producer_equal_80": true,
+    "producer_sha256": "15739575f484b9b2ab392072194ac1fde8eca51626d12606dd54d33cfb68528e",
+    "hardware_acceptance": false
+  },
+  {
+    "tool": "PA",
+    "scenario": "cancel_failure_then_retry",
+    "locked_observation": {
+      "limits": {
+        "max_velocity": 300.0,
+        "max_accel": 3000.0,
+        "square_corner_velocity": 5.0,
+        "minimum_cruise_ratio": 0.5
+      },
+      "speed_factor": 1.0,
+      "flow_factor": 1.0,
+      "dispatched_moves": 4,
+      "blocked_commands": 12,
+      "preferences_unchanged": true
+    },
+    "state": "cancelled",
+    "heaters_off": true,
+    "results": {
+      "pa_sd_result": {}
+    },
+    "final_dispatched_moves": 4,
+    "producer_equal_80": true,
+    "producer_sha256": "15739575f484b9b2ab392072194ac1fde8eca51626d12606dd54d33cfb68528e",
+    "hardware_acceptance": false
+  },
+  {
+    "tool": "PA",
+    "scenario": "cleanup_failure_then_retry",
+    "locked_observation": {
+      "limits": {
+        "max_velocity": 300.0,
+        "max_accel": 5000.0,
+        "square_corner_velocity": 5.0,
+        "minimum_cruise_ratio": 0.5
+      },
+      "speed_factor": 1.0,
+      "flow_factor": 1.0,
+      "dispatched_moves": 4,
+      "blocked_commands": 12,
+      "preferences_unchanged": true
+    },
+    "state": "cancelled",
+    "heaters_off": true,
+    "results": {
+      "pa_sd_result": {}
+    },
+    "final_dispatched_moves": 4,
+    "producer_equal_80": true,
+    "producer_sha256": "15739575f484b9b2ab392072194ac1fde8eca51626d12606dd54d33cfb68528e",
+    "hardware_acceptance": false
+  },
+  {
+    "tool": "Retract",
+    "scenario": "paused_then_complete",
+    "locked_observation": {
+      "limits": {
+        "max_velocity": 300.0,
+        "max_accel": 3000.0,
+        "square_corner_velocity": 5.0,
+        "minimum_cruise_ratio": 0.5
+      },
+      "speed_factor": 1.0,
+      "flow_factor": 1.0,
+      "dispatched_moves": 4,
+      "blocked_commands": 12,
+      "preferences_unchanged": true
+    },
+    "state": "complete",
+    "heaters_off": true,
+    "results": {
+      "retract_sd_result": {
+        "start": 0.5,
+        "step": 0.5,
+        "blocks": 2,
+        "job": "5e6b0d2d68beada42c2f60be5d153fa8b97af40d09f6f133919713303554508a"
+      }
+    },
+    "final_dispatched_moves": 223,
+    "producer_equal_80": true,
+    "producer_sha256": "ea13a5ea54ba87a7bd978b80a9b80c38ade7b4a2aff00491096d8d63213ed122",
+    "hardware_acceptance": false
+  },
+  {
+    "tool": "Retract",
+    "scenario": "running_then_complete",
+    "locked_observation": {
+      "limits": {
+        "max_velocity": 300.0,
+        "max_accel": 3000.0,
+        "square_corner_velocity": 5.0,
+        "minimum_cruise_ratio": 0.5
+      },
+      "speed_factor": 1.0,
+      "flow_factor": 1.0,
+      "dispatched_moves": 4,
+      "blocked_commands": 12,
+      "preferences_unchanged": true
+    },
+    "state": "complete",
+    "heaters_off": true,
+    "results": {
+      "retract_sd_result": {
+        "start": 0.5,
+        "step": 0.5,
+        "blocks": 2,
+        "job": "5e6b0d2d68beada42c2f60be5d153fa8b97af40d09f6f133919713303554508a"
+      }
+    },
+    "final_dispatched_moves": 223,
+    "producer_equal_80": true,
+    "producer_sha256": "ea13a5ea54ba87a7bd978b80a9b80c38ade7b4a2aff00491096d8d63213ed122",
+    "hardware_acceptance": false
+  },
+  {
+    "tool": "Retract",
+    "scenario": "cancel_failure_then_retry",
+    "locked_observation": {
+      "limits": {
+        "max_velocity": 300.0,
+        "max_accel": 3000.0,
+        "square_corner_velocity": 5.0,
+        "minimum_cruise_ratio": 0.5
+      },
+      "speed_factor": 1.0,
+      "flow_factor": 1.0,
+      "dispatched_moves": 4,
+      "blocked_commands": 12,
+      "preferences_unchanged": true
+    },
+    "state": "cancelled",
+    "heaters_off": true,
+    "results": {
+      "retract_sd_result": {}
+    },
+    "final_dispatched_moves": 4,
+    "producer_equal_80": true,
+    "producer_sha256": "ea13a5ea54ba87a7bd978b80a9b80c38ade7b4a2aff00491096d8d63213ed122",
+    "hardware_acceptance": false
+  },
+  {
+    "tool": "Retract",
+    "scenario": "cleanup_failure_then_retry",
+    "locked_observation": {
+      "limits": {
+        "max_velocity": 300.0,
+        "max_accel": 5000.0,
+        "square_corner_velocity": 5.0,
+        "minimum_cruise_ratio": 0.5
+      },
+      "speed_factor": 1.0,
+      "flow_factor": 1.0,
+      "dispatched_moves": 4,
+      "blocked_commands": 12,
+      "preferences_unchanged": true
+    },
+    "state": "cancelled",
+    "heaters_off": true,
+    "results": {
+      "retract_sd_result": {}
+    },
+    "final_dispatched_moves": 4,
+    "producer_equal_80": true,
+    "producer_sha256": "ea13a5ea54ba87a7bd978b80a9b80c38ade7b4a2aff00491096d8d63213ed122",
+    "hardware_acceptance": false
+  },
+  {
+    "tool": "Temp",
+    "scenario": "paused_then_complete",
+    "locked_observation": {
+      "limits": {
+        "max_velocity": 300.0,
+        "max_accel": 3000.0,
+        "square_corner_velocity": 5.0,
+        "minimum_cruise_ratio": 0.5
+      },
+      "speed_factor": 1.0,
+      "flow_factor": 1.0,
+      "dispatched_moves": 4,
+      "blocked_commands": 12,
+      "preferences_unchanged": true
+    },
+    "state": "complete",
+    "heaters_off": true,
+    "results": {
+      "temp_sd_result": {
+        "start": 220.0,
+        "step": -5.0,
+        "blocks": 2,
+        "lpb": 5,
+        "job": "999af57304c370ed0e15018222b01d03b5831ac35f90ca1085dc0335a9dbf92e"
+      }
+    },
+    "final_dispatched_moves": 88,
+    "producer_equal_80": true,
+    "producer_sha256": "fd5cb0d667586b67bcd6bbc7a4910786b0adc4eacae2848adf43eda6c1836de9",
+    "hardware_acceptance": false
+  },
+  {
+    "tool": "Temp",
+    "scenario": "running_then_complete",
+    "locked_observation": {
+      "limits": {
+        "max_velocity": 300.0,
+        "max_accel": 3000.0,
+        "square_corner_velocity": 5.0,
+        "minimum_cruise_ratio": 0.5
+      },
+      "speed_factor": 1.0,
+      "flow_factor": 1.0,
+      "dispatched_moves": 4,
+      "blocked_commands": 12,
+      "preferences_unchanged": true
+    },
+    "state": "complete",
+    "heaters_off": true,
+    "results": {
+      "temp_sd_result": {
+        "start": 220.0,
+        "step": -5.0,
+        "blocks": 2,
+        "lpb": 5,
+        "job": "999af57304c370ed0e15018222b01d03b5831ac35f90ca1085dc0335a9dbf92e"
+      }
+    },
+    "final_dispatched_moves": 88,
+    "producer_equal_80": true,
+    "producer_sha256": "fd5cb0d667586b67bcd6bbc7a4910786b0adc4eacae2848adf43eda6c1836de9",
+    "hardware_acceptance": false
+  },
+  {
+    "tool": "Temp",
+    "scenario": "cancel_failure_then_retry",
+    "locked_observation": {
+      "limits": {
+        "max_velocity": 300.0,
+        "max_accel": 3000.0,
+        "square_corner_velocity": 5.0,
+        "minimum_cruise_ratio": 0.5
+      },
+      "speed_factor": 1.0,
+      "flow_factor": 1.0,
+      "dispatched_moves": 4,
+      "blocked_commands": 12,
+      "preferences_unchanged": true
+    },
+    "state": "cancelled",
+    "heaters_off": true,
+    "results": {
+      "temp_sd_result": {}
+    },
+    "final_dispatched_moves": 4,
+    "producer_equal_80": true,
+    "producer_sha256": "fd5cb0d667586b67bcd6bbc7a4910786b0adc4eacae2848adf43eda6c1836de9",
+    "hardware_acceptance": false
+  },
+  {
+    "tool": "Temp",
+    "scenario": "cleanup_failure_then_retry",
+    "locked_observation": {
+      "limits": {
+        "max_velocity": 300.0,
+        "max_accel": 5000.0,
+        "square_corner_velocity": 5.0,
+        "minimum_cruise_ratio": 0.5
+      },
+      "speed_factor": 1.0,
+      "flow_factor": 1.0,
+      "dispatched_moves": 4,
+      "blocked_commands": 12,
+      "preferences_unchanged": true
+    },
+    "state": "cancelled",
+    "heaters_off": true,
+    "results": {
+      "temp_sd_result": {}
+    },
+    "final_dispatched_moves": 4,
+    "producer_equal_80": true,
+    "producer_sha256": "fd5cb0d667586b67bcd6bbc7a4910786b0adc4eacae2848adf43eda6c1836de9",
+    "hardware_acceptance": false
+  },
+  {
+    "tool": "Iron",
+    "scenario": "paused_then_complete",
+    "locked_observation": {
+      "limits": {
+        "max_velocity": 300.0,
+        "max_accel": 3000.0,
+        "square_corner_velocity": 5.0,
+        "minimum_cruise_ratio": 0.5
+      },
+      "speed_factor": 1.0,
+      "flow_factor": 1.0,
+      "dispatched_moves": 6,
+      "blocked_commands": 12,
+      "preferences_unchanged": true
+    },
+    "state": "complete",
+    "heaters_off": true,
+    "results": {
+      "iron_sd_result": {
+        "cards": 1,
+        "values": [
+          [
+            10.0,
+            20.0
+          ]
+        ],
+        "job": "0664c70c41e8b77f4cea42cc171940e42501f5db95e2652b69f9669a4dc93ed2"
+      }
+    },
+    "final_dispatched_moves": 64,
+    "producer_equal_80": true,
+    "producer_sha256": "10ad31d298d51fbb42ea6f6738fc9b5f25b49c604baa84d841251a568c0baaee",
+    "hardware_acceptance": false
+  },
+  {
+    "tool": "Iron",
+    "scenario": "running_then_complete",
+    "locked_observation": {
+      "limits": {
+        "max_velocity": 300.0,
+        "max_accel": 3000.0,
+        "square_corner_velocity": 5.0,
+        "minimum_cruise_ratio": 0.5
+      },
+      "speed_factor": 1.0,
+      "flow_factor": 1.0,
+      "dispatched_moves": 6,
+      "blocked_commands": 12,
+      "preferences_unchanged": true
+    },
+    "state": "complete",
+    "heaters_off": true,
+    "results": {
+      "iron_sd_result": {
+        "cards": 1,
+        "values": [
+          [
+            10.0,
+            20.0
+          ]
+        ],
+        "job": "0664c70c41e8b77f4cea42cc171940e42501f5db95e2652b69f9669a4dc93ed2"
+      }
+    },
+    "final_dispatched_moves": 64,
+    "producer_equal_80": true,
+    "producer_sha256": "10ad31d298d51fbb42ea6f6738fc9b5f25b49c604baa84d841251a568c0baaee",
+    "hardware_acceptance": false
+  },
+  {
+    "tool": "Iron",
+    "scenario": "cancel_failure_then_retry",
+    "locked_observation": {
+      "limits": {
+        "max_velocity": 300.0,
+        "max_accel": 3000.0,
+        "square_corner_velocity": 5.0,
+        "minimum_cruise_ratio": 0.5
+      },
+      "speed_factor": 1.0,
+      "flow_factor": 1.0,
+      "dispatched_moves": 6,
+      "blocked_commands": 12,
+      "preferences_unchanged": true
+    },
+    "state": "cancelled",
+    "heaters_off": true,
+    "results": {
+      "iron_sd_result": {}
+    },
+    "final_dispatched_moves": 6,
+    "producer_equal_80": true,
+    "producer_sha256": "10ad31d298d51fbb42ea6f6738fc9b5f25b49c604baa84d841251a568c0baaee",
+    "hardware_acceptance": false
+  },
+  {
+    "tool": "Iron",
+    "scenario": "cleanup_failure_then_retry",
+    "locked_observation": {
+      "limits": {
+        "max_velocity": 300.0,
+        "max_accel": 5000.0,
+        "square_corner_velocity": 5.0,
+        "minimum_cruise_ratio": 0.5
+      },
+      "speed_factor": 1.0,
+      "flow_factor": 1.0,
+      "dispatched_moves": 6,
+      "blocked_commands": 12,
+      "preferences_unchanged": true
+    },
+    "state": "cancelled",
+    "heaters_off": true,
+    "results": {
+      "iron_sd_result": {}
+    },
+    "final_dispatched_moves": 6,
+    "producer_equal_80": true,
+    "producer_sha256": "10ad31d298d51fbb42ea6f6738fc9b5f25b49c604baa84d841251a568c0baaee",
+    "hardware_acceptance": false
+  }
+]

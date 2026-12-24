@@ -6,6 +6,7 @@ from pathlib import Path
 import tempfile
 import unittest
 import zipfile
+from unittest.mock import patch
 
 import build_review_bundle as bundle
 
@@ -30,6 +31,27 @@ class BundleTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'manifest mismatch'):
                 bundle.validate(corrupt)
 
+    def test_root_delivery_archives_excluded_without_losing_sources_or_fixtures(self):
+        names = ['klipper-e3-r2d2-UPDATE-test.zip', 'micro-peace-lily-test.zip',
+                 'Bricks-ARBEITSSTAND.zip', 'OTHER.ZIP', 'micro-peace-lily-test.zip.sha256',
+                 'tools/source.py', 'testfixtures/source.zip',
+                 'releases/archiv/update-pakete/test.zip.sha256',
+                 'releases/archiv/update-pakete/test.zip', 'releases/other.zip.sha256']
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for name in names:
+                path = root / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(b'fixture')
+            def git(_root, *args):
+                return ('\0'.join(names) + '\0').encode() if '--others' not in args else b''
+            with patch.object(bundle, 'git_output', side_effect=git):
+                self.assertEqual(bundle.source_paths(root), sorted([
+                    'micro-peace-lily-test.zip.sha256', 'tools/source.py',
+                    'testfixtures/source.zip',
+                    'releases/archiv/update-pakete/test.zip.sha256']))
+        self.assertEqual(bundle.MAX_BYTES, 128 * 1024 * 1024)
+
     def test_ignored_upload_and_archive_are_not_in_source_list(self):
         # R262: the handoff sources under analyse/uebergabe-quellen/ are
         # TRACKED now (user decision, 13th commissioning round - the research
@@ -40,7 +62,8 @@ class BundleTests(unittest.TestCase):
         paths = bundle.source_paths(bundle.ROOT)
         self.assertFalse(any(p.startswith('analyse/uebergabe-quellen/') and p.endswith(('.zip', '.zip.png')) for p in paths))
         self.assertIn('analyse/uebergabe-quellen/SHA256SUMS', paths)
-        self.assertFalse(any(p.startswith('releases/') for p in paths))
+        self.assertFalse(any(p.startswith('releases/') and not (
+            p.startswith('releases/archiv/') and p.endswith('.zip.sha256')) for p in paths))
         reference = 'analyse/klipper-referenz/gcode.py'
         self.assertIn(reference, paths)
         self.assertEqual('a2bcd6949b4263f608eaa71ba1cdfb713553542b7b90de739241b624f06415ae',

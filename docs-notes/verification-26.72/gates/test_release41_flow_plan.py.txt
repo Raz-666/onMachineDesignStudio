@@ -1,0 +1,21 @@
+test_bed_fit_considers_negative_axis_minimum (__main__.GeometryTests.test_bed_fit_considers_negative_axis_minimum) ... ok
+test_brim_envelope_includes_bead_radius (__main__.GeometryTests.test_brim_envelope_includes_bead_radius) ... ok
+test_direct_constructor_cannot_bypass_provenance_validation (__main__.GeometryTests.test_direct_constructor_cannot_bypass_provenance_validation) ... ok
+test_every_extrusion_on_first_layer_is_half_speed (__main__.GeometryTests.test_every_extrusion_on_first_layer_is_half_speed) ... ok
+test_explicit_wins_saved_and_bad_saved_rejected (__main__.GeometryTests.test_explicit_wins_saved_and_bad_saved_rejected) ... ok
+test_fixture_is_exact_historical_macro (__main__.GeometryTests.test_fixture_is_exact_historical_macro) ... ok
+test_inputs_detached_and_provenance_frozen (__main__.GeometryTests.test_inputs_detached_and_provenance_frozen) ... ok
+test_invalid_hardware_never_guessed (__main__.GeometryTests.test_invalid_hardware_never_guessed) ... ok
+test_l1_speed_and_brim_mutations_are_detectable (__main__.GeometryTests.test_l1_speed_and_brim_mutations_are_detectable) ... ok
+test_legacy_geometry_across_parameter_grid (__main__.GeometryTests.test_legacy_geometry_across_parameter_grid) ... ok
+test_maximum_layer_count_and_truncated_height_are_explicit (__main__.GeometryTests.test_maximum_layer_count_and_truncated_height_are_explicit) ... ok
+test_preview_can_never_execute_even_if_renamed_gcode (__main__.GeometryTests.test_preview_can_never_execute_even_if_renamed_gcode) ... ok
+test_receipt_hash_covers_parameters_hardware_geometry_and_sources (__main__.GeometryTests.test_receipt_hash_covers_parameters_hardware_geometry_and_sources) ... ok
+test_reject_nonfinite_bool_string_and_unsafe_limits (__main__.GeometryTests.test_reject_nonfinite_bool_string_and_unsafe_limits) ... ok
+test_touching_two_mm_brim_independent_bead_oracle (__main__.GeometryTests.test_touching_two_mm_brim_independent_bead_oracle) ... ok
+test_wall_remains_hollow_four_segments (__main__.GeometryTests.test_wall_remains_hollow_four_segments) ... ok
+
+----------------------------------------------------------------------
+Ran 16 tests in 0.665s
+
+OK

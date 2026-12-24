@@ -1,0 +1,16 @@
+{
+  "previous_ref": "926677c97f9111b6c03c32f08da17ecdc88ad214",
+  "only_release_stamp_and_strict_blocks_host_nozzle_wiring_changed": true,
+  "engines": [
+    {
+      "file": "tools/r2_postproc.py",
+      "sha256": "90f73fe46d8916dc3bf8c4deff12cf35691f55265cfeeab580a127a9f8ecd73d"
+    },
+    {
+      "file": "tools/r2_postproc_next.py",
+      "sha256": "90f73fe46d8916dc3bf8c4deff12cf35691f55265cfeeab580a127a9f8ecd73d"
+    }
+  ],
+  "all_legacy_generator_geometry_and_parser_bodies_byte_equal": true,
+  "no_unknown_nozzle_fallback_for_blocks": true
+}

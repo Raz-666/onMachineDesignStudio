@@ -6,7 +6,7 @@ Levels beyond audit_sweep.py:
   - every emitted file: bed bounds, z monotonic, EXCLUDE balance,
     G10/G11 retract balance, E/F plausibility, no NaN/inf,
     _FILE_INFO + TYPES present, ;TYPE: honesty (every tagged feature
-    must appear in TYPES=), APPLY_TYPE coverage, PRINT_START/END, M83
+    with deposited XY moves must appear in TYPES=), APPLY_TYPE coverage, PRINT_START/END, M83
   - multi-plate generators: EVERY plate checked
   - idempotency: a second process() run must skip (TAG guard)
   - expect-error runs: invalid parameters MUST raise ValueError
@@ -26,6 +26,7 @@ import zlib
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import r2_postproc as pp  # noqa: E402
+from feature_type_check import extruded_feature_types  # noqa: E402
 
 BED = (0.0, -3.0, 220.0, 217.0)
 # R104: adapt the sweep to another printer:
@@ -143,11 +144,9 @@ def check_gcode(name, path, bed=BED, skip_idem=False, extra_types=(), plot=False
             else:
                 probs.append('_FILE_INFO without TYPES=')
     types_hdr |= set(extra_types)
-    seen_types = set()
-    for l in lines:
-        if l.startswith(';TYPE:'):
-            key = l[6:].strip().lower()
-            seen_types.add(CANON.get(key, 'CUSTOM'))
+    # A generator may emit a section marker even when clipping leaves it
+    # empty. _FILE_INFO describes deposited features, not empty sections.
+    seen_types = extruded_feature_types(lines, CANON)
     if not plot and seen_types and not seen_types <= types_hdr:
         probs.append('TYPES dishonest: tagged %s not in header %s'
                      % (sorted(seen_types - types_hdr), sorted(types_hdr)))
@@ -614,7 +613,7 @@ expect_error('string art PHOTO without image refuses', lambda:
 _txo180 = tx.apply_texture(lbl, mode='FUZZY', fuzzy_thick=0.2,
                            fuzzy_density=100, out_dir=D)[0]
 _rg180 = run('chain: range excerpt of a TEXTURED file', lambda: pp.make_range(
-    _txo180, 3, 12, out_dir=D), skip_idem=True, r2_gen=True)
+    _txo180, 3, 4, out_dir=D), skip_idem=True, r2_gen=True)
 _hr180 = open(_rg180[0]).read()
 # R213: unknown blocks no longer masquerade as WALL-OUTER - texture
 # artefacts keep their own C-numbers. The WALL tagging of REAL walls must

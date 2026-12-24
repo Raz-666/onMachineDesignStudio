@@ -1,0 +1,37 @@
+{
+  "previous_ref": "4a511f2",
+  "fixture": "testfixtures/calibration_babysteps_26_81.cfg",
+  "fixture_sha256": "2c92fd52e7c4fcb9b98b676f7505a0bba1b07700e9780c90ba7ac38edb4c9d5b",
+  "bodies": [
+    {
+      "macro": "BABYSTEP_UP",
+      "source": "macros/10_live_tuning.cfg",
+      "parsed_gcode_equal": true,
+      "sha256": "50ddbdd75dcfe79106e16090ed3086a36fca6d239df60c43d7635c24efd6a91d"
+    },
+    {
+      "macro": "BABYSTEP_DOWN",
+      "source": "macros/10_live_tuning.cfg",
+      "parsed_gcode_equal": true,
+      "sha256": "540c6d3a4a6b51ef3a60a71654c720cd03bb6737b72a86e25e903fc413d1b165"
+    },
+    {
+      "macro": "BABYSTEP_UP_FINE",
+      "source": "macros/10_live_tuning.cfg",
+      "parsed_gcode_equal": true,
+      "sha256": "dfb9ec78cd00abdf66867d44a8d731cd5a28358137bb20dbc5f8337ed59c6acc"
+    },
+    {
+      "macro": "BABYSTEP_DOWN_FINE",
+      "source": "macros/10_live_tuning.cfg",
+      "parsed_gcode_equal": true,
+      "sha256": "3bac4ef71e663cf45420e933890cfa9711449d7b53cfa4f683a126722feca8ad"
+    },
+    {
+      "macro": "FLOW_SD_Z",
+      "source": "macros/12_maintenance.cfg",
+      "parsed_gcode_equal": true,
+      "sha256": "f1ebb14d319a205a563a830a93cea57f32706c5b8367223f50bee9398a7ecc49"
+    }
+  ]
+}

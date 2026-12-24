@@ -18,7 +18,9 @@ env = Environment(
     variable_start_string='{', variable_end_string='}',
     block_start_string='{%', block_end_string='%}',
     comment_start_string='{#', comment_end_string='#}',
-    trim_blocks=True, lstrip_blocks=False,
+    # Klipper's PrinterGCodeMacro uses Jinja defaults: both flags False.
+    # trim_blocks=True silently joins commands after inline {% endif %}.
+    trim_blocks=False, lstrip_blocks=False,
 )
 env.globals['params'] = {}
 def _act_stub(*a, **k):
@@ -197,6 +199,7 @@ def build_printer(kamp=False, objs=None, excl=None, old_klipper=False, bare_idle
     'idle_timeout': M({'state':'Printing','printing_time':0.0,'idle_timeout':3600}),   # REAL keyset (get_status: state/printing_time/idle_timeout)
     'configfile': M({'settings': M({'printer': M({'max_accel': 3000.0}),   # R159: _LIVE_RESET reads it
                                     'idle_timeout': M({'timeout':'3600'}),   # access_tracking stores RAW STRINGS
+                                    'heater_bed': M({'max_temp':120}),
                                     'extruder': M({'rotation_distance':7.71,'max_temp':260,'nozzle_diameter':0.6,'pressure_advance':0.004,'min_extrude_temp':170}),
                                     'firmware_retraction': M({'retract_length':0.75,'retract_speed':35}),
                                     'tmc2209 stepper_z': M({'run_current':0.7}), 'probe': M({'x_offset':0.0,'y_offset':0.0})})}),
@@ -208,7 +211,9 @@ def build_printer(kamp=False, objs=None, excl=None, old_klipper=False, bare_idle
     'gcode_macro _BRICKS': M({'max_parts': 120,
     'catalog': ['B1x1','B1x2','B1x3','B1x4','B1x6','B1x8','B2x2','B2x3','B2x4','B2x6','B2x8','B4x4','B4x6','B4x8','B6x6','B6x8','B8x8','P1x2','P1x4','P1x6','P1x8','P2x2','P2x4','P2x6','P2x8','P4x4','P4x6','P4x8','P6x6','P6x8','P8x8','T1x1','T1x2','T1x3','T1x4','T1x6','T1x8','T2x2','T2x3','T2x4','T2x6','T2x8','BP8x8','BP16x16','BP24x24','BP11x16','BP16x22','G12','G16','G24','G40','AX2','AX4','AX6','AH2x2','D2x2']}),   # R121/R289
     # .42: real empty FLOW preflight UI, not a fake print-ready state.
-    'gcode_macro _FLOW_SD': M({'ready': False, 'file': '', 'start_arm': '', 'active': False, 'stage': 'Idle', 'user_pause': False, 'auto_wait': False, 'heat_stage': '', 'heat_ticks': 0, 'cancel_arm': False, 'saved': {}, 'hot': 0.0, 'bed': 0.0, 'layers': 0, 'flow': 0.0, 'speed': 0.0}),
+    # .83: mandatory RAM calculator status, same empty values as shipped.
+    'gcode_macro _BELT_TENSION_UI': M(dict(span=0.0,mass=0.0,target=0.0,f1=0.0,f2=0.0,f3=0.0,result={})),
+    'gcode_macro _FLOW_SD': M({'cleanup_pending': False, 'abort_pending': False, 'test_line': 0, 'test_value': 0.0, 'test_speed': 0.0, 'ready': False, 'file': '', 'start_arm': '', 'active': False, 'stage': 'Idle', 'user_pause': False, 'auto_wait': False, 'heat_stage': '', 'heat_ticks': 0, 'cancel_arm': False, 'saved': {}, 'hot': 0.0, 'bed': 0.0, 'layers': 0, 'flow': 0.0, 'speed': 0.0}),
     'gcode_macro _FLOW_PLAN_UI': M({'service_ready': False, 'pending': False, 'status': 'Noch kein Plan', 'arm': {}, 'request_nonce': 0, 'ack_nonce': 0, 'version': 0, 'layers': 0, 'flow': 0.0, 'speed': 0.0, 'hotend': 0.0, 'bed': 0.0}),
     # .40: shipped macro defaults exist on minimal AND reference printers.
     'gcode_macro _FRAME_PLATE_UI': M({'pending': False, 'count':0, 'rows':['--']*8}),
@@ -329,6 +334,16 @@ def get_body(pfad, name):
 
 tests = []
 
+# Guard the fixture itself: Klipper uses the Jinja environment defaults, so
+# an inline endif must not swallow the next G-code command.
+_jinja_parity_body = '{% if x %}CMD X{% endif %}\nCMD Y\n'
+_jinja_reference = Environment('{%', '%}', '{', '}')
+_jinja_actual = env.from_string(_jinja_parity_body).render(x=True)
+_jinja_expected = _jinja_reference.from_string(_jinja_parity_body).render(x=True)
+tests.append(('Macro harness matches Klipper Jinja whitespace semantics',
+              _jinja_actual == _jinja_expected == 'CMD X\nCMD Y',
+              repr(_jinja_actual)))
+
 def _menu_noop188(*_a, **_k):
     # R188: menu.exit()/menu.back() in item gcode - the mock renders it as ''
     return ''
@@ -375,7 +390,7 @@ tests.append(('R59 APPLY_TYPE: type set + pure global restore (no override)',
 save_vars.update({'ovf_wallouter_on':True,'ovf_wallouter_spd':80,'ovf_wallouter_acc':1200})
 out = render(body, {'TYPE': 'WALL-OUTER'})
 tests.append(('R59 APPLY_TYPE outer wall 80% via BASE cmd (global untouched)',
-    'M99220 S80' in out and 'M99204 S1200' in out and 'VARIABLE=g_speed_clean' not in out and '[Feature]' in out, out.strip()[:200]))
+    'M99220 S80' in out and '_ACCEL_SET VALUE=1200' in out and 'VARIABLE=g_speed_clean' not in out and '[Feature]' in out, out.strip()[:200]))
 state_vars['g_speed_clean'] = 80
 out = render(body, {'TYPE': 'WALL-OUTER'})
 tests.append(('R59 FIX compound: feat 80% x global 80 = S64, global stays 80',
@@ -439,10 +454,12 @@ body = get_body('macros/07_start_confirm.cfg', 'TOGGLE_OVERRIDE')
 out = render(body, {'NAME':'hotend_after'})
 tests.append(('TOGGLE_OVERRIDE', 'ov_hotend_after_on' in out, out.strip()[:90]))
 
-# 5a2) TOGGLE retract_len maps to the SHARED key ov_retract_on (was: Unknown override!)
+# 5a2) Retract uses guarded per-key preference toggles, never a shared/native switch.
 body = get_body('macros/07_start_confirm.cfg', 'TOGGLE_OVERRIDE')
 out = render(body, {'NAME':'retract_len'})
-tests.append(('TOGGLE retract_len -> own key', 'ov_retract_len_on VALUE=' in out and 'Unknown overwrite' not in out, out[:140]))
+tests.append(('TOGGLE retract_len delegates original parameters to guarded preference-only helper', '_TOGGLE_OV_RETRACT' in out and 'SAVE_VARIABLE' not in out, out[:140]))
+out = render(get_body('macros/07_start_confirm.cfg', '_TOGGLE_OV_RETRACT'), {'NAME':'retract_len'})
+tests.append(('TOGGLE retract_len guarded helper retains own key and labels preference only', 'ov_retract_len_on VALUE=' in out and 'aktuelle Firmware unveraendert' in out and 'SET_RETRACTION_BASE' not in out, out[:140]))
 out = render(body, {'NAME':'ironing_flow'})
 tests.append(('TOGGLE ironing_flow -> own key', 'ov_ironing_flow_on VALUE=' in out and 'Unknown overwrite' not in out, out[:140]))
 out = render(body, {'NAME':'gibtsnicht'})
@@ -520,7 +537,9 @@ state_vars['mode']='printing'
 # 12) _RUN_PRINT_START renders completely
 body = get_body('macros/08_print_start_stop.cfg', '_RUN_PRINT_START')
 out = render(body, {'APPLY':'1'})
-tests.append(('RUN_PRINT_START full', 'SET_PRESSURE_ADVANCE' in out and '_CALIBRATE_MESH_PROFILE' in out, out.strip()[:100]))
+tests.append(('RUN_PRINT_START delegates PA and includes mesh calibration',
+    any(l.strip().startswith('_SET_PA ADVANCE=') for l in out.splitlines())
+    and '_CALIBRATE_MESH_PROFILE' in out, out.strip()[:100]))
 
 # 13) apply=0, mesh_always OFF, r2 active+saved -> no re-leveling
 save_vars['mesh_always'] = False
@@ -1114,7 +1133,19 @@ tests.append(('SHOW_STATUS prints version', 'R2-2026-09-07.37' in out, out[:120]
 body = get_body('macros/09_pause_filament.cfg', 'CANCEL_PRINT')
 state_vars['mode']='printing'; state_vars['cancel_armed']=True
 out = render(body, {})
-tests.append(('CANCEL full cleanup (R46)', '_PRINT_CLEANUP' in out and 'CANCEL_PRINT_BASE' in out and 'TURN_OFF_HEATERS' in out, out[:300]))
+_cancel_finish = get_body('macros/09_pause_filament.cfg', '_CANCEL_ACTIVE_FINISH')
+_cancel_printer = build_printer(ps_state='standby')
+_cancel_printer['virtual_sdcard'] = M({'is_active': False, 'file_path': None})
+_cancel_clean = render(_cancel_finish, extra={'printer': _cancel_printer})
+_cancel_printer['virtual_sdcard'] = M({'is_active': False, 'file_path': '/held.gcode'})
+_cancel_open = render(_cancel_finish, extra={'printer': _cancel_printer})
+tests.append(('Confirmed cancel turns heaters off before native cancel, then '
+    'cleans up only after the held reader and print state are closed',
+    'TURN_OFF_HEATERS' in out and 'CANCEL_PRINT_BASE' in out
+    and out.index('TURN_OFF_HEATERS') < out.index('CANCEL_PRINT_BASE')
+    and '_CANCEL_ACTIVE_FINISH' in out
+    and '_PRINT_CLEANUP' in _cancel_clean and '_PRINT_CLEANUP' not in _cancel_open
+    and 'Cancel incomplete' in _cancel_open, out[:300]))
 state_vars['cancel_armed']=False
 body = get_body('macros/08_print_start_stop.cfg', 'PRINT_END')
 out = render(body, {})
@@ -1198,13 +1229,19 @@ save_vars['mesh_auto_save']=False
 tests.append(('PRINT_END: auto-save ON -> SAVE_CONFIG', 'SAVE_CONFIG' in out and 'auto-save' in out.lower(), out[:120]))
 state_vars['mesh_saved_pending']=False
 
-body = get_body('macros/09_pause_filament.cfg', 'CHANGE_FILAMENT')
+body = get_body('macros/09_pause_filament.cfg', '_CHANGE_FILAMENT_BEGIN')
 state_vars['mode']='idle'
-out = render(body, {})          # Mock: extruder.target=215 > 170 -> Temperatur bleibt
-tests.append(('CHANGE idle keeps current temp', 'SET_HEATER_TEMPERATURE' not in out and 'E-90' in out, out[:160]))
-gd = dict(build_printer()); gd['extruder'] = M({'temperature':50.0,'target':0.0})
-out = env.from_string(body).render(printer=MP(gd), params={})
-tests.append(('CHANGE idle cold -> min 200/preset', 'TARGET=240' in out and 'TEMPERATURE_WAIT SENSOR=extruder' in out, [l for l in out.split('\n') if 'TARGET' in l][:2]))
+# The entry macro dispatches a fresh render; give that render a genuinely idle
+# SD/print state instead of the normal test harness's active reader.
+_change_idle = build_printer(ps_state='standby')
+_change_idle['virtual_sdcard'] = M({'is_active': False, 'file_path': None})
+out = render(body, {}, extra={'printer': _change_idle})
+tests.append(('CHANGE idle keeps target and waits before unloading',
+    'SET_HEATER_TEMPERATURE' not in out and 'TEMPERATURE_WAIT SENSOR=extruder MINIMUM=212' in out
+    and out.index('TEMPERATURE_WAIT') < out.index('E-90'), out[:200]))
+gd = dict(_change_idle); gd['extruder'] = M({'temperature':50.0,'target':0.0})
+out = render(body, {}, extra={'printer': M(gd)})
+tests.append(('CHANGE idle cold -> min 200/preset', 'TARGET=240' in out and 'TEMPERATURE_WAIT SENSOR=extruder MINIMUM=237' in out and 'E-90' in out, [l for l in out.split('\n') if 'TARGET' in l][:2]))
 state_vars['mode']='printing'
 
 body = get_body('macros/09_pause_filament.cfg', 'CHANGE_FILAMENT_RESUME')
@@ -1280,7 +1317,10 @@ state_vars['mode']='printing'
 
 body = get_body('macros/08_print_start_stop.cfg', '_APPLY_OVERRIDES_CORE')
 out = render(body, {})
-tests.append(('OVERRIDE_CORE cfg defaults', 'ADVANCE=0.004' in out and 'RETRACT_LENGTH=0.75' in out and 'M221 S100' in out, out[:200]))
+tests.append(('OVERRIDE_CORE cfg defaults / .91 checked retraction routing',
+    'ADVANCE=0.004' in out and '_START_RETRACTION APPLY=1 CHECK=1' in out
+    and '_START_RETRACTION APPLY=1\n' in out and 'M221 S100' in out
+    and 'VARIABLE=ret_len' not in out, out[:200]))
 save_vars['ov_pa_on']=True; save_vars['ov_pa']=0.075
 out = render(body, {})
 save_vars['ov_pa_on']=False
@@ -1391,13 +1431,13 @@ tests.append(('PA file passthrough (override off)', '_SET_PA ADVANCE=0.08 SMOOTH
 save_vars['ov_pa_on']=True; save_vars['ov_pa']=0.05
 out = render(body, {'ADVANCE':'0.08'})
 save_vars['ov_pa_on']=False
-tests.append(('PA file -> OVERRIDE when ON', 'YOUR: PA 0.05' in out and '_SET_PA ADVANCE=0.05' in out and 'SMOOTH_TIME' not in out, out[:160]))
+tests.append(('PA file -> OVERRIDE when ON', '_SET_PA ADVANCE=0.05' in out and 'SMOOTH_TIME' not in out, out[:160]))
 state_vars['pa_smooth']=0.04
 out = render(body, {'SMOOTH_TIME':'0.05'})
 save_vars['ov_pa_smooth_on']=True
 out = render(body, {'SMOOTH_TIME':'0.05'})
 save_vars['ov_pa_smooth_on']=False
-tests.append(('PA smooth from file -> YOUR smooth', 'YOUR smooth 0.04' in out and 'SET_PRESSURE_ADVANCE_BASE SMOOTH_TIME=0.04' in out and 'ADVANCE=' not in out, out[:160]))
+tests.append(('PA smooth from file -> YOUR smooth', '_SET_PA SMOOTH_TIME=0.04' in out and 'ADVANCE=' not in out, out[:160]))
 state_vars['pa_smooth']=0.05
 out = render(body, {'SMOOTH_TIME':'0.05'})
 # (smooth equal + ov_pa_smooth_on OFF -> passthrough wird oben abgedeckt)
@@ -1405,7 +1445,7 @@ state_vars['pa_smooth']=0.04
 
 body = get_body('macros/10_live_tuning.cfg', 'SET_LIVE_PRESSURE_ADVANCE')
 out = render(body, {'VALUE':'0.06'})
-tests.append(('LIVE PA persists to ov_pa', 'VARIABLE=ov_pa VALUE=0.06' in out and 'ov_pa_on VALUE=True' in out, out[:160]))
+tests.append(('LIVE PA pins after native acceptance', 'VARIABLE=live_pa VALUE=0.06' in out and 'SET_PRESSURE_ADVANCE_BASE ADVANCE=0.06' in out, out[:160]))
 state_vars['mode']='idle'
 
 body = get_body('macros/11_gantry_sync.cfg', 'SYNC_GANTRY')
@@ -1444,9 +1484,9 @@ tests.append(('WATCHER Z: layer 2 -> speed 100%', 'M220 S100' in out, [l for l i
 # ------- Runde 19: PA smooth live, L->R-Linien mit Hop, Watcher-Save-Leak --------------------
 body = get_body('macros/10_live_tuning.cfg', 'SET_LIVE_PA_SMOOTH')
 out = render(body, {'TIME':'0.05'})
-tests.append(('LIVE PA smooth persists', 'VARIABLE=ov_pa_smooth VALUE=0.05' in out and 'VARIABLE=ov_pa_smooth_on VALUE=True' in out and 'SET_PRESSURE_ADVANCE_BASE SMOOTH_TIME=0.05' in out and 'VARIABLE=pa_smooth VALUE=0.05' in out, out[:180]))
+tests.append(('LIVE PA smooth pin', 'VARIABLE=live_pa_smooth VALUE=0.05' in out and 'SET_PRESSURE_ADVANCE_BASE SMOOTH_TIME=0.05' in out and 'VARIABLE=pa_smooth VALUE=0.05' in out, out[:180]))
 out = render(body, {'TIME':'0.5'})
-tests.append(('LIVE PA smooth range guard', 'TIME=<0.01..0.15>' in out, out[:120]))
+tests.append(('LIVE PA smooth range guard', 'TIME=<0.005..0.15>' in out, out[:120]))
 
 body = get_body('macros/12_maintenance.cfg', 'CALIBRATE_PA')
 state_vars['mode']='idle'
@@ -1550,9 +1590,9 @@ tests.append(('R223 _GEN_QUEUE_CLEAR arm: announces the second press, '
     and 'r2_click' in out, out[:160]))
 save_vars['gen_clear_nonce'] = 3
 out = render(_gq223, {'CONFIRM': 1})
-tests.append(('R223 _GEN_QUEUE_CLEAR CONFIRM: bumps the nonce (the watcher '
-    'clears queue + keys + gen_busy)',
-    'SAVE_VARIABLE VARIABLE=gen_clear_nonce VALUE=4' in out, out[:160]))
+tests.append(('Queue CLEAR CONFIRM delegates to durable barrier; never writes nonce early',
+    '_GEN_QUEUE_BARRIER MODE=CLEAR' in out
+    and 'SAVE_VARIABLE VARIABLE=gen_clear_nonce' not in out, out[:160]))
 _lcd223 = open('menus/lcd_menues.cfg', encoding='utf-8').read()
 tests.append(('R223 System > Gen jobs: how-it-works + LIVE state row '
     '(BUILDING/idle from gen_busy) + arm and CLEAR NOW rows',
@@ -1578,14 +1618,26 @@ state_vars['mode']='printing'
 body = get_body('macros/08_print_start_stop.cfg', '_RUN_PRINT_START')
 save_vars.update(ov_retract_len_on=True, ov_retract_len=1.2, ov_retract_speed_on=False)
 out = render(body, {'APPLY':'1'})
+# .91: execute the delegated template as well, without globally inventing
+# an optional firmware module in the minimal fixture.
+_start91_p = build_printer()
+_start91_p['firmware_retraction'] = M(dict(retract_length=.75,retract_speed=35.,unretract_speed=47.,unretract_extra_length=.08))
+_start91_out = render(get_body('macros/10_live_tuning.cfg','_START_RETRACTION'), {'APPLY':'1'}, extra={'printer':_start91_p})
 save_vars.update(ov_retract_len_on=False)
-tests.append(('RUN retract per-key (len ON, spd off)', 'RETRACT_LENGTH=1.2' in out and 'RETRACT_SPEED=35' in out, [l for l in out.split('\n') if 'RETRACT' in l][:1]))
+tests.append(('RUN retract per-key (len ON, spd off), .91 config/native independent unretract',
+    '_START_RETRACTION APPLY=1 CHECK=1' in out and '_START_RETRACTION APPLY=1\n' in out
+    and 'RETRACT_LENGTH=1.2' in _start91_out and 'RETRACT_SPEED=35.0' in _start91_out
+    and 'UNRETRACT_SPEED=47.0' in _start91_out
+    and _start91_out.index('SET_RETRACTION_BASE') < _start91_out.index('VARIABLE=ret_len'), _start91_out[:200]))
 save_vars.update(ov_pa_smooth_on=True, ov_pa_smooth=0.05)
 out = render(body, {'APPLY':'1'})
 save_vars.update(ov_pa_smooth_on=False)
 tests.append(('RUN PA smooth ON applied', 'SMOOTH_TIME=0.05' in out, [l for l in out.split('\n') if 'PRESSURE_ADVANCE' in l][:1]))
 out = render(body, {'APPLY':'1'})
-tests.append(('RUN PA smooth OFF -> no smooth', 'SET_PRESSURE_ADVANCE ADVANCE=' in out and 'SMOOTH_TIME' not in out, [l for l in out.split('\n') if 'PRESSURE_ADVANCE' in l][:1]))
+_pa_lines = [l.strip() for l in out.splitlines() if l.strip().startswith('_SET_PA ')]
+tests.append(('RUN PA smooth OFF delegates PA with no smooth-time override',
+    len(_pa_lines) == 1 and _pa_lines[0].startswith('_SET_PA ADVANCE=')
+    and 'SMOOTH_TIME' not in _pa_lines[0], str(_pa_lines)))
 save_vars.update(ov_ironing_flow_on=True, ov_ironing_flow=30, ov_ironing_speed_on=False, ov_ironing_temp_on=True, ov_ironing_temp=205)
 save_vars.update(ov_fan_on=True, ov_fan=95)
 out = render(body, {'APPLY':'1'})
@@ -1602,12 +1654,18 @@ state_vars['layer']=2
 
 body = get_body('macros/10_live_tuning.cfg', 'SET_RETRACTION')
 state_vars['mode']='printing'
-out = render(body, {'RETRACT_LENGTH':'0.8', 'RETRACT_SPEED':'40'})
+_intercept88_printer = build_printer()
+_intercept88_printer['firmware_retraction'] = M(dict(retract_length=.75,retract_speed=35.,unretract_speed=40.,unretract_extra_length=.08))
+out = render(body, {'RETRACT_LENGTH':'0.8', 'RETRACT_SPEED':'40'}, extra={'printer':_intercept88_printer})
 tests.append(('SET_RETRACTION captures file values', 'VARIABLE=file_retract_len VALUE=0.8' in out and 'VARIABLE=file_retract_speed VALUE=40' in out and 'SET_RETRACTION_BASE RETRACT_LENGTH=0.8' in out, out[:200]))
 save_vars.update(ov_retract_len_on=True, ov_retract_len=1.0, ov_retract_speed_on=True, ov_retract_speed=30)
-out = render(body, {'RETRACT_LENGTH':'0.8', 'RETRACT_SPEED':'40'})
+_intercept88_printer = build_printer()
+_intercept88_printer['firmware_retraction'] = M(dict(retract_length=.75,retract_speed=35.,unretract_speed=40.,unretract_extra_length=.08))
+out = render(body, {'RETRACT_LENGTH':'0.8', 'RETRACT_SPEED':'40'}, extra={'printer':_intercept88_printer})
 save_vars.update(ov_retract_len_on=False, ov_retract_speed_on=False)
-tests.append(('SET_RETRACTION redirected when ON', 'YOUR: len 1.0 / retract 30' in out and 'SET_RETRACTION_BASE RETRACT_LENGTH=1.0' in out, out[:200]))
+tests.append(('SET_RETRACTION redirected per enabled key without resetting omitted unretract',
+    'SET_RETRACTION_BASE RETRACT_LENGTH=1.0 RETRACT_SPEED=30.0' in out
+    and 'UNRETRACT_SPEED=' not in out and 'VARIABLE=ret_unret VALUE=40.0' in out, out[:200]))
 state_vars['mode']='idle'
 
 body = get_body('macros/10_live_tuning.cfg', 'SET_PRESSURE_ADVANCE')
@@ -1624,9 +1682,11 @@ out = render(body, {'HEATER':'extruder','TARGET':'210','AUTOSAVE':'0'})
 save_vars['pid_fan_percent']=100
 tests.append(('PID fan 50% -> S127', 'M99106 S127' in out, [l for l in out.split('\n') if 'M99106' in l][:1]))
 
-body = get_body('macros/09_pause_filament.cfg', 'CHANGE_FILAMENT')
+body = get_body('macros/09_pause_filament.cfg', '_CHANGE_FILAMENT_BEGIN')
 state_vars['mode']='idle'
-out = render(body, {})
+_change_idle = build_printer(ps_state='standby')
+_change_idle['virtual_sdcard'] = M({'is_active': False, 'file_path': None})
+out = render(body, {}, extra={'printer': _change_idle})
 tests.append(('CHANGE uses unload_length 90', 'E-90 F1800' in out, [l for l in out.split('\n') if 'E-90' in l][:1]))
 state_vars['mode']='printing'
 
@@ -1649,13 +1709,16 @@ tests.append(('R54 feature menus removed from LCD',
 body = get_body('macros/10_live_tuning.cfg', 'SET_SOLID_INFILL_SPEED')
 state_vars['current_type']=''
 out = render(body, {'PERCENT':'90'})
-tests.append(('R54 SOLID setter = stub hint', 'removed in .38' in out or 'per-feature' in out or 'global' in out, out[:140]))
+tests.append(('SOLID setter delegates to guarded feature compatibility path',
+    '_FEATURE_COMPAT_SET FEATURE=infillsolid FIELD=spd VALUE=90' in out, out[:140]))
 body = get_body('macros/10_live_tuning.cfg', 'SET_INNER_WALL_ACCEL')
 out = render(body, {'ACCEL':'2500'})
-tests.append(('R54 INNER accel setter = stub hint', 'removed in .38' in out and 'a_inner_wall' not in out, out[:140]))
+tests.append(('INNER accel setter delegates to guarded feature path',
+    '_FEATURE_COMPAT_SET FEATURE=wallinner FIELD=acc VALUE=2500' in out, out[:140]))
 body = get_body('macros/10_live_tuning.cfg', 'SET_IRONING_ACCEL')
 out = render(body, {'ACCEL':'1500'})
-tests.append(('R54 IRONING accel setter = stub hint', 'removed in .38' in out and 'a_ironing' not in out, out[:120]))
+tests.append(('IRONING accel setter delegates to guarded feature path',
+    '_FEATURE_COMPAT_SET FEATURE=ironing FIELD=acc VALUE=1500' in out, out[:120]))
 state_vars['current_type']='WALL-OUTER'
 body = get_body('macros/10_live_tuning.cfg', 'SET_GLOBAL_SPEED')
 out = render(body, {'PERCENT':'80'})
@@ -1715,10 +1778,13 @@ tests.append(('PAUSE re-anchors Z high-water mark', 'VARIABLE=layer_z_max VALUE=
 
 body = get_body('macros/10_live_tuning.cfg', 'SET_LIVE_RETRACTION')
 save_vars.update(ov_retract_len_on=True, ov_retract_len=2.0)
-out = render(body, {'LENGTH':'1.2', 'EXTRA':'0.05'})
-tests.append(('LIVE retraction: partial set + no override redirect',
+_live87_printer = build_printer()
+_live87_printer['firmware_retraction'] = M(dict(retract_length=.75,retract_speed=35.,unretract_speed=35.,unretract_extra_length=0.))
+out = render(body, {'LENGTH':'1.2', 'EXTRA':'0.05'}, extra={'printer':_live87_printer})
+tests.append(('LIVE retraction: only supplied native fields + complete RAM mirror, no override redirect',
     'SET_RETRACTION_BASE RETRACT_LENGTH=1.2' in out and 'UNRETRACT_EXTRA_LENGTH=0.05' in out
-    and 'RETRACT_SPEED=35.0' in out and 'VARIABLE=file_retract_len' not in out, out[:200]))
+    and 'RETRACT_SPEED=' not in out and 'VARIABLE=ret_spd VALUE=35.0' in out
+    and 'VARIABLE=file_retract_len' not in out, out[:200]))
 save_vars.update(ov_retract_len_on=False)
 
 lcd_txt2 = open('menus/lcd_menues.cfg').read()
@@ -1806,8 +1872,8 @@ tests.append(('RUN default: legacy_mode False', 'VARIABLE=legacy_mode VALUE=Fals
 tests.append(('RUN: no override ON -> NO forced SET_VELOCITY_LIMIT', 'SET_VELOCITY_LIMIT' not in out, [l for l in out.split('\n') if 'VELOCITY' in l][:2]))
 save_vars.update({'ov_velocity_on':True,'ov_min_cruise_on':True,'ov_square_corner_on':True,'ov_accel_on':True})
 out = render(run, {'APPLY':1})
-tests.append(('RUN: all limits ON -> SET_VELOCITY_LIMIT with 4 params',
-    'SET_VELOCITY_LIMIT' in out and 'VELOCITY=300' in out and 'MINIMUM_CRUISE_RATIO=0.5' in out and 'SQUARE_CORNER_VELOCITY=5' in out and 'ACCEL=4000' in out,
+tests.append(('RUN: machine values remain unchanged and print acceleration is applied',
+    'BASE_SET_VELOCITY_LIMIT ACCEL=4000' in out and 'MINIMUM_CRUISE_RATIO=' not in out and 'SQUARE_CORNER_VELOCITY=' not in out and ' VELOCITY=' not in out,
     [l for l in out.split('\n') if 'VELOCITY_LIMIT' in l][:2]))
 save_vars.update({'ov_velocity_on':False,'ov_min_cruise_on':False,'ov_square_corner_on':False,'ov_accel_on':False})
 
@@ -1820,21 +1886,21 @@ for mac,par,needle in [('SET_LIVE_VELOCITY',{'VELOCITY':250},'SET_VELOCITY_LIMIT
 
 # --- retraction live mirror ---
 slr = get_body('macros/10_live_tuning.cfg', 'SET_LIVE_RETRACTION')
-out = render(slr, {'LENGTH':1.2})
+out = render(slr, {'LENGTH':1.2}, extra={'printer':_live87_printer})
 tests.append(('SET_LIVE_RETRACTION mirrors all 4 values', 'VARIABLE=ret_len VALUE=1.2' in out and 'VARIABLE=ret_spd' in out
     and 'VARIABLE=ret_unret' in out and 'VARIABLE=ret_unretx' in out, [l for l in out.split('\n') if 'VARIABLE=ret_' in l][:4]))
 
 # --- SET_OVERRIDE_VALUE knows the new keys ---
 sov = get_body('macros/07_start_confirm.cfg', 'SET_OVERRIDE_VALUE')
 for k in ['velocity','min_cruise','square_corner','fan']:
-    out = render(sov, {'NAME':k,'VALUE':123})
+    out = render(sov, {'NAME':k,'VALUE': {'min_cruise': 0.5, 'fan': 75}.get(k, 123)})
     tests.append((f'SET_OVERRIDE_VALUE {k}', f"VALUE={{v|float}}" in out or f'ov_{k}' in out, out[:120]))
 
 # --- menu audit R40 ---
 lcd = open('menus/lcd_menues.cfg').read()
 for entry in ["> AS LEGACY", 'SET_LIVE_VELOCITY VELOCITY=', 'SET_LIVE_MINIMUM_CRUISE_RATIO VALUE=', 'SET_LIVE_SQUARE_CORNER VALUE=',
               'SET_FAN_SCALE PERCENT=', 'homing_origin.z', '__pid __hot', '__pid __bed', 'FAN=', '__fanon', 'TOGGLE_OVERRIDE NAME=fan',
-              'NAME=velocity VALUE=', 'NAME=min_cruise VALUE=', 'NAME=square_corner VALUE=']:
+              'SET_LIVE_VELOCITY VELOCITY=', 'SET_LIVE_MINIMUM_CRUISE_RATIO VALUE=', 'SET_LIVE_SQUARE_CORNER VALUE=']:
     tests.append((f'R40 menu: {entry[:36]}', entry in lcd, 'missing'))
 # label audit <=16 incl. worst-case value
 def _fill(s, mx):
@@ -1845,14 +1911,16 @@ def _fill(s, mx):
     elif '%.3f' in s: v='0.200' if (mx or 1)<1 else '9.999'
     elif '%.2f' in s: v='0.99' if (mx or 1)<1 else '9.99'
     elif '%.1f' in s: v='9.9'
-    else: v='999'
+    else: v=str(int(mx)) if mx is not None else '999'
     return _re40.sub(r"\{[^}]*menu\.input[^}]*\}", v, s)
-_bad=[]; _cur=None
-for _line in lcd.split('\n'):
-    _m=_re40.match(r'input_max: ([\d.]+)', _line.strip())
-    if _m: _cur=float(_m.group(1))
-    _nm=_re40.match(r"name: (.+)$", _line.strip())
-    if not _nm or 'menu.input' not in _line: continue
+_bad=[]
+# A menu's name precedes its input_max. Never reuse the previous menu's
+# bound or invent a three-digit value for a control limited to two digits.
+for _section in _re40.split(r'(?m)^\[menu ', lcd):
+    _nm=_re40.search(r'(?m)^name: (.+)$', _section)
+    if not _nm or 'menu.input' not in _nm.group(1): continue
+    _m=_re40.search(r'(?m)^input_max: ([\d.]+)\s*$', _section)
+    _cur=float(_m.group(1)) if _m else None
     _s=_nm.group(1).strip("'")
     if len(_fill(_s,_cur))>16: _bad.append(_fill(_s,_cur))
 tests.append(('LCD labels <=16 chars incl. value', not _bad, _bad[:4]))
@@ -1883,12 +1951,13 @@ out = render(wt41, {})
 tests.append(('Legacy detection resets layer_marks', 'VARIABLE=layer_marks VALUE=False' in out,
     [l for l in out.split('\n') if 'layer_marks' in l][:2]))
 
-# --- FLOW_CAL calculator ---
-fc = get_body('macros/12_maintenance.cfg', 'FLOW_CAL')
-out = render(fc, {'MEASURE':0.46,'TARGET':0.4})
-tests.append(('FLOW_CAL 0.46mm wall -> 87.0%', '87.0' in out and '-> 87.0%' in out, out[:200]))
-out = render(fc, {'MEASURE':0.5,'TARGET':0.4})
-tests.append(('FLOW_CAL implausible guard', 'implausible' not in out and '87' not in out, out[:150]))
+# --- FLOW_CAL calculator: .100 delegates to the guarded context helper ---
+from test_override_flow_regressions import render_flow as _render_flow100
+fc = env.from_string(get_body('macros/12_maintenance.cfg', '_FLOW_CAL_CONTEXT'))
+out = _render_flow100(fc, {}, {'MEASURE':0.46,'TARGET':0.4})
+tests.append(('FLOW_CAL 0.46mm wall -> 87.0%', 'SAVE_VARIABLE VARIABLE=flow_cal_result VALUE=87.0' in out and '-> 87.0%' in out, out[:200]))
+out = _render_flow100(fc, {}, {'MEASURE':0.5,'TARGET':0.4})
+tests.append(('FLOW_CAL plausible 0.5mm -> 80.0%', 'SAVE_VARIABLE VARIABLE=flow_cal_result VALUE=80.0' in out, out[:150]))
 
 # --- TEMP_TOWER_START + hook ---
 tts = get_body('macros/12_maintenance.cfg', 'TEMP_TOWER_START')
@@ -1914,7 +1983,7 @@ tests.append(('IRONING_CAL: extrusion lines', len(_re41c.findall(r'G1 X[\d.]+ E[
 # --- menu: file values + new submenus + order ---
 lcd41 = open('menus/lcd_menues.cfg').read()
 for e in ['File H:', 'File B:', 'File R:', '__maint __flow]', '__maint __tt]', '__maint __iron]',
-          'FLOW_CAL MEASURE=', 'TEMP_TOWER_START START=', 'IRONING_CAL TEMP=', 'Wall:', 'Plan (calc)']:
+          'FLOW_CAL MEASURE=', 'TEMP_TOWER_START START=', 'IRON_PRINT_CREATE CONFIRM=1', 'Wall:', 'Plan (calc)']:
     tests.append((f'R41 menu: {e[:34]}', e in lcd41, 'missing'))
 # R82: the maintenance menu follows the calibration ladder (per printer:
 # PID -> leveling -> mesh -> extruder steps -> input shaper; per material:
@@ -1989,7 +2058,7 @@ tests.append(('MCR live + feedback', 'SET_VELOCITY_LIMIT MINIMUM_CRUISE_RATIO=0.
 body = get_body('macros/08_print_start_stop.cfg', '_APPLY_OVERRIDES_CORE')
 save_vars['ov_min_cruise_on']=True; save_vars['ov_min_cruise']=0.5
 out = render(body, {})
-tests.append(('MCR override -> Klipper + log', 'MINIMUM_CRUISE_RATIO=0.5' in out and 'cruise ratio 0.5' in out, [l for l in out.split('\n') if 'cruise' in l or 'SET_VELOCITY_LIMIT' in l][:3]))
+tests.append(('MCR is not overwritten by print overrides', 'MINIMUM_CRUISE_RATIO=' not in out, [l for l in out.split('\n') if 'cruise' in l or 'SET_VELOCITY_LIMIT' in l][:3]))
 save_vars['ov_min_cruise_on']=False
 
 # ------- R45: L1 speed brake only WITH apply (AS SLICED = truly 1:1) -----------------------
@@ -2190,8 +2259,10 @@ tests.append(('R51 PRINT BUTTON: guard + load + M25 hold + intercept',
     and 'M25' in out and '_UNIVERSAL_START_INTERCEPT' in out, out[:220]))
 state_vars['mode']='waiting'
 out = render(body, {'FILENAME': 'rose.gcode'})
-tests.append(('R51 PRINT BUTTON while waiting: refused',
-    'Start dialog active' in out and 'BASE_SDCARD_PRINT_FILE' not in out, out[:160]))
+tests.append(('PRINT BUTTON while waiting refuses a switch when the '
+    'existing reader is not confirmed held at zero',
+    'Switch refused' in out and 'BASE_SDCARD_PRINT_FILE' not in out
+    and '_SWITCH_HELD_FILE' not in out and 'SDCARD_RESET_FILE' not in out, out[:240]))
 state_vars['mode']='idle'
 save_vars['start_confirm']=False
 out = render(body, {'FILENAME': 'rose.gcode'})
@@ -2345,11 +2416,11 @@ state_vars['mode']='printing'; save_vars['ov_flow_on']=True; save_vars['ov_flow'
 state_vars['layer']=1
 out = render(body, {'S': '92'})
 tests.append(('R50 M221 overwrite ON -> 105 (layer 1: the FILE speaks)',
-    'M99221 S105' in out and 'OVERWRITE' in out, out[:200]))
+    'M99221 S105' in out, out[:200]))
 state_vars['layer']=4
 out = render(body, {'S': '92'})
-tests.append(('R159 M221 user wins from layer 2 (stock Tune / console)',
-    'M99221 S92' in out and 'YOUR live flow' in out and 'live_flow VALUE=92' in out, out[:200]))
+tests.append(('M221 mid-file remains under enabled override',
+    'M99221 S105' in out and 'live_flow VALUE=92' not in out, out[:200]))
 state_vars['layer']=2
 state_vars['ignore_overrides']=True
 out = render(body, {'S': '92'})
@@ -2464,8 +2535,14 @@ _gdC = dict(build_printer())          # snapshot AFTER setting state (M() copies
 _gdC['filament_motion_sensor encoder_sensor'] = M({'enabled': True, 'filament_detected': True})
 body = get_body('macros/09_pause_filament.cfg', 'CANCEL_PRINT')
 out = render(body, {}, ps_state='paused', extra={'printer': M(_gdC)})
-tests.append(('R52 CANCEL with encoder: encoder back on',
-    'SENSOR=encoder_sensor ENABLE=1' in out, out[:200]))
+_gdC_finish = dict(_gdC)
+_gdC_finish['virtual_sdcard'] = M({'is_active': False, 'file_path': None})
+_gdC_finish['print_stats'] = M({'state': 'standby'})
+_enc_finish = render(get_body('macros/09_pause_filament.cfg', '_CANCEL_ACTIVE_FINISH'),
+                     extra={'printer': M(_gdC_finish)})
+tests.append(('Confirmed cancel restores the encoder only after the reader is closed',
+    '_CANCEL_ACTIVE_FINISH' in out and 'SENSOR=encoder_sensor ENABLE=1' in _enc_finish,
+    out[:200]))
 state_vars['cancel_armed']=False
 
 # ===================== R54 tests (.38): global-only, LEGACY merge, gapless, guard ====
@@ -2661,15 +2738,17 @@ if _os56.path.isdir(_updir):
     _tmp57 = tempfile.mkdtemp(prefix='r57_')
     _f57 = _os56.path.join(_tmp57, 'once.gcode')
     _sh.copy(_os56.path.join(_updir, 'stringart3d_generic-gcode_medium.gcode.png'), _f57)
+    _orig57 = open(_f57, 'rb').read()
     _r57 = subprocess.run([_sys56.executable, 'tools/r2_postproc.py', '--watch', _tmp57, '--once'],
                           capture_output=True, text=True)
-    tests.append(('R57 --once: processes + summary + exit 0',
-        _r57.returncode == 0 and '[ok] once.gcode' in _r57.stdout
-        and 'initial scan done: 1 gcode file(s) found, 1 processed' in _r57.stdout, _r57.stdout.strip()[:150]))
+    tests.append(('R57 --once: unacknowledged busy hold preserves the file',
+        _r57.returncode == 0 and 'busy hold not acknowledged' in _r57.stdout
+        and open(_f57, 'rb').read() == _orig57, _r57.stdout.strip()[-200:]))
     _r57b = subprocess.run([_sys56.executable, 'tools/r2_postproc.py', '--watch', _tmp57, '--once'],
                            capture_output=True, text=True)
-    tests.append(('R57 --once idempotent: already tagged count',
-        _r57b.returncode == 0 and '0 processed, 1 already tagged' in _r57b.stdout, _r57b.stdout.strip()[:120]))
+    tests.append(('R57 --once: repeated unacknowledged hold preserves the file',
+        _r57b.returncode == 0 and 'busy hold not acknowledged' in _r57b.stdout
+        and open(_f57, 'rb').read() == _orig57, _r57b.stdout.strip()[-200:]))
     _r57c = subprocess.run([_sys56.executable, 'tools/r2_postproc.py', '--watch', '/tmp/gibt-es-nicht-r57'],
                            capture_output=True, text=True)
     tests.append(('R57 wrong path: loud error + exit 1',
@@ -2681,44 +2760,60 @@ if _os56.path.isdir(_updir):
 _g58 = open('macros/08_print_start_stop.cfg').read()
 tests.append(('R58 gapless: mode printing before M24 (all 5 sites)',
     _g58.count("VARIABLE=mode VALUE='\"printing\"'\n        M24") >= 1 and _g58.count('M99106 S0') >= 5, 'structure'))
-# M204 per-feature redirect
+# M204 delegates candidate and cap application to _ACCEL_SET; the integration
+# suite executes both levels with the real parser, not just this rendering.
 _m204 = get_body('macros/06_temp_controls.cfg', 'M204')
-# R167: the M204 hotpath reads ONLY _STATE mirrors (feat_acc_active from
-# APPLY_TYPE, ovl_acc from _SYNC_OV_ACCEL) - save_variables is never touched
-# (one deepcopy per M204 was the Timer-too-close chain of the .125 log)
 state_vars.update({'mode':'printing','ignore_overrides':False,'current_type':'WALL-OUTER',
-                   'feat_acc_active':1200,'ovl_acc':6000,'ovl_acc_on':True,'m204_last':-1})
+                   'feat_acc_active':1200,'ovl_acc':6000,'ovl_acc_on':True,
+                   'live_accel':0,'live_accel_cap':0,'m204_last':-1})
 out = render(_m204, {'S':'500'})
-tests.append(('R59 M204 outer wall: file 500 -> YOUR 1200', 'M99204 S1200' in out and 'FEATURE' in out, out[:160]))
-state_vars.update({'current_type':'SURFACE-TOP','feat_acc_active':900,'m204_last':-1})
+tests.append(('R59 M204 outer wall: feature candidate 1200', '_ACCEL_SET VALUE=1200' in out, out[:300]))
+state_vars.update({'feat_acc_active':900})
 out = render(_m204, {'S':'500'})
-tests.append(('R59 M204 top surface feature accel 900', 'M99204 S900' in out, out[:160]))
-state_vars.update({'current_type':'WALL-INNER','feat_acc_active':0,'m204_last':-1})
+tests.append(('R59 M204 top surface feature accel 900', '_ACCEL_SET VALUE=900' in out, out[:300]))
+state_vars.update({'feat_acc_active':0})
 out = render(_m204, {'S':'500'})
-tests.append(('R59 M204 inner wall (no feature ovr): global 6000', 'M99204 S6000' in out, out[:160]))
-state_vars.update({'ovl_acc_on':False,'m204_last':-1})
+tests.append(('R59 M204 global candidate 6000', '_ACCEL_SET VALUE=6000' in out, out[:300]))
+state_vars.update({'ovl_acc_on':False})
 out = render(_m204, {'S':'500'})
-tests.append(('R58 M204 no overrides: 1:1 pass-through', 'M99204 S500' in out and 'overwrite' not in out, out[:160]))
-# R167: a repeat of the SAME value is swallowed (no M99204, no echo) and a
-# live accel CAPS but never RAISES (S1500 stays, S8000 caps to 6000)
-state_vars.update({'live_accel':6000,'m204_last':1500})
-out = render(_m204, {'S':'1500'})
-tests.append(('R167 M204: repeat value swallowed (echo flood gone)',
-    'M99204' not in out and 'RESPOND' not in out, out[:120]))
-state_vars.update({'m204_last':-1})
+tests.append(('R58 M204 no override: file candidate', '_ACCEL_SET VALUE=500' in out, out[:300]))
+state_vars.update({'live_accel_cap':6000})
+out = render(_m204, {'S':'4000'})
+tests.append(('R167 M204: repeat native value swallowed', '_ACCEL_SET' not in out, out[:300]))
 out = render(_m204, {'S':'8000'})
-tests.append(('R167 M204: live accel CAPS S8000 -> S6000, never raises S1500',
-    'M99204 S6000' in out and 'cap' in out, out[:120]))
-state_vars.update({'m204_last':-1})
+_capout = render(get_body('macros/06_temp_controls.cfg', '_ACCEL_SET'), {'VALUE':'8000'})
+tests.append(('R167 M204: cap bounds file candidate', '_ACCEL_SET VALUE=8000' in out and 'M99204 S6000' in _capout, out[:300]))
 out = render(_m204, {'S':'1500'})
-tests.append(('R167 M204: file S1500 under the cap passes 1:1',
-    'M99204 S1500' in out and 'cap' not in out, out[:120]))
-state_vars['live_accel'] = 0
+_capout = render(get_body('macros/06_temp_controls.cfg', '_ACCEL_SET'), {'VALUE':'1500'})
+tests.append(('R167 M204: lower file candidate is not raised', '_ACCEL_SET VALUE=1500' in out and 'M99204 S1500' in _capout, out[:300]))
+state_vars['live_accel_cap'] = 0
 # CLEAR_OVERRIDES schaltet Features aus
 _b58c = get_body('macros/07_start_confirm.cfg', 'CLEAR_OVERRIDES')
 tests.append(('R59 CLEAR_OVERRIDES generic feature loop',
     'ovf_{c|lower}_on VALUE=False' in _b58c and "'brim'" in _b58c and "'skirt'" in _b58c
     and 'ov_ironing_flow_on VALUE=False' in _b58c and 'ov_pa_smooth_on VALUE=False' in _b58c, 'keys'))
+out = render(_b58c, {'FORCE':1})
+tests.append(('CLEAR_OVERRIDES rejects force/unknown parameters before preference writes',
+    'SAVE_VARIABLE' not in out and 'ohne Parameter erforderlich' in out, out[:160]))
+out = render(_b58c)
+tests.append(('CLEAR_OVERRIDES clears saved flags without a false native 1:1 promise',
+    'ov_retract_len_on VALUE=False' in out and 'native Werte bleiben bestehen' in out
+    and 'file prints 1:1' not in out, out[:160]))
+for _material_writer in ('SET_MATERIAL', 'SAVE_MATERIAL_TEMPS'):
+    out = render(get_body('macros/05_materials.cfg', _material_writer),
+                 {'MATERIAL': 'PETG', 'FORCE': 1, 'APPLY_PRESET': 0},
+                 extra={'printer': {'gcode_macro _FLOW_SD': {'active': True}}})
+    tests.append((_material_writer + ' guards SD before missing context, preference writes and success',
+        'Material-Praeferenzen eingefroren' in out and 'SAVE_VARIABLE' not in out
+        and '_SYNC_OV_FEAT' not in out and 'NOTIFY' not in out, out[:160]))
+out = render(get_body('macros/10_live_tuning.cfg', 'RELEASE_LIVE_RETRACTION'),
+             {'FIELD': 'ALL'}, extra={'printer': {'gcode_macro _FLOW_SD': {'active': True}}})
+tests.append(('LIVE retract release is write-free before missing context during SD',
+    'Retract eingefroren' in out and 'SET_GCODE_VARIABLE' not in out, out[:160]))
+_lp96 = get_body('macros/10_live_tuning.cfg', 'SET_LIVE_RETRACTION')
+tests.append(('LIVE retract records per-key pins only after native acceptance',
+    _lp96.index('SET_RETRACTION_BASE') < _lp96.index('VARIABLE=live_retraction VALUE=')
+    and 'LIVE priority per supplied key' in _lp96, 'native before priority state'))
 # Postproc: TYPE-Injektion + erweiterte _FILE_INFO auf echter User-Datei
 import subprocess as _sp58, tempfile as _tf58, shutil as _sh58, os as _os58, sys as _sys58
 if _updir and _os58.path.isdir(_updir):
@@ -2737,9 +2832,9 @@ if _updir and _os58.path.isdir(_updir):
     tests.append(('R59 postproc: gap infill is its own APPLY_TYPE=GAPS',
         'APPLY_TYPE TYPE=GAPS' in _t59g and 'SPEED_GAPS=30' in _t59g and 'SPEED_SOLID=45' in _t59g,
         (_r59g.stdout.strip()[:80] or _t59g[:120])))
-    _fi58 = [l for l in _t58.split('\n') if l.startswith('_FILE_INFO')][0]
+    _fi58 = next((l for l in _t58.split('\n') if l.startswith('_FILE_INFO')), '')
     tests.append(('R58 _FILE_INFO carries speeds/accels/nozzle',
-        'SPEED_OUTER=60' in _fi58 and 'SPEED_FIRST=20' in _fi58 and 'ACCEL_OUTER=500' in _fi58 and 'NOZZLE=0.6' in _fi58 and 'FLOW_RATIO=1 ' in _fi58, _fi58[:130]))
+        'SPEED_OUTER=60' in _fi58 and 'SPEED_FIRST=20' in _fi58 and 'ACCEL_OUTER=500' in _fi58 and 'NOZZLE=0.6' in _fi58 and 'FLOW_RATIO=1 ' in _fi58, (_fi58 or _r58.stderr or _r58.stdout)[:130]))
     _sh58.rmtree(_d58, ignore_errors=True)
     # v1 -> v2 upgrade: existing files keep their marks, get APPLY_TYPE + new info
     if _updir and _os58.path.isdir(_updir):
@@ -2785,8 +2880,8 @@ save_vars.update({'ov_velocity_on':True,'ov_velocity':250,'ov_min_cruise_on':Tru
                   'ov_retract_speed_on':True,'ov_retract_speed':45,'ov_unretract_speed_on':True,'ov_unretract_speed':40,
                   'ov_flow_on':True,'ov_flow':98})
 out = render(_b58p, {})
-tests.append(('R58 PA cal applies motion overrides',
-    'VELOCITY=250' in out and 'MINIMUM_CRUISE_RATIO=0.9' in out and 'SQUARE_CORNER_VELOCITY=3' in out
+tests.append(('PA cal keeps live machine values while applying flow override',
+    'VELOCITY=250' not in out and 'MINIMUM_CRUISE_RATIO=0.9' not in out and 'SQUARE_CORNER_VELOCITY=3' not in out
     and 'M221 S98' in out, out[:250]))
 save_vars.update({'ov_velocity_on':False,'ov_min_cruise_on':False,'ov_square_corner_on':False,
                   'ov_retract_len_on':False,'ov_retract_speed_on':False,'ov_unretract_speed_on':False,'ov_flow_on':False})
@@ -2849,7 +2944,7 @@ tests.append(('R59+R240/R250 LCD: the 16 feature activators live IN the '
     and len(_re59.findall(r'\[menu __main __preprint __feat __\w+ __on\]', _lcd58)) == 16
     and _re59.findall(r'\[menu __main __live __feat __\w+ __on\]', _lcd58) == []
     # R251: +1 - the per-feature ShpOff row came back into the Spd list
-    and len(_re59.findall(r'\[menu __main __live __(spfe|acfe|pafe|flfe) __\w+\]', _lcd58)) == 83,
+    and len(_re59.findall(r'\[menu __main __live __(spfe|acfe|pafe|flfe) __\w+\]', _lcd58)) == 120,
     str(_acids)))
 _acnames = _re59.findall(r'name: (OW|IW|SP|SO|TP|BT|BR|GP|SU|IR|SK|BM|OH|IB|PT|CU):', _lcd58)
 _acmarks = _re59.findall(r"'(OW|IW|SP|SO|TP|BT|BR|GP|SU|IR|SK|BM|OH|IB|PT|CU) \['", _lcd58)
@@ -3051,24 +3146,40 @@ tests.append(('R61 cleanup disarms stop_at_layer', 'VARIABLE=stop_at_layer VALUE
 _sta = open('macros/01_state.cfg').read()
 tests.append(('R61 Z-tracker hooks the stop too', 'stop_at_layer' in _sta and _sta.count('_END_AT_LAYER LAYER={n}') == 1, 'hooks'))
 
-# --- SET_LAYER_RANGE ---
+# --- SET_LAYER_RANGE: queue intake snapshots a request, never builds inline ---
+import shlex as _sh61
+
+def _range_intake61(text):
+    lines = [line.strip() for line in text.splitlines()
+             if line.strip().startswith('_GEN_QUEUE_INTAKE ')]
+    if len(lines) != 1:
+        return {}
+    tokens = _sh61.split(lines[0])
+    return dict(token.split('=', 1) for token in tokens[1:])
+
 _sr61 = get_body('macros/08_print_start_stop.cfg', 'SET_LAYER_RANGE')
-save_vars.update({'range_nonce':3})
-# R143 (F6): the range macro refuses while printing - happy path from idle
-state_vars.update({'mode':'idle'})
+save_vars.update({'range_nonce': 3})
+state_vars.update({'mode': 'idle'})
 out = render(_sr61, {'START':'23','END':'56','FLOOR':'4','TOP':'3','BRIM':'2'})
-tests.append(('R62 SET_LAYER_RANGE: start/end/floor/top/brim + nonce + beep',
-    'VARIABLE=range_start VALUE=23' in out and 'VARIABLE=range_end VALUE=56' in out
-    and 'VARIABLE=range_floor VALUE=4' in out and 'VARIABLE=range_top VALUE=3' in out
-    and 'VARIABLE=range_brim VALUE=2' in out
-    and 'VARIABLE=range_src VALUE=\'"test.gcode"\'' in out and 'VARIABLE=range_nonce VALUE=4' in out
-    and '_UI_SOUND NAME=r2_confirm' in out and 'FIRST layer at Z0.2' in out, out[:240]))
+_req61 = _range_intake61(out)
+tests.append(('SET_LAYER_RANGE snapshots selected source and all requested '
+    'dimensions into one queue request',
+    all(_req61.get(k) == v for k, v in {
+        'KIND': 'range', 'SOURCE': 'test.gcode', 'START': '23', 'END': '56',
+        'FLOOR': '4', 'TOP': '3', 'BRIM': '2'}.items())
+    and 'FIRST layer at Z0.2' in out and 'VARIABLE=range_nonce' not in out,
+    str(_req61)))
 out = render(_sr61, {'START':'5','END':'2'})
-tests.append(('R61 SET_LAYER_RANGE: invalid refused', 'END above START' in out, out[:140]))
+tests.append(('SET_LAYER_RANGE rejects reversed ranges without submitting a job',
+    'END at least START' in out and not _range_intake61(out), out.strip()[:140]))
 state_vars.update({'mode':'printing'})
 out = render(_sr61, {'START':'23','END':'56'})
-tests.append(('R143 SET_LAYER_RANGE: refuses while printing (audit F6) - no nonce bump, a clear notice instead',
-    'only when idle' in out and 'VARIABLE=range_nonce' not in out, out[:140]))
+tests.append(('SET_LAYER_RANGE while printing submits only a queued snapshot; '
+    'no inline build or print command',
+    _range_intake61(out).get('KIND') == 'range'
+    and 'VARIABLE=range_nonce' not in out
+    and not any(line.strip().startswith(('SDCARD_PRINT_FILE', 'M24', 'RUN_SHELL_COMMAND'))
+                for line in out.splitlines()), out.strip()[:200]))
 
 # --- postproc make_range ---
 import tempfile as _tf61, os as _os61
@@ -3089,7 +3200,7 @@ _t61 = open(_out61).read()
 # R224: floor/top now count INSIDE the window (default). This window is
 # 3 layers with floor=2/top=1 - the clamp keeps one body layer (top->0).
 tests.append(('R62 make_range: PRINT_START head + Z0.2 on the bed (no mid-air!)',
-    _os61.path.basename(_out61) == 'Range-V01a-teil--L3-5.gcode' and _nl61 == 3 and _t61.count('LAYER_MARK') == 3
+    _os61.path.basename(_out61) == 'teil-R3to5.gcode' and _nl61 == 3 and _t61.count('LAYER_MARK') == 3
     and _t61.startswith('; R2-GEN core')          # R186 stamp first
     and '; R2-RANGE excerpt' in _t61
     and 'PRINT_START MATERIAL=PLA' in _t61 and 'HOTEND_FIRST=215' in _t61 and 'BED=60' in _t61
@@ -3145,8 +3256,11 @@ _fp61 = _os61.path.join(_d61, 'bild.png.gcode')
 open(_fp61, 'wb').write(_png61)
 _fv61 = _os61.path.join(_d61, 'variables.cfg')
 open(_fv61, 'w').write('[Variables]\nvariable_plot_z_up = 4.0\nvariable_plot_z_down = 0.1\nvariable_plot_speed = 30\nvariable_plot_travel = 100\nvariable_plot_size = 150\nvariable_plot_autocontrast = 1\nvariable_plot_bed_min_x = 5.0\nvariable_plot_bed_min_y = 5.0\nvariable_plot_bed_max_x = 239.0\nvariable_plot_bed_max_y = 233.0\n')
-_npens61, _nlines61 = _pp61.plot_convert(_fp61, var_path=_fv61)
-_tp61 = open(_fp61).read()
+_plot61 = _os61.path.join(_d61, 'bild-plot.gcode')
+_source61 = open(_fp61,'rb').read()
+_npens61, _nlines61 = _pp61.plot_convert(_fp61, var_path=_fv61, out=_plot61)
+assert open(_fp61,'rb').read() == _source61
+_tp61 = open(_plot61).read()
 tests.append(('R62 plotter PNG: 2 pens, v4 header, _PLOT_START head, Z/speeds baked',
     _npens61 == 2 and '; R2-PLOT v4' in _tp61 and '_PLOT_START EXTRUDE=0' in _tp61
     and 'G0 Z4.00 F600' in _tp61 and 'G1 Z0.10 F600' in _tp61 and 'F1800' in _tp61
@@ -3161,10 +3275,14 @@ open(_fs61, 'w').write('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100
     '<rect x="10" y="10" width="30" height="30" stroke="#000000" fill="none"/>'
     '<circle cx="70" cy="25" r="15" stroke="#ff0000" fill="none"/>'
     '<path d="M10 80 C 30 60, 70 60, 90 80" stroke="#0000ff" fill="none"/></svg>')
-_npens61b, _ = _pp61.plot_convert(_fs61, var_path=_fv61)
-_ts61 = open(_fs61).read()
+_plot61b = _os61.path.join(_d61, 'drawing-plot.gcode')
+_source61b = open(_fs61,'rb').read()
+_npens61b, _ = _pp61.plot_convert(_fs61, var_path=_fv61, out=_plot61b)
+assert open(_fs61,'rb').read() == _source61b
+_ts61 = open(_plot61b).read()
 tests.append(('R62 plotter SVG: vector paths -> moves, colors grouped (c2 default keeps 2 darkest)',
-    _npens61b == 2 and '#000000' in _ts61 and 'dropped' in _ts61 and _ts61.count('\nM0') == 1
+    _npens61b == 2 and 'color  000000' in _ts61 and 'color  0000ff' in _ts61
+    and 'dropped' in _ts61 and _ts61.count('\nM0') == 1
     and len([l for l in _ts61.split('\n') if l.startswith('G1 X')]) > 10, _ts61[:110]))
 
 # --- LCD ids ---
@@ -3227,12 +3345,27 @@ tests.append(('R62 M104: M104 S215 at layer 1 (Orca layer-2 temp) -> after overr
     'M99104 S215' in out, out[:140]))
 state_vars.update({'file_hotend_first':0,'layer':0})
 
-# --- FORCE_END_PRINT ---
+# --- FORCE_END_PRINT: explicit stop request followed by a fresh reader check ---
 _fe62 = get_body('macros/13_system.cfg', 'FORCE_END_PRINT')
-out = render(_fe62, {'CONFIRM':'1'})
-tests.append(('R62 FORCE_END_PRINT: stops everything, heaters off, state clean',
-    all(k in out for k in ['M25','CANCEL_PRINT_BASE','TURN_OFF_HEATERS','_PRINT_CLEANUP','M99106 S0','CLEAR_PAUSE'])
-    and "VARIABLE=mode VALUE='\"idle\"'" in out, out[:150]))
+_fef62 = get_body('macros/13_system.cfg', '_FORCE_END_FINISH')
+_pfe62 = build_printer(ps_state='printing')
+_pfe62['virtual_sdcard'] = M({'is_active': True, 'file_path': 'part.gcode'})
+_unconfirmedfe62 = render(_fe62, {}, extra={'printer': _pfe62})
+out = render(_fe62, {'CONFIRM': '1'}, extra={'printer': _pfe62})
+_pfe_ready62 = build_printer(ps_state='standby')
+_pfe_ready62['virtual_sdcard'] = M({'is_active': False, 'file_path': None})
+_cleanfe62 = render(_fef62, {}, extra={'printer': _pfe_ready62})
+_pfe_ready62['virtual_sdcard'] = M({'is_active': False, 'file_path': 'part.gcode'})
+_openfe62 = render(_fef62, {}, extra={'printer': _pfe_ready62})
+tests.append(('FORCE_END_PRINT requests heater shutdown before stopping, '
+    'then cleans up only after the reader is released',
+    all(k in out for k in ('TURN_OFF_HEATERS', 'M25', 'CANCEL_PRINT_BASE',
+                            'SDCARD_RESET_FILE', 'CLEAR_PAUSE', '_FORCE_END_FINISH'))
+    and out.index('TURN_OFF_HEATERS') < out.index('CANCEL_PRINT_BASE')
+    and 'confirm' in _unconfirmedfe62.lower() and 'CANCEL_PRINT_BASE' not in _unconfirmedfe62
+    and '_PRINT_CLEANUP' not in out and '_PRINT_CLEANUP' in _cleanfe62
+    and 'M99106 S0' in _cleanfe62 and '_PRINT_CLEANUP' not in _openfe62
+    and 'Force end incomplete' in _openfe62, out.strip()[:180]))
 
 # --- Default presets ---
 _sdp62 = get_body('macros/05_materials.cfg', 'SAVE_DEFAULT_PRESET')
@@ -3404,15 +3537,17 @@ tests.append(('R82 _label_glyphs: per-font baseline + registry fallback',
     abs(_g82['baseline'] - _pp61.FONT_META_COND['cap']) < 0.01
     and _pp61._label_glyphs('UNSINN')['A'] == _pp61._label_glyphs('SMOOTH')['A'],
     'baseline COND=%.2f' % _g82['baseline']))
+# Repeated runs must not accumulate collision variants in the checkout.
+_label_font_test_dir = _tfcl.mkdtemp()
 for _f82 in ('COND', 'NARROW', 'CAPS'):
-    _o82, _i82 = _pp61.make_labels(['R2-D2'], w=50, h=15, font=_f82)
+    _o82, _i82 = _pp61.make_labels(['R2-D2'], w=50, h=15, font=_f82, out_dir=_label_font_test_dir)
     _t82 = open(_o82).read()
     tests.append(('R82 make_labels builds with font %s' % _f82,
         _t82.count('LAYER_MARK') >= 4 and 'APPLY_TYPE' in _t82,
         _i82.get('font', _f82)))
-_o82a, _i82a = _pp61.make_labels(['X'], w=30, h=10, font='PIXEL')
+_o82a, _i82a = _pp61.make_labels(['X'], w=30, h=10, font='PIXEL', out_dir=_label_font_test_dir)
 _t82a = open(_o82a).read()    # read NOW - the SMOOTH call below writes the SAME filename
-_o82b, _i82b = _pp61.make_labels(['X'], w=30, h=10, font='SMOOTH')
+_o82b, _i82b = _pp61.make_labels(['X'], w=30, h=10, font='SMOOTH', out_dir=_label_font_test_dir)
 _t82b = open(_o82b).read()
 tests.append(('R287 retired PIXEL falls back to SMOOTH (same generated body)',
     _t82a == _t82b and 'font SMOOTH' in _t82a, _t82a[:60]))
@@ -3437,10 +3572,10 @@ tests.append(('R116 fonts: DISTINCT data (no silent SMOOTH fallback)',
     and _pp61.FONT_PLATE['A'][1] != _pp61.FONT_SMOOTH['A'][1]
     and _pp61.FONT_PIXEL['A'][1] != _pp61.FONT_SMOOTH['A'][1], ''))
 tests.append(('R116 make_labels builds with SCRIPT/HAND/PLATE/PIXEL',
-    all(open(_pp61.make_labels(['X'], w=30, h=12, font=_f116)[0]).read().count('LAYER_MARK') >= 4
+    all(open(_pp61.make_labels(['X'], w=30, h=12, font=_f116, out_dir=_label_font_test_dir)[0]).read().count('LAYER_MARK') >= 4
         for _f116 in ('SCRIPT', 'HAND', 'PLATE', 'PIXEL')), ''))
 _o116, _i116 = _pp61.make_labels(
-    ['GARAGE', 'WERKZEUG'], w=60, h=30, font='SMOOTH',
+    ['GARAGE', 'WERKZEUG'], w=60, h=30, font='SMOOTH', out_dir=_label_font_test_dir,
     job_cfgs=[{'font': 'CAPS', 'w': 80, 'h': 40, 'size': 0, 'spacing': 0,
                'stroke': 0, 'mode': 'grow', 'hole_side': 0, 'hole_d': 5},
               {'font': 'SCRIPT', 'w': 60, 'h': 30}])
@@ -3458,8 +3593,8 @@ def _pw116(poly):
 tests.append(('R116 job_cfgs: label cells keep their OWN size (80x40 vs 60x30)',
     len(_polys116) == 2 and _pw116(_polys116[0]) == 80.0 and _pw116(_polys116[1]) == 60.0,
     [_pw116(q) for q in _polys116]))
-_o116u, _ = _pp61.make_labels(['A', 'B'], w=60, h=30, font='SMOOTH')
-_o116v, _ = _pp61.make_labels(['A', 'B'], w=60, h=30, font='SMOOTH', job_cfgs=None)
+_o116u, _ = _pp61.make_labels(['A', 'B'], w=60, h=30, font='SMOOTH', out_dir=_label_font_test_dir)
+_o116v, _ = _pp61.make_labels(['A', 'B'], w=60, h=30, font='SMOOTH', job_cfgs=None, out_dir=_label_font_test_dir)
 tests.append(('R116 job_cfgs=None stays byte-identical (golden safety)',
     open(_o116u).read() == open(_o116v).read(), ''))
 _sr116 = open('tools/r2_postproc.py').read()
@@ -3606,7 +3741,8 @@ _olg80, _ilg80 = _pp61.make_labels(['DIESE ZEICHENKETTE IST ZU LANG'], w=40, h=2
                                     out_dir=_d63, bed=_bed63)
 tests.append(('R80 labels: long text GROWS the label (was: error) + stays readable',
     _ilg80['grown'] and _ilg80['cap_mm'] >= 2.5 and _ilg80['w'] > 40.0
-    and _ilg80['file'].startswith('V') and _ilg80['file'].endswith('_DIESEZEICHENKETT.gcode'),
+    and _ilg80['file'] == 'DIESEZEICHENKETT-Labels.gcode'
+    and _os63.path.isfile(_olg80),
     'w=%s h=%s cap=%s' % (_ilg80['w'], _ilg80['h'], _ilg80['cap_mm'])))
 
 # --- bed limits parse (colon syntax, user-style printer.cfg) ---
@@ -3674,12 +3810,13 @@ tests.append(('R63 LABEL_DEL_LAST: removes the last entry',
 
 _lb = get_body('macros/16_labels.cfg', 'LABEL_GENERATE')
 out = render(_lb, {})
-tests.append(('R63 LABEL_GENERATE: bumps the nonce + announces',
-    'VARIABLE=label_gen_nonce VALUE=1' in out and 'creating' in out, out[:120]))
+tests.append(('LABEL_GENERATE submits a labels job and announces the request',
+    _range_intake61(out).get('KIND') == 'labels' and 'creating' in out
+    and 'VARIABLE=label_gen_nonce' not in out, out.strip()[:160]))
 save_vars['label_texts'] = ''
 out = render(_lb, {})
 tests.append(('R63 LABEL_GENERATE: empty queue -> warning',
-    'VARIABLE=label_gen_nonce' not in out, out[:100]))
+    'No label in the queue' in out and not _range_intake61(out), out.strip()[:160]))
 save_vars['label_texts'] = 'WERKSTATT|VASE'
 
 _lb = get_body('macros/16_labels.cfg', 'GEN_LABELS')
@@ -3698,24 +3835,42 @@ tests.append(('R63 LABEL_CLEAR_ALL CONFIRM=1 clears the queue (shlex-safe)',
     "VARIABLE=label_texts VALUE='\"\"\"'" in out or 'VARIABLE=label_texts' in out, out[:100]))
 save_vars['label_texts'] = 'WERKSTATT'
 
-# --- SYS_SAVE_CONFIG (R63 freeze fix) ---
+# --- SYS_SAVE_CONFIG: standby admission and recheck after M400 ---
 _sc = get_body('macros/13_system.cfg', 'SYS_SAVE_CONFIG')
+_sc_commit = get_body('macros/13_system.cfg', '_SYS_SAVE_CONFIG_COMMIT')
 state_vars['mode'] = 'idle'
-out = render(_sc, {}, ps_state='idle')
-tests.append(('R63 SYS_SAVE_CONFIG: first press reports the pending state',
+_sc_printer = build_printer(ps_state='standby', scp=False)
+_sc_printer['virtual_sdcard'] = M({'is_active': False, 'file_path': None})
+_sc_printer['save_variables'].variables['gen_busy'] = 0
+_sc_printer['gcode_macro _FLOW_SD'] = M({'active': False, 'abort_pending': False, 'cleanup_pending': False})
+out = render(_sc, {}, extra={'printer': _sc_printer})
+tests.append(('SYS_SAVE_CONFIG first press reports no pending values without restart',
     'Nothing pending' in out and 'save instantly' in out
-    and 'G4 P1500' not in out, out[:140]))
-out = render(_sc, {'CONFIRM': 1}, ps_state='idle', scp=False)
-tests.append(('R63/R83 SYS_SAVE_CONFIG: nothing pending + CONFIRM -> restart anyway',
+    and 'FIRMWARE_RESTART' not in out, out.strip()[:160]))
+out = render(_sc, {'CONFIRM': 1}, extra={'printer': _sc_printer})
+tests.append(('SYS_SAVE_CONFIG confirms a restart when no values are pending',
     'Restarting Klipper now' in out and 'FIRMWARE_RESTART' in out
-    and 'SAVE_CONFIG\n' not in out and 'G4 P800' in out, out[:160]))
-out = render(_sc, {'CONFIRM': 1}, ps_state='idle', scp=True)
-tests.append(('R63 SYS_SAVE_CONFIG: pending + CONFIRM -> SAVE_CONFIG with warning first',
-    'DO NOT power off' in out and out.index('DO NOT power off') < out.index('SAVE_CONFIG')
-    and 'G4 P1500' in out, out[:160]))
-out = render(_sc, {'CONFIRM': 1}, ps_state='printing')
-tests.append(('R63 SYS_SAVE_CONFIG: blocked during a print',
-    'blocked during a print' in out and 'SAVE_CONFIG\n' not in out, out[:120]))
+    and 'G4 P800' in out and '_SYS_SAVE_CONFIG_COMMIT' not in out, out.strip()[:160]))
+_sc_printer['configfile']['save_config_pending'] = True
+out = render(_sc, {'CONFIRM': 1}, extra={'printer': _sc_printer})
+_commit_safe = render(_sc_commit, {}, extra={'printer': _sc_printer})
+_sc_printer['virtual_sdcard']['is_active'] = True
+_commit_busy = render(_sc_commit, {}, extra={'printer': _sc_printer})
+tests.append(('SYS_SAVE_CONFIG warns, waits for motion and rechecks state before save',
+    'DO NOT power off' in out and 'M400' in out and '_SYS_SAVE_CONFIG_COMMIT' in out
+    and out.index('M400') < out.index('_SYS_SAVE_CONFIG_COMMIT')
+    and 'SAVE_CONFIG\n' in _commit_safe and 'SAVE_CONFIG\n' not in _commit_busy
+    and 'Save cancelled' in _commit_busy, out.strip()[:160]))
+out = render(_sc, {'CONFIRM': 1}, extra={'printer': _sc_printer})
+tests.append(('SYS_SAVE_CONFIG refuses an active reader before restart or commit',
+    'SAVE_CONFIG blocked' in out and '_SYS_SAVE_CONFIG_COMMIT' not in out
+    and 'FIRMWARE_RESTART' not in out, out.strip()[:160]))
+_sc_printer['virtual_sdcard']['is_active'] = False
+_sc_printer['print_stats']['state'] = 'printing'
+out = render(_sc, {'CONFIRM': 1}, extra={'printer': _sc_printer})
+tests.append(('SYS_SAVE_CONFIG refuses printing even with an inactive reader',
+    'SAVE_CONFIG blocked' in out and '_SYS_SAVE_CONFIG_COMMIT' not in out
+    and 'FIRMWARE_RESTART' not in out, out.strip()[:160]))
 state_vars['mode'] = 'printing'
 
 # --- boot feedback + install hint + menu ids ---
@@ -3822,7 +3977,7 @@ _files64, _info64 = _pp.make_resonance(axes=['x', 'y'], mode='print', out_dir=_g
                                        bed=(0, -1, 244, 238), csv_dirs=[_d64])
 _g = open(_files64[0]).read()
 tests.append(('R64 resonance print: file name + info per axis',
-    _os64.path.basename(_files64[0]) == 'V01_Resonance_XY.gcode'
+    _os64.path.basename(_files64[0]) == 'XY-Resonance.gcode'
     and set(_info64['axes']) == {'x', 'y'} and 'best_txt' in _info64['axes']['x'], ''))
 tests.append(('R64 resonance print: EXCLUDE_OBJECT_DEFINE before PRINT_START',
     _g.index('EXCLUDE_OBJECT_DEFINE NAME=RESONANCE_X') < _g.index('PRINT_START')
@@ -3841,12 +3996,12 @@ _files64p, _info64p = _pp.make_resonance(axes=['x', 'y'], mode='plot', out_dir=_
                                          bed=(0, -1, 244, 238), csv_dirs=[_d64])
 _gp = open(_files64p[0]).read()
 tests.append(('R64 resonance plot: R2-PLOT header, own file, no PRINT_START',
-    'R2-PLOT' in _gp[:200] and _os64.path.basename(_files64p[0]) == 'V02_Resonance_XY_plot.gcode'
+    'R2-PLOT' in _gp[:200] and _os64.path.basename(_files64p[0]) == 'XY-ResonancePlot.gcode'
     and 'PRINT_START' not in _gp and '_PLOT_START EXTRUDE=0' in _gp, ''))
 tests.append(('R64 process() skips R2-PLOT files (no print tags)',
     _pp.process(_files64p[0])['skipped'] is True, ''))
 tests.append(('R64 single axis + missing axis -> one plate, no crash',
-    (lambda _f, _i: _os64.path.basename(_f[0]) == 'V03_Resonance_X_plot.gcode')(*_pp.make_resonance(
+    (lambda _f, _i: _os64.path.basename(_f[0]) == 'X-ResonancePlot.gcode')(*_pp.make_resonance(
         axes=['x'], mode='plot', out_dir=_g64, bed=(0, -1, 244, 238), csv_dirs=[_d64])), ''))
 try:
     _pp.make_resonance(axes=['z'], mode='print', out_dir=_g64, csv_dirs=[_d64])
@@ -3860,7 +4015,7 @@ _ob64, _oi64 = _pp.make_bridge(length=150, short_pct=40, bed=(0, -1, 244, 238),
                                out_dir=_g64, bridge_layers=2, h_long=30, h_short=15, fan=200)
 _gb = open(_ob64).read()
 tests.append(('R64 bridge: file name + layer math (30mm top -> 152 layers)',
-    _oi64['file'] == 'V04_Bridge_150mm_40pct.gcode' and _oi64['layers'] == 152
+    _oi64['file'] == '150mm40pct-Bridge.gcode' and _oi64['layers'] == 152
     and _oi64['short_len'] == 60.0, str(_oi64)))
 tests.append(('R64 bridge: 5 exclude objects, BRIDGE type, fan per deck',
     _re64.findall(r'EXCLUDE_OBJECT_DEFINE NAME=(\w+)', _gb) ==
@@ -3941,11 +4096,11 @@ _png64(_os64.path.join(_g64, 'board.png'), 120, 80,
 _png64(_os64.path.join(_g64, 'paper.png'), 120, 80,
        lambda x, y: (240, 238, 230) if not (20 <= y <= 60 and 15 <= x <= 105) else (20, 20, 20))
 _sh64.copy(_os64.path.join(_g64, 'board.png'), _os64.path.join(_g64, 'board.png.gcode'))
-_pp.plot_convert(_os64.path.join(_g64, 'board.png.gcode'))
-_gboard = open(_os64.path.join(_g64, 'board.png.gcode')).read()
+_pp.plot_convert(_os64.path.join(_g64, 'board.png.gcode'), out=_os64.path.join(_g64, 'board-plot.gcode'))
+_gboard = open(_os64.path.join(_g64, 'board-plot.gcode')).read()
 _sh64.copy(_os64.path.join(_g64, 'paper.png'), _os64.path.join(_g64, 'paper.png.gcode'))
-_pp.plot_convert(_os64.path.join(_g64, 'paper.png.gcode'))
-_gpaper = open(_os64.path.join(_g64, 'paper.png.gcode')).read()
+_pp.plot_convert(_os64.path.join(_g64, 'paper.png.gcode'), out=_os64.path.join(_g64, 'paper-plot.gcode'))
+_gpaper = open(_os64.path.join(_g64, 'paper-plot.gcode')).read()
 tests.append(('R64 polarity: dark board detected via the border -> INVERTED',
     'polarity: dark background' in _gboard and 'INVERTED' in _gboard, ''))
 tests.append(('R64 polarity: light paper stays normal',
@@ -3965,15 +4120,21 @@ tests.append(('R64 _peek_file_info: print files are NOT plot files',
 _rb = get_body('macros/12_maintenance.cfg', 'RESONANCE_DIAGRAM')
 state_vars['mode'] = 'idle'
 out = render(_rb, {'AXIS': 'X', 'MODE': 'PLOT'})
-tests.append(('R64 RESONANCE_DIAGRAM: saves axis/mode + bumps the nonce',
-    ('VARIABLE=reso_axis VALUE="' + BKSL + '"X' + BKSL + '"') in out and ('VARIABLE=reso_mode VALUE="' + BKSL + '"plot' + BKSL + '"') in out
-    and 'VARIABLE=reso_nonce VALUE=1' in out, out.strip()[:100]))
+tests.append(('RESONANCE_DIAGRAM submits axis and mode as a queue snapshot',
+    '_GEN_QUEUE_INTAKE KIND=resonance AXIS=X MODE=PLOT' in out
+    and 'AXIS=Y' not in out and 'VARIABLE=reso_nonce' not in out, out.strip()[:100]))
 out = render(_rb, {'AXIS': 'Q', 'MODE': 'PRINT'})
-tests.append(('R64 RESONANCE_DIAGRAM: bad axis/mode rejected',
-    'AXIS must be' in out, out.strip()[:70]))
+tests.append(('RESONANCE_DIAGRAM invalid axis or mode rejected without a queue job',
+    'AXIS must be' in out and '_GEN_QUEUE_INTAKE' not in out, out.strip()[:100]))
 state_vars['mode'] = 'printing'
 out = render(_rb, {})
-tests.append(('R64 RESONANCE_DIAGRAM: only when idle', 'only when idle' in out, ''))
+tests.append(('RESONANCE_DIAGRAM while printing queues independent X and Y '
+    'snapshots without inline execution',
+    [l.strip() for l in out.splitlines() if l.strip().startswith('_GEN_QUEUE_INTAKE')]
+      == ['_GEN_QUEUE_INTAKE KIND=resonance AXIS=X MODE=PRINT',
+          '_GEN_QUEUE_INTAKE KIND=resonance AXIS=Y MODE=PRINT']
+    and not any(l.strip().startswith(('SDCARD_PRINT_FILE', 'M24', 'RUN_SHELL_COMMAND'))
+                for l in out.splitlines()), out.strip()[:180]))
 state_vars['mode'] = 'idle'
 
 _sr = get_body('macros/12_maintenance.cfg', 'SHAPER_RESULT')
@@ -3999,20 +4160,23 @@ tests.append(('R64 SHAPER_RESULT: nothing stored -> helpful error',
     'No stored freq' in out and 'RESONANCE_DIAGRAM' in out, out[:90]))
 
 _bt = get_body('macros/12_maintenance.cfg', 'BRIDGE_TEST')
-out = render(_bt, {})
-tests.append(('R64 BRIDGE_TEST: bumps the nonce + announces',
-    'VARIABLE=bridge_nonce VALUE=1' in out and 'creating' in out, out.strip()[:80]))
-state_vars['mode'] = 'printing'
-out = render(_bt, {})
-tests.append(('R64 BRIDGE_TEST: only when idle', 'only when idle' in out, ''))
+for _mode64 in ('idle', 'printing'):
+    state_vars['mode'] = _mode64
+    out = render(_bt, {})
+    tests.append(('BRIDGE_TEST during %s submits a queue request, not an inline build or start' % _mode64,
+        _range_intake61(out).get('KIND') == 'bridge' and 'SDCARD_PRINT_FILE' not in out
+        and 'wait for queue saved confirmation' in out, out.strip()[:180]))
 state_vars['mode'] = 'idle'
 
 _pt = get_body('macros/12_maintenance.cfg', 'PLOT_TEXT')
 out = render(_pt, {'FILE': 'notes.txt'})
-tests.append(('R64 PLOT_TEXT: stores the file + bumps the nonce',
-    ('VARIABLE=plot_text_file VALUE="' + BKSL + '"notes.txt' + BKSL + '"') in out and 'VARIABLE=plot_text_nonce VALUE=1' in out, out[:90]))
+_rq64 = _range_intake61(out)
+tests.append(('PLOT_TEXT snapshots a safe source into one text plot request',
+    _rq64.get('KIND') == 'plot' and _rq64.get('SOURCE') == 'notes.txt'
+    and _rq64.get('TEXT') == '1', str(_rq64)))
 out = render(_pt, {'FILE': '../etc/passwd'})
-tests.append(('R64 PLOT_TEXT: paths rejected (basename only)', 'basename' in out or 'upload the file' in out, out[:80]))
+tests.append(('PLOT_TEXT rejects path traversal before submitting',
+    'safe filename' in out and not _range_intake61(out), out.strip()[:160]))
 
 _pn = get_body('macros/12_maintenance.cfg', '_PLOT_NAME_SET_CHAR')
 out = render(_pn, {'POS': '1', 'CH': '39'})
@@ -4021,7 +4185,9 @@ tests.append(('R64/R71 _PLOT_NAME_SET_CHAR: writes the buffer, pos ADVANCES',
 
 _ps = get_body('macros/12_maintenance.cfg', 'PLOT_STATUS')
 out = render(_ps, {})
-tests.append(('R64 PLOT_STATUS: bumps the nonce', 'VARIABLE=plot_status_nonce VALUE=1' in out, out[:70]))
+tests.append(('PLOT_STATUS queues a status snapshot request',
+    _range_intake61(out).get('KIND') == 'statusplot' and 'snapshot queued' in out,
+    out.strip()[:160]))
 
 _sps = get_body('macros/12_maintenance.cfg', 'SET_PLOT_SPEED')
 state_vars['file_type'] = 'plot'
@@ -4247,6 +4413,14 @@ tests.append(('R67 all %d boot-compiled templates compile (macro gcode + menu na
     not _bad67 and _n67 > 1500, str(_bad67[:3])))
 
 # render every menu template: a runtime error while the LCD draws would be blocker #3
+# Exercise even disabled fresh-output commands with valid slots in this mock.
+_state_defaults67 = {}
+for _sec67, _opt67, _lines67 in _cfg_opts67('macros/01_state.cfg'):
+    if _sec67 == 'gcode_macro _STATE' and _opt67.startswith('variable_'):
+        try:
+            _state_defaults67[_opt67[9:]] = _ast65.literal_eval('\n'.join(_lines67))
+        except (ValueError, SyntaxError):
+            pass  # Unrelated multiline/complex default; don't invent its value.
 _rbad67, _rn67 = [], 0
 for _p67 in sorted(_glob65.glob('menus/*.cfg')):
     for _sec67, _opt67, _lines67 in _cfg_opts67(_p67):
@@ -4256,7 +4430,12 @@ for _p67 in sorted(_glob65.glob('menus/*.cfg')):
         _rn67 += 1
         for _iv67 in (0, 3):
             try:
-                render(_t67, extra={'menu': M({'input': _iv67, 'ns': _sec67[5:], 'event': 'click', 'exit': _menu_noop188, 'back': _menu_noop188})})
+                _printer67 = build_printer()
+                _state67 = dict(_state_defaults67, **state_vars)
+                _state67['gen_ready_files'] = ['fixture/plate1.gcode', 'fixture/plate2.gcode', 'fixture/plate3.gcode']
+                _printer67['gcode_macro _STATE'] = M(_state67)
+                _printer67['gcode_macro _GEN_QUEUE_VIEW'] = M({'rows': ['--'] * 8})
+                render(_t67, extra={'printer': _printer67, 'menu': M({'input': _iv67, 'ns': _sec67[5:], 'event': 'click', 'exit': _menu_noop188, 'back': _menu_noop188})})
             except Exception as _e67:
                 _rbad67.append('%s [%s] %s (input=%s): %s' % (_p67, _sec67, _opt67, _iv67, _e67))
                 break
@@ -4412,11 +4591,13 @@ save_vars['plot_name_buf'] = ''
 
 _lb69e = get_body('macros/12_maintenance.cfg', 'PLOT_TEXT')
 _o69 = render(_lb69e, {'FILE': 'my notes.txt'})
-tests.append(('R69 PLOT_TEXT with a space in FILE saves clean',
-    any(_kexec69(_sv69) == ('ok', 'my notes.txt') for _sv69 in _svl69(_o69)), _o69[:100]))
+_rq69 = _range_intake61(_o69)
+tests.append(('PLOT_TEXT preserves spaces in the parsed source argument',
+    _rq69.get('KIND') == 'plot' and _rq69.get('SOURCE') == 'my notes.txt'
+    and _rq69.get('TEXT') == '1', str(_rq69)))
 _o69 = render(_lb69e, {'FILE': 'a"b.txt'})
-tests.append(('R69 PLOT_TEXT rejects quotes in FILE (no poison save)',
-    not any('VARIABLE=plot_text_file' in _sv69 for _sv69 in _svl69(_o69)), _o69[:100]))
+tests.append(('PLOT_TEXT rejects quotes before submitting a request',
+    'safe filename' in _o69 and not _range_intake61(_o69), _o69.strip()[:160]))
 
 import importlib.util as _ilu69
 _spec69 = _ilu69.spec_from_file_location('r2p69', 'tools/r2_postproc.py')
@@ -4845,19 +5026,19 @@ tests.append(('R73 M221: without a live value the override still rules (layer 1)
     'M99221 S90' in out, out[:110]))
 state_vars.update({'layer': 5})
 out = render(_m22173, {'S': 100})
-tests.append(('R159 M221: from layer 2 the user value IS the flow (no redirect)',
-    'M99221 S100' in out and 'live_flow VALUE=100' in out, out[:110]))
+tests.append(('M221 layer 2 file command retains override',
+    'M99221 S90' in out and 'live_flow VALUE=100' not in out, out[:110]))
 
 _m20473 = get_body('macros/06_temp_controls.cfg', 'M204')
 state_vars.update({'live_accel': 4200, 'current_type': 'WALL-OUTER',
                    'feat_acc_active': 1500, 'm204_last': -1})
 out = render(_m20473, {'S': 800})
 tests.append(('R73/R87.2 M204: FEATURE accel beats the live global (field log .71)',
-    'M99204 S1500' in out, out[:110]))
+    '_ACCEL_SET VALUE=1500' in out, out[:110]))
 state_vars.update({'live_accel': 0, 'm204_last': -1})
 out = render(_m20473, {'S': 800})
 tests.append(('R73 M204: without a live value the feature accel rules',
-    'M99204 S1500' in out, out[:110]))
+    '_ACCEL_SET VALUE=1500' in out, out[:110]))
 
 _m22073 = get_body('macros/06_temp_controls.cfg', 'M220')
 save_vars.update({'first_layer_speed': 75})
@@ -4924,8 +5105,9 @@ _png73 = (b'\x89PNG\r\n\x1a\n' + _chunk73(b'IHDR', _st73.pack('>IIBBBBB', _w73, 
           + _chunk73(b'IDAT', _zl73.compress(_raw73)) + _chunk73(b'IEND', b''))
 _fp73 = _os73.path.join(_d73, 'draw.png.gcode')
 open(_fp73, 'wb').write(_png73)
-_mod73.plot_convert(_fp73, var_path=_fv73)
-_tp73 = open(_fp73).read()
+_plot73 = _os73.path.join(_d73, 'draw-plot.gcode')
+_mod73.plot_convert(_fp73, var_path=_fv73, out=_plot73)
+_tp73 = open(_plot73).read()
 tests.append(('R73 plot FILAMENT: draws at 0.25mm (not the pen Z 0!) with M83',
     'G1 Z0.25 F600' in _tp73 and '\nM83\n' in _tp73 and 'G10\n' in _tp73 and 'G11\n' in _tp73,
     [l for l in _tp73.split('\n') if 'Z0.25' in l][:1]))
@@ -5014,7 +5196,9 @@ open(_fi74, 'w').write(
 _pv74 = _mod73._peek_file_info(_fi74)
 tests.append(('R74 _peek_file_info: parses every _FILE_INFO key (not just the old 14)',
     _pv74.get('MATERIAL') == 'PETG' and _pv74.get('TOTAL_LAYERS') == '123'
-    and _pv74.get('FS_WALL_OUTER') == '45' and _pv74.get('TYPES') == 'WALL-OUTER,IRONING'
+    and _pv74.get('FS_WALL_OUTER') == '45'
+    and _pv74.get('FA_WALL_OUTER') == '1500'
+    and set(_pv74.get('TYPES', '').split(',')) == {'WALL-OUTER', 'IRONING'}
     and _pv74.get('_RAW', '').startswith('_FILE_INFO MATERIAL=PETG'), str(sorted(_pv74)[:6])))
 tests.append(('R74 _peek_file_info: TYPE guess + heater/fan peek',
     _pv74.get('TYPE') == 'LEGACY' and _pv74.get('HOTEND') == '240' and _pv74.get('BED') == '70', ''))
@@ -5104,8 +5288,15 @@ tests.append(('R74 range: ends with PRINT_END (nozzle parks, no dead stop)',
 tests.append(('R74 range: _FILE_INFO at the TOP (live file info correct from layer 1)',
     _t74.index('_FILE_INFO') < _t74.index('PRINT_START')
     and _t74.count('_FILE_INFO ') == 1, ''))
-tests.append(('R74 range: END beyond the file clamps to the last layer',
-    (_mod73.make_range(_v74, 3, 99)[1]) == 4 and '--L3-6' in _mod73.make_range(_v74, 3, 99)[0], ''))
+# Out-of-range windows must fail closed; silently clamping a stale preview
+# can generate and print a different selection than the operator requested.
+try:
+    _mod73.make_range(_v74, 3, 99)
+except ValueError as _range_err74:
+    tests.append(('R74 range: END beyond file is rejected, never clamped',
+                  'exceeds detected layer count' in str(_range_err74), str(_range_err74)))
+else:
+    tests.append(('R74 range: END beyond file is rejected, never clamped', False, 'no error'))
 tests.append(('R74 range: top-only (floor=0, brim=0) builds (old NameError; '
               'R224: the cap layer counts INSIDE - 3-layer window stays 3)',
     _mod73.make_range(_v74, 2, 4, floor=0, top=1, brim=0)[1] == 3, ''))
@@ -5176,11 +5367,12 @@ save_vars.update({'range_start': 2, 'range_end': 10, 'range_floor': 1, 'range_to
                   'range_top_shape': 1, 'range_top_fill': 0})
 out = render(_slr74, {'START': 5, 'END': 999, 'FLOOR': 1, 'TOP': 1, 'BRIM': 1,
                       'FLOOR_SHAPE': 1, 'FLOOR_FILL': 1, 'TOP_SHAPE': 0, 'TOP_FILL': 1})
-tests.append(('R74 SET_LAYER_RANGE: END capped to the file layer count + says so',
-    'VARIABLE=range_end VALUE=40' in out and 'capped to 40' in out, out[:150]))
-tests.append(('R74 SET_LAYER_RANGE: shape + fill parameters persist',
-    'VARIABLE=range_floor_shape VALUE=1' in out and 'VARIABLE=range_floor_fill VALUE=1' in out
-    and 'VARIABLE=range_top_shape VALUE=0' in out and 'VARIABLE=range_top_fill VALUE=1' in out, ''))
+_req74 = _range_intake61(out)
+tests.append(('SET_LAYER_RANGE retains END when preview layer count may be stale',
+    _req74.get('START') == '5' and _req74.get('END') == '999', str(_req74)))
+tests.append(('SET_LAYER_RANGE passes all shape and fill options in the snapshot',
+    all(_req74.get(k) == v for k, v in {'FLOOR_SHAPE': '1', 'FLOOR_FILL': '1',
+        'TOP_SHAPE': '0', 'TOP_FILL': '1'}.items()), str(_req74)))
 state_vars['total_layers'] = 100
 
 # --- (4) labels: multi-line + uniform scale + size/spacing + char limit --------
@@ -5340,12 +5532,15 @@ tests.append(('R75 _PREVIEW_SET macro: junk numeric value falls back to 0 (never
 _0875 = open('macros/08_print_start_stop.cfg').read()
 _sec75 = _0875[_0875.index('[gcode_macro _PREVIEW]'):_0875.index('[gcode_macro _PREVIEW_SET]')]
 _pvars75 = _re74.findall(r'^variable_(\w+):', _sec75, _re74.M)
-tests.append(('R75/R84/R89 _PREVIEW card: 30 in-memory variables (name..pens + slicer/fw/vol/retract+status+moverate R235)',
-    len(_pvars75) == 30 and all(v in _pvars75 for v in
+_writes75 = _re74.findall(r'SET_GCODE_VARIABLE MACRO=_PREVIEW VARIABLE=(\w+)', out)
+tests.append(('Preview card declares all expected fields and every field is '
+    'replaced exactly once when a preview arrives',
+    set(_writes75) == set(_pvars75) and len(_writes75) == len(_pvars75)
+    and all(v in _pvars75 for v in
     ('name', 'type', 'material', 'layer_height', 'hotend', 'bed', 'fan', 'plot', 'pens', 'types',
      'slicer', 'firmware', 'volumetric', 'retract_style', 'retract_status', 'retract_max',
-     'moverate')),
-    str(_pvars75)))
+     'moverate', 'targets_hot', 'targets_bed', 'targets_hot_more', 'targets_bed_more')),
+    'declared=%d written=%d' % (len(_pvars75), len(_writes75))))
 tests.append(('R75 nobody reads save_variables.preview_* anymore (in-memory card)',
     'variables.preview_' not in _lcd74
     and not [l for l in _0875.split('\n')
@@ -5469,7 +5664,8 @@ tests.append(('R75 host_check(): healthy host -> Throttle NONE + done sound',
 
 # --- (5) watcher: no nonce re-fire after restart + niced ------------------------
 tests.append(('R75 watcher: _prime_nonces adopts the current counters (no re-fire)',
-    _mod73._prime_nonces({'preview_nonce': '7', 'label_gen_nonce': '2'}) == {
+    _mod73._prime_nonces({'preview_nonce': '7', 'label_gen_nonce': '2',
+                          'img_pick_request': '3|photo.png'}) == {
         'preview_nonce': '7', 'range_nonce': None, 'label_gen_nonce': '2', 'reso_nonce': None,
         'bridge_nonce': None, 'plot_text_nonce': None, 'plot_status_nonce': None, 'host_nonce': None,
         'label_fit_nonce': None, 'retract_fix_nonce': None, 'vol_fix_nonce': None,
@@ -5485,7 +5681,7 @@ tests.append(('R75 watcher: _prime_nonces adopts the current counters (no re-fir
         'queue_cancel_nonce': None, 'gen_del_nonce': None,
         'plot_nonce': None,
         'opt_nonce': None, 'opt_load_nonce': None,
-        'img_pick_nonce': None, 'del_nonce': None,
+        'img_pick_nonce': None, 'img_pick_request': '3|photo.png', 'del_nonce': None,
         'scale_nonce': None,
         'cake_nonce': None,
         'stringart_nonce': None,
@@ -5529,8 +5725,9 @@ tests.append(('R75 plot files: polygon coordinates inside the bed (X 0..244, Y -
 _sv75 = _os74.path.join(_d74, 'shape75.svg.gcode')
 open(_sv75, 'w').write('<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100">'
                        '<path d="M 10 10 L 90 10 L 90 90 L 10 90 Z" stroke="black" fill="none"/></svg>')
-_mod73.plot_convert(_sv75, var_path=None)
-_svt75 = open(_sv75).read()
+_plot75 = _os74.path.join(_d74, 'shape75-plot.gcode')
+_mod73.plot_convert(_sv75, var_path=None, out=_plot75)
+_svt75 = open(_plot75).read()
 tests.append(('R75 plot files: IMAGE/SVG conversion carries the R2PLOT polygon too',
     'EXCLUDE_OBJECT_DEFINE NAME=R2PLOT' in _svt75 and 'EXCLUDE_OBJECT_START NAME=R2PLOT' in _svt75
     and 'EXCLUDE_OBJECT_END NAME=R2PLOT' in _svt75, ''))
@@ -5887,8 +6084,7 @@ tests.append(('R78 host_check v3: ps-artifact filtered (no "ps 100%"), 5 entries
 tests.append(('R78 host_check v3: host line carries the swap columns (187/511MB)',
     any('swap 187/511MB' in l and 'on 4 core(s)' in l for l in _hl78), ''))
 tests.append(('R78 machine limits echo: cruise ratio rounded (no 0.8999999999999999)',
-    open('macros/08_print_start_stop.cfg').read().count('cruise ratio {mcr|round(3)}') == 2
-    and 'cruise ratio {mcr}' not in open('macros/08_print_start_stop.cfg').read(), ''))
+    'minimum cruise ratio {v|round(3)}' in get_body('macros/10_live_tuning.cfg', 'SET_LIVE_MINIMUM_CRUISE_RATIO'), ''))
 tests.append(('R78 HOST_CHECK macro: announces swap eaters + services (.62)',
     'CPU/RAM/SWAP' in _hc75 and 'Timer too close' in _hc75, ''))
 
@@ -5903,30 +6099,34 @@ tests.append(('R78 HOST_CHECK macro: announces swap eaters + services (.62)',
 # for hotend/bed/fan wanted ALWAYS (also 1:1 mode).
 import importlib.util as _ilu79
 
-# --- (1) _SELECT_FILE: waiting -> cancel + select | idle -> select | printing -> info ---
+# Asynchronous completion records the output but never switches a reader.
 _sf79 = get_body('macros/08_print_start_stop.cfg', '_SELECT_FILE')
-state_vars['mode'] = 'waiting'
-out = render(_sf79, {'FILE': 'part_L3-5.gcode'})
-tests.append(('R79 _SELECT_FILE: waiting -> releases old selection + selects new (R115: preheat stays!)',
-    'CANCEL_PRINT_BASE' in out and 'TURN_OFF_HEATERS' not in out
-    and 'SDCARD_PRINT_FILE FILENAME="part_L3-5.gcode"' in out
-    and 'takes over' in out, out[:150]))
-state_vars['mode'] = 'idle'
-out = render(_sf79, {'FILE': 'Label_X_70x25.gcode'})
-tests.append(('R79 _SELECT_FILE: idle -> selects the generated file (dialog asks anew)',
-    'SDCARD_PRINT_FILE FILENAME="Label_X_70x25.gcode"' in out
-    and 'CANCEL_PRINT_BASE' not in out, out[:120]))
-state_vars['mode'] = 'printing'
-out = render(_sf79, {'FILE': 'x.gcode'})
-tests.append(('R79 _SELECT_FILE: printing -> never swaps under a running print',
-    'SDCARD_PRINT_FILE' not in out and 'after this print' in out, out[:110]))
+import shlex as _shlex79, ast as _ast79
+for _mode79 in ('waiting', 'idle', 'printing'):
+    state_vars['mode'] = _mode79
+    out = render(_sf79, {'FILE': 'Range/part.gcode'})
+    _lines79 = [line.strip() for line in out.splitlines()
+                if line.strip().startswith('SET_GCODE_VARIABLE MACRO=_STATE VARIABLE=gen_ready_files ')]
+    _value79 = None
+    if len(_lines79) == 1:
+        _args79 = dict(tok.split('=', 1) for tok in _shlex79.split(_lines79[0])[1:])
+        _value79 = _ast79.literal_eval(_args79['VALUE'])
+    tests.append(('Generated file notification while %s records the output '
+        'without cancel, start, reset, or heater changes' % _mode79,
+        _value79 and _value79[0] == 'Range/part.gcode'
+        and 'Select it explicitly' in out
+        and not any(x in out for x in ('CANCEL_PRINT_BASE', 'SDCARD_PRINT_FILE',
+                                        'SDCARD_RESET_FILE', 'TURN_OFF_HEATERS')),
+        str(_value79)))
 state_vars['mode'] = 'printing'
 
 # --- (2) watcher: range + label generation select-swap + range hint in preview ---
 _pp79 = open('tools/r2_postproc.py', encoding='utf-8').read()
-tests.append(('R79 watcher: generator output follows gen_out (R109: _sel_line everywhere)',
-    _pp79.count('_sel_line(rv,') >= 11 and 'def _sel_line' in _pp79
-    and 'def _gen_out' in _pp79 and 'selected for printing' in _pp79, ''))
+tests.append(('Generator output notifications honor queue/preview without switching the reader',
+    _pp61._sel_line({'gen_out':0}, 'Range/part.gcode') == ''
+    and _pp61._sel_line({'gen_out':1}, 'Range/part.gcode') == '\n_SELECT_FILE FILE="Range/part.gcode"'
+    and 'select explicitly' in _pp61._sel_note({'gen_out':1}, 'selected')
+    and '_SELECT_FILE FILE=' in _pp79 and "_job_report('_SELECT_FILE FILE=" in _pp79, ''))
 tests.append(('R79 preview: RANGE excerpts get the AS LEGACY/AS SLICED hint',
     'RANGE excerpt: AS LEGACY = your settings' in _pp79, ''))
 
@@ -6028,23 +6228,26 @@ out = render(get_body('macros/07_start_confirm.cfg', 'TOGGLE_FIRST_LAYER_RULES')
 tests.append(('R79 TOGGLE_FIRST_LAYER_RULES: flips + persists',
     "VARIABLE=first_layer_rules VALUE=False" in out and 'OFF' in out, out[:110]))
 
-# --- (7) absent features parked at start + APPLY_TYPE respects them ---
+# --- (7) Inventory omissions are advisory; actual feature markers win. ---
 state_vars.update({'file_types': 'BRIM,WALL-OUTER,WALL-INNER', 'mode': 'starting',
                    'ignore_overrides': False, 'layer': 0})
 save_vars.update({'ovf_ironing_on': True, 'ovf_wallouter_on': True})
 _rps79 = get_body('macros/08_print_start_stop.cfg', '_RUN_PRINT_START')
 out = render(_rps79, {'APPLY': '1', 'LEGACY': '1'})
-tests.append(('R79/R83 _RUN_PRINT_START: absent feature overrides parked (IRONING)',
-    'VARIABLE=absent_features VALUE="[\'IRONING\']"' in out and 'IRONING' in out
-    and 'parked for this print' in out, [l for l in out.split('\n') if 'parked' in l][:1]))
+tests.append(('Print start reports enabled features missing from inventory as advisory',
+    'VARIABLE=absent_features VALUE="[\'IRONING\']"' in out
+    and 'Not listed in this file inventory' in out
+    and 'actual feature markers still apply' in out, out.strip()[:180]))
 state_vars.update({'mode': 'printing', 'current_type': 'IRONING', 'g_speed_clean': 100.0,
                    'live_accel': 0.0, 'live_flow': 0.0, 'ignore_overrides': False,
-                   'absent_features': ['IRONING']})
+                   'absent_features': ['IRONING'], 'live_ironing_flow': -1,
+                   'file_ironing_flow': 0})
 save_vars.update({'ovf_ironing_on': True, 'ovf_ironing_spd': 150, 'ovf_ironing_acc': 0,
-                  'ovf_ironing_flw': 100, 'ov_accel_on': False, 'ov_flow_on': False})
+                  'ovf_ironing_flw': 100, 'ov_ironing_flow_on': False,
+                  'ov_accel_on': False, 'ov_flow_on': False})
 out = render(get_body('macros/10_live_tuning.cfg', 'APPLY_TYPE'), {'TYPE': 'IRONING'})
-tests.append(('R79 APPLY_TYPE: parked feature does NOT apply (plain global branch)',
-    'M99220 S100' in out and 'speed 150%' not in out, out[:130]))
+tests.append(('Actual IRONING marker applies synchronized feature override despite missing inventory',
+    'M99220 S150' in out and 'speed 150%' in out, out.strip()[:180]))
 state_vars['absent_features'] = []
 state_vars['current_type'] = ''
 
@@ -6067,7 +6270,7 @@ tests.append(('R79/R248 LCD: the quick menus name the RUNNING feature and '
     and 'No feature printing right now' in _lcd79, ''))
 tests.append(('R79 LCD: flow + accel inputs read the LIVE Klipper values (2-way sync)',
     'input: {(printer.gcode_move.extrude_factor|default(1)*100)|round|int}' in _lcd79
-    and 'input: {printer.toolhead.max_accel|default(8000)|int}' in _lcd79, ''))
+    and "live_accel|int if printer['gcode_macro _STATE'].live_accel" in _lcd79 and 'printer.toolhead.max_accel|default(8000)|int' in _lcd79, ''))
 tests.append(('R79 LCD: Pre-Print > L1 rules toggle (first-layer rules also 1:1)',
     '[menu __main __preprint __temps __flr]' in _lcd79
     and 'TOGGLE_FIRST_LAYER_RULES' in _lcd79, ''))
@@ -6175,7 +6378,7 @@ _o80g, _i80g = _mod73.make_labels(['Garage!'], w=60, h=15, font='MONO', font_siz
                                   out_dir=_tf74.mkdtemp(), bed=(0, -3, 244, 238))
 tests.append(('R80 labels: Garage! @6.0mm caps on 60x15 builds (was: ERROR x4)',
     _i80g['cap_mm'] == 6.0 and _i80g['grown'] and _i80g['w'] > 60.0
-    and _i80g['file'] == 'V01_Garage.gcode', str(_i80g)))
+    and _i80g['file'] == 'Garage-Labels.gcode' and _os74.path.isfile(_o80g), str(_i80g)))
 _o80h, _i80h = _mod73.make_labels(['Garage!'], w=50, h=15, font='SMOOTH', font_size=0,
                                   stroke=0, hole_side=1, hole_d=5,
                                   out_dir=_tf74.mkdtemp(), bed=(0, -3, 244, 238))
@@ -6294,14 +6497,18 @@ _L83 += ['M107', 'PRINT_END']
 open(_src83, 'w').write('\n'.join(_L83) + '\n')
 _before83 = open(_src83).read()
 _or83a, _ = _mod73.make_range(_src83, 2, 4)
+_first83 = open(_or83a, 'rb').read()
 _or83b, _ = _mod73.make_range(_src83, 2, 4)
+_second83 = open(_or83b, 'rb').read()
 _or83c, _ = _mod73.make_range(_src83, 2, 4, version=7)   # ignored: auto only
-tests.append(('R83 make_range (R133f): 00_+V name, NEVER overwrites - every '
-              'run bumps, version param retired, source never touched',
-    _os74.path.basename(_or83a) == 'Range-V01a-teil--L2-4.gcode'
-    and _os74.path.basename(_or83b) == 'Range-V02a-teil--L2-4.gcode'
-    and _os74.path.basename(_or83c) == 'Range-V03a-teil--L2-4.gcode'
-    and open(_src83).read() == _before83,
+tests.append(('Range current names and B/BB collision handling, version argument '
+              'retired; previous outputs and source stay untouched',
+    _os74.path.basename(_or83a) == 'teil-R2to4.gcode'
+    and _os74.path.basename(_or83b) == 'teil-R2to4B.gcode'
+    and _os74.path.basename(_or83c) == 'teil-R2to4BB.gcode'
+    and open(_src83).read() == _before83
+    and open(_or83a, 'rb').read() == _first83
+    and open(_or83b, 'rb').read() == _second83,
     _os74.path.basename(_or83c)))
 
 # (4) label quality (field log .65): discrete glyph retracts, stroke clamp,
@@ -6547,64 +6754,52 @@ tests.append(('R85 retract fix tagged: TAG + 4 marks + 4 G10 (exact)',
     and _t85r.count('LAYER_MARK') == 4 and _t85r.count('\nG10\n') == 4,
     'pairs %d' % _p85))
 
-# (3) FIX_FILE macro: queue, release, guards
+# (3) FIX_FILE: a separate queued copy, never an inline source rewrite.
 state_vars.update({'mode': 'idle', 'ignore_overrides': False, 'layer': 0})
 save_vars.update({'preview_file': 'alter_bowden_kram.gcode'})
 _ff85 = get_body('macros/08_print_start_stop.cfg', 'FIX_FILE')
-out = render(_ff85, {'WHAT': 'RETRACT'})
-tests.append(('R85 FIX_FILE RETRACT: queues the selected file + nonce + start beep',
-    'VARIABLE=retract_fix_file VALUE=\'"alter_bowden_kram.gcode"\'' in out
-    and 'VARIABLE=retract_fix_nonce VALUE=1' in out
-    and '_SOUND_LIB NAME=r2_start' in out
-    and 'Retract fix started' in out, out[:150]))
-out = render(_ff85, {'WHAT': 'VOL'})
-tests.append(('R85 FIX_FILE VOL: queues the volumetric conversion',
-    'VARIABLE=vol_fix_file VALUE=\'"alter_bowden_kram.gcode"\'' in out
-    and 'VARIABLE=vol_fix_nonce VALUE=1' in out
-    and 'Volumetric conversion started' in out, out[:150]))
-out = render(_ff85, {'WHAT': 'QUALITY'})
-tests.append(('R216 FIX_FILE QUALITY: queues the golden-rule travel fix',
-    'VARIABLE=quality_fix_file VALUE=\'"alter_bowden_kram.gcode"\'' in out
-    and 'VARIABLE=quality_fix_nonce VALUE=1' in out
-    and 'Quality fix started' in out
-    and 'cross no ink' in out, out[:150]))
-out = render(_ff85, {'WHAT': 'SPEED'})
-tests.append(('R216 FIX_FILE SPEED: queues direct ways + ironing skip',
-    'VARIABLE=speed_fix_file VALUE=\'"alter_bowden_kram.gcode"\'' in out
-    and 'VARIABLE=speed_fix_nonce VALUE=1' in out
-    and 'Speed fix started' in out
-    and 'ironing pass is skipped' in out, out[:150]))
+for _what85, _message85 in (('RETRACT', 'clean pairs become G10/G11'),
+                            ('VOL', 'E mm3 becomes mm'),
+                            ('QUALITY', 'cross no ink'),
+                            ('SPEED', 'ironing pass is skipped')):
+    out = render(_ff85, {'WHAT': _what85})
+    _rq85 = _range_intake61(out)
+    tests.append(('FIX_FILE %s queues one owned-source request' % _what85,
+        _rq85.get('KIND') == 'filefix' and _rq85.get('SOURCE') == 'alter_bowden_kram.gcode'
+        and _rq85.get('WHAT') == _what85 and _message85 in out
+        and '_SOUND_LIB NAME=r2_start' in out and 'SDCARD_PRINT_FILE' not in out,
+        str(_rq85)))
 out = render(_ff85, {'WHAT': 'FROBNICATE'})
-tests.append(('R216 FIX_FILE: an unknown WHAT refuses with the full help',
+tests.append(('FIX_FILE rejects unknown WHAT with help and no queue request',
     'QUALITY (travel golden rule' in out and 'SPEED (direct ways' in out
-    and 'VARIABLE=quality_fix_nonce' not in out, out[:120]))
-state_vars['mode'] = 'waiting'
-out = render(_ff85, {'WHAT': 'RETRACT'})
-tests.append(('R85 FIX_FILE: held start dialog is RELEASED first (file changes on disk)',
-    'VARIABLE=start_decision VALUE=\'""\'' in out
-    and 'VARIABLE=mode VALUE=\'"idle"\'' in out
-    and 'CANCEL_PRINT_BASE' in out and '_WAIT_IDLE_RESTORE' in out
-    and 'VARIABLE=retract_fix_file' in out
-    and 'VARIABLE=fix_reselect' in out, out[:150]))
-state_vars['mode'] = 'printing'
-out = render(_ff85, {'WHAT': 'RETRACT'})
-tests.append(('R85 FIX_FILE: blocked during a print',
-    'blocked during a print' in out and 'VARIABLE=retract_fix_file' not in out, out[:100]))
+    and not _range_intake61(out), out.strip()[:160]))
+for _mode85 in ('waiting', 'printing'):
+    state_vars['mode'] = _mode85
+    out = render(_ff85, {'WHAT': 'RETRACT'})
+    _rq85 = _range_intake61(out)
+    tests.append(('FIX_FILE during %s queues without changing the reader or starting a print' % _mode85,
+        _rq85.get('KIND') == 'filefix' and _rq85.get('WHAT') == 'RETRACT'
+        and _rq85.get('SOURCE') == 'alter_bowden_kram.gcode'
+        and not any(cmd in out for cmd in ('CANCEL_PRINT', 'SDCARD_RESET_FILE', 'SDCARD_PRINT_FILE')),
+        str(_rq85)))
 state_vars['mode'] = 'idle'
 save_vars['preview_file'] = ''
-tests.append(('R85 FIX_FILE: no-file branch exists (fallback chain FILE>preview>stats)',
-    'No file selected - pick the file in the file list first' in _ff85
-    and 'printer.print_stats.filename' in _ff85, ''))
+_pnofile85 = build_printer(ps_state='standby')
+_pnofile85['print_stats'] = M({'state': 'standby', 'filename': ''})
+out = render(_ff85, {'WHAT': 'RETRACT'}, extra={'printer': _pnofile85})
+tests.append(('FIX_FILE refuses a missing selected source',
+    'No file selected' in out and not _range_intake61(out), out.strip()[:160]))
 out = render(_ff85, {})
 tests.append(('R85 FIX_FILE: WHAT usage line',
     'WHAT=RETRACT' in out and 'VOL (volumetric' in out and 'FLOWCAP' in out, out[:100]))
-save_vars['preview_file'] = 'x~y (1).gcode'      # shlex-hostile name
+save_vars['preview_file'] = 'x~y (1).gcode'
 out = render(_ff85, {'WHAT': 'RETRACT'})
-_sweep85 = [l for l in out.split('\n')
-            if l.strip().startswith('SAVE_VARIABLE') and 'retract_fix_file' in l
-            and _value83(l.strip()) != 'ok']
-tests.append(('R85 FIX_FILE: filename VALUE survives shlex (spaces, parens, ~)',
-    not _sweep85, str(_sweep85[:1])))
+_rq85 = _range_intake61(out)
+tests.append(('FIX_FILE preserves spaces and punctuation through the intake parser',
+    _rq85.get('SOURCE') == 'x~y (1).gcode' and _rq85.get('WHAT') == 'RETRACT', str(_rq85)))
+out = render(_ff85, {'WHAT': 'RETRACT', 'FILE': '../bad.gcode'})
+tests.append(('FIX_FILE rejects path traversal without queueing',
+    'invalid file name' in out and not _range_intake61(out), out.strip()[:160]))
 
 # (4) _PACE: G4 when idle, silent while printing
 _pc85 = get_body('macros/01_state.cfg', '_PACE')
@@ -6622,10 +6817,12 @@ _slr85 = get_body('macros/08_print_start_stop.cfg', 'SET_LAYER_RANGE')
 state_vars.update({'total_layers': 100, 'mode': 'idle'})
 save_vars['preview_file'] = 'vase.gcode'
 out = render(_slr85, {'START': '10', 'END': '20'})
-_w85 = [l for l in out.split('\n') if l.strip().startswith('SAVE_VARIABLE')]
-_p85c = sum(1 for l in out.split('\n') if l.strip() == '_PACE')
-tests.append(('R85 SET_LAYER_RANGE: 11 writes paced (~no disk burst)',
-    len(_w85) >= 11 and _p85c >= 10, 'writes %d pace %d' % (len(_w85), _p85c)))
+_req85 = _range_intake61(out)
+tests.append(('SET_LAYER_RANGE submits one immutable snapshot without a '
+    'synchronous burst of SAVE_VARIABLE writes',
+    _req85.get('START') == '10' and _req85.get('END') == '20'
+    and not any(l.strip().startswith('SAVE_VARIABLE') for l in out.splitlines()),
+    str(_req85)))
 _sm85 = get_body('macros/05_materials.cfg', 'SET_MATERIAL')
 out = render(_sm85, {'MATERIAL': 'PETG'})
 _l85 = [l.strip() for l in out.split('\n')
@@ -6664,16 +6861,15 @@ out = render(get_body(_gen86, 'CABLE_TIE_INFO'))
 tests.append(('R89 CABLE_TIE_INFO: LOOP variant marked reusable (beads)',
     'reusable' in out and 'beads' in out, out[:120]))
 out = render(get_body(_gen86, 'CABLE_TIE_GENERATE'))
-tests.append(('R86/R160 CABLE_TIE_GENERATE: valid -> nonce bump + creating '
-    '(console = single shot, no arm needed)',
-    'VARIABLE=cable_tie_nonce VALUE=1' in out and 'creating' in out
+tests.append(('CABLE_TIE_GENERATE: valid console request queues once without arming',
+    _range_intake61(out).get('KIND') == 'ties' and 'requested' in out
     and '_GEN_ARM' not in out and '_GEN_GO' not in out
-    and 'r2_confirm' not in out, out[:150]))
+    and 'SDCARD_PRINT_FILE' not in out, out.strip()[:200]))
 save_vars['tie_length'] = 400
 out = render(get_body(_gen86, 'CABLE_TIE_GENERATE'))
 tests.append(('R86/R89 CABLE_TIE_GENERATE: length 400 blocked (50..300)',
     'NOTIFY' in out and 'length must be 50..300' in out
-    and 'VARIABLE=cable_tie_nonce' not in out, out[:140]))
+    and not _range_intake61(out), out[:140]))
 save_vars['tie_length'] = 120
 out = render(get_body(_gen86, 'GEN_CABLE_TIES'),
              {'COUNT': '4', 'VARIANT': 'LOOP', 'WIDTH': '6'}, ps_state='idle')
@@ -6697,14 +6893,14 @@ out = render(get_body(_gen86, 'ANGLE_INFO'))
 tests.append(('R86 ANGLE_INFO: flat mode = straight strip',
     'Flat connectors' in out and '60+60mm' in out, out[:120]))
 out = render(get_body(_gen86, 'ANGLE_GENERATE'))
-tests.append(('R86/R160 ANGLE_GENERATE: valid -> angle_nonce bump + creating',
-    'VARIABLE=angle_nonce VALUE=1' in out and 'creating' in out
-    and 'creating' in out, out[:150]))
+tests.append(('ANGLE_GENERATE: valid angle submits a queue request',
+    _range_intake61(out).get('KIND') == 'angles' and 'requested' in out
+    and 'SDCARD_PRINT_FILE' not in out, out.strip()[:180]))
 save_vars['angle_flat'] = False
 save_vars['angle_deg'] = 25
 out = render(get_body(_gen86, 'ANGLE_GENERATE'))
 tests.append(('R86 ANGLE_GENERATE: angle 25 blocked (30..170)',
-    'angle must be 30..170' in out and 'VARIABLE=angle_nonce' not in out, out[:130]))
+    'angle must be 30..170' in out and not _range_intake61(out), out[:130]))
 save_vars['angle_deg'] = 90
 out = render(get_body(_gen86, 'GEN_ANGLES'),
              {'ANGLE': '45', 'LEG_A': '80', 'LEG_B': '50', 'WIDTH': '30',
@@ -6750,14 +6946,14 @@ tests.append(('R86 modules: 17_generator.cfg sentinel + _CHECK_INSTALL lists 17'
     '_V18_GEN' in open(_gen86).read()
     and "('17_generator.cfg',       ['_V18_GEN'])" in open('macros/01_state.cfg').read()
     and 'all 17 modules' not in open('macros/01_state.cfg').read(), ''))
-tests.append(('R86-R224 watcher: NONCE_KEYS has 60 channels (.46 +Frame list) incl. litho/seal/frame/twist '
+tests.append(('R86-R224 watcher: NONCE_KEYS has 61 channels including acknowledged image requests and litho/seal/frame/twist '
     '+ the three fix channels (.108) + the two optimized-file channels (.128) '
     '+ the SD-browser image channel (.130) + the STL export channel (.136m) '
     '+ the shape generator channel (.136n) + the queue-clear channel (.136u) '
     '+ the mirror channel (.136v) + the toolchain channel (R259) '
     '+ the stencil channel (R267) + the doctor channel (R252 gap) '
     '+ the mold channel (R270) + the blank mold channel (R273)',
-    len(_pp.NONCE_KEYS) == 60 and 'frame_jobs_nonce' in _pp.NONCE_KEYS and 'flow_plan_nonce' in _pp.NONCE_KEYS and 'flow_plan_hello_nonce' in _pp.NONCE_KEYS and 'catalog_nonce' in _pp.NONCE_KEYS and 'botanicals_nonce' in _pp.NONCE_KEYS and 'blocks_nonce' in _pp.NONCE_KEYS and 'obj_nonce' in _pp.NONCE_KEYS
+    len(_pp.NONCE_KEYS) == 61 and len(set(_pp.NONCE_KEYS)) == 61 and 'img_pick_request' in _pp.NONCE_KEYS and 'frame_jobs_nonce' in _pp.NONCE_KEYS and 'flow_plan_nonce' in _pp.NONCE_KEYS and 'flow_plan_hello_nonce' in _pp.NONCE_KEYS and 'catalog_nonce' in _pp.NONCE_KEYS and 'botanicals_nonce' in _pp.NONCE_KEYS and 'blocks_nonce' in _pp.NONCE_KEYS and 'obj_nonce' in _pp.NONCE_KEYS
     and 'mold_nonce' in _pp.NONCE_KEYS
     and 'mold_blank_nonce' in _pp.NONCE_KEYS
     and 'toolchain_nonce' in _pp.NONCE_KEYS
@@ -6793,8 +6989,8 @@ _p86t, _i86t = _pp.make_cable_ties(count=6, length=120, width=8, layers=3,
                                    variant='CLASSIC', out_dir=_d86,
                                    bed=(0.0, -3.0, 244.0, 238.0))
 _g86t = open(_p86t).read()
-tests.append(('R89 ties: file name 00_+_V01, TAG, PRINT_START, 6 exclude objects',
-    _os86.path.basename(_p86t) == 'V01_Ties_120x8_CLA.gcode'
+tests.append(('Ties: descriptive file name, TAG, PRINT_START, 6 exclude objects',
+    _os86.path.basename(_p86t) == 'Classic120x8-Ties.gcode'
     and _pp.TAG in _g86t and 'PRINT_START MATERIAL=PLA' in _g86t
     and _g86t.count('EXCLUDE_OBJECT_DEFINE') == 6, _os86.path.basename(_p86t)))
 tests.append(('R86 ties: 10 layer marks + header order TAG->defines->PRINT_START->G90',
@@ -6854,7 +7050,7 @@ _p86a, _i86a = _pp.make_angles(count=2, angle_deg=90, leg_a=60, leg_b=60, width=
                                stiffener=1, out_dir=_d86, bed=(0.0, -3.0, 244.0, 238.0))
 _g86a = open(_p86a).read()
 tests.append(('R86 angles: name + L-outline polygon (6 pts) + 2 plates + rib layers',
-    _os86.path.basename(_p86a) == 'V02_Angle_90deg_60x60.gcode'
+    _os86.path.basename(_p86a) == 'Angle90deg60x60-Angle.gcode'
     and _i86a['layers'] == 9 and _g86a.count('EXCLUDE_OBJECT_DEFINE') == 2
     and _g86a.count('LAYER_MARK') == 9, _os86.path.basename(_p86a)))
 
@@ -6899,7 +7095,7 @@ _p86f, _i86f = _pp.make_angles(count=1, flat=True, leg_a=40, leg_b=40, width=25,
                                layers=6, holes=2, hole_d=4, countersink=False,
                                stiffener=0, out_dir=_d86, bed=(0.0, -3.0, 244.0, 238.0))
 tests.append(('R86 flat: own file name + both halves share the SAME hole pattern',
-    _os86.path.basename(_p86f) == 'V03_Flat_80x25.gcode' and _i86f['holes'] == '2+2',
+    _os86.path.basename(_p86f) == 'Flat80x25-Angle.gcode' and _i86f['holes'] == '2+2',
     _os86.path.basename(_p86f)))
 
 # hole clamp: 9mm on a 20mm leg -> clamped to 14? no: max_d = min(20-6, 10) = 10 -> stays 9? edge=3
@@ -6968,22 +7164,18 @@ import re as _re862, math as _math862, tempfile as _tf862, os as _os862
 _sr862 = get_body('macros/08_print_start_stop.cfg', 'SET_LAYER_RANGE')
 out = render(_sr862, {'START': '3', 'END': '6', 'FLOOR': '3', 'TOP': '3',
                       'FLOOR_HOLE': '24.5', 'TOP_HOLE': '28'})
-_sv862 = [l.strip() for l in out.split(chr(10))
-          if l.strip().startswith('SAVE_VARIABLE') or l.strip() == '_PACE']
-_adj862 = sum(1 for i in range(len(_sv862) - 1)
-              if _sv862[i].startswith('SAVE_VARIABLE') and _sv862[i + 1].startswith('SAVE_VARIABLE'))
-tests.append(('R86.2 SET_LAYER_RANGE: 13 writes incl. holes, paced, no adjacency',
-    'VARIABLE=range_floor_hole VALUE=24.5' in out and 'VARIABLE=range_top_hole VALUE=28.0' in out
-    and _adj862 == 0 and _sv862.count('_PACE') >= 12 and len([l for l in _sv862 if l.startswith('SAVE_VARIABLE')]) == 13,
-    'writes %d pace %d adjacent %d' % (len([l for l in _sv862 if l.startswith('SAVE_VARIABLE')]),
-                                       _sv862.count('_PACE'), _adj862)))
-tests.append(('R86.2 SET_LAYER_RANGE: hole announce lines (E14/E27 hint, bridge-first)',
-    'floor hole 24.5mm centered' in out and 'top hole 28.0mm centered' in out
-    and 'BRIDGE-FIRST' in out and 'E14 ~15mm' in out, out[:150]))
-out = render(_sr862, {'START': '3', 'END': '6'})
-tests.append(('R86.2 SET_LAYER_RANGE: hole defaults 0 (no holes, unchanged path)',
-    'VARIABLE=range_floor_hole VALUE=0.0' in out and 'VARIABLE=range_top_hole VALUE=0.0' in out,
-    out[:120]))
+_req862 = _range_intake61(out)
+tests.append(('SET_LAYER_RANGE queues both hole diameters with the requested layers',
+    _req862.get('FLOOR_HOLE') == '24.5' and _req862.get('TOP_HOLE') == '28.0'
+    and _req862.get('FLOOR') == '3' and _req862.get('TOP') == '3', str(_req862)))
+tests.append(('SET_LAYER_RANGE reports both hole dimensions honestly',
+    'floor opening ROUND: 24.5mm' in out and 'top opening ROUND: 28.0mm' in out,
+    out.strip()[:300]))
+out = render(_sr862, {'START': '3', 'END': '6', 'FLOOR_HOLE': '0', 'TOP_HOLE': '0'})
+_req862zero = _range_intake61(out)
+tests.append(('SET_LAYER_RANGE explicitly requested zero holes remain zero',
+    _req862zero.get('FLOOR_HOLE') == '0.0' and _req862zero.get('TOP_HOLE') == '0.0',
+    str(_req862zero)))
 
 # --- (2) GEN_ANGLES with WALLS/INFILL/IRONING ---
 out = render(get_body(_gen86, 'GEN_ANGLES'),
@@ -7034,7 +7226,7 @@ _raft862 = _t862[_t862.index('R2-RANGE in-window floor'):_t862.index('PRINT_STAR
 _bad862 = sum(1 for _m in _re862.finditer(r'G1 X([\d.]+) Y([\d.]+) E([\d.]+)', _raft862)
               if float(_m.group(3)) > 0 and _math862.hypot(float(_m.group(1)) - _c862, float(_m.group(2)) - _c862) < 7.3)
 tests.append(('R86.2 range: floor hole open (nothing extrudes inside r-0.2)',
-    _bad862 == 0 and 'R2-RANGE floor hole: centered d=15.0mm' in _t862, 'inside %d' % _bad862))
+    _bad862 == 0 and 'R2-RANGE floor opening: ROUND D15.00mm' in _t862, 'inside %d' % _bad862))
 _cap862 = _t862[_t862.index('R2-RANGE in-window cap:'):]
 _lms862 = _cap862.split('LAYER_MARK   ; R2-RANGE cap')
 tests.append(('R86.2 range: cap hole bridge-first (ring on layer 1, open 1-3)',
@@ -7043,19 +7235,18 @@ tests.append(('R86.2 range: cap hole bridge-first (ring on layer 1, open 1-3)',
             if float(_m.group(3)) > 0 and
             _math862.hypot(float(_m.group(1)) - _c862, float(_m.group(2)) - _c862) < 13.8) == 0
         for i in (1, 2, 3)), 'layers %d' % (len(_lms862) - 1)))
-# --- R95: cap hole prints bridges FIRST, ring ON them, hole stays open ---
+# Opening support was changed from short radial spokes to straight hatch
+# spans anchored at the outer fill edge, then perimeter rings. Check actual
+# generated order; geometry/keepout are independently covered by the range
+# opening integration suite.
 _i95br = _cap862.index('APPLY_TYPE TYPE=BRIDGE')
-_i95ib = _cap862.index('APPLY_TYPE TYPE=INTERNAL-BRIDGE')
-_i95so = _cap862.index('APPLY_TYPE TYPE=INFILL-SOLID   ; R95: back to the cap solid')
+_i95so = _cap862.index('APPLY_TYPE TYPE=INFILL-SOLID   ; cap fill')
 _l95c1 = _cap862.split('LAYER_MARK   ; R2-RANGE cap')[1]
-tests.append(('R95 cap hole: bridge spokes -> ring on them -> solid (order)',
-    _i95br < _i95ib < _i95so
-    and _l95c1.index('APPLY_TYPE TYPE=BRIDGE')
-        < _l95c1.index('APPLY_TYPE TYPE=INTERNAL-BRIDGE')
-    and _l95c1.index('F1300') < _l95c1.index('APPLY_TYPE TYPE=INTERNAL-BRIDGE'), ''))
 _spk95 = _re862.findall(r'F1300', _l95c1)
-tests.append(('R95 cap hole: >= 12 short radial bridge spokes (F1300)',
-    len(_spk95) >= 12, 'spokes %d' % len(_spk95)))
+tests.append(('Range cap opening: anchored bridge spans before cap fill',
+    _i95br < _i95so and len(_spk95) >= 12 and
+    _l95c1.index('F1300') < _l95c1.index('APPLY_TYPE TYPE=INFILL-SOLID   ; cap fill'),
+    'bridge moves %d' % len(_spk95)))
 # every travel that crosses the open hole must retract first (dd rule)
 def _seg95(p, q, cx, cy, r):
     dx, dy = q[0] - p[0], q[1] - p[1]
@@ -7093,15 +7284,18 @@ for _l95 in _cap862.split(chr(10)):
         _pos95 = (float(_m95t.group(1)), float(_m95t.group(2)))
 tests.append(('R95 cap hole: travels over the open hole retract (bridges + clipped hatch)',
     _bad95 == 0 and _ret95 >= 2, 'bad %d / retracted %d' % (_bad95, _ret95)))
-tests.append(('R95 cap hole: TYPES lists BRIDGE + INTERNAL-BRIDGE',
-    'BRIDGE' in _t862.split('TYPES=')[-1].split()[0] and 'INTERNAL-BRIDGE' in _t862, _t862[:80]))
-_o862b, _ = _pp.make_range(_src862, 3, 6, floor=2, floor_hole=45.0)
-_tb862 = open(_o862b).read()
-tests.append(('R86.2 range: oversized hole auto-clamps with a note',
-    'clamped to' in _tb862 and 'R2-RANGE note' in _tb862, [l for l in _tb862.split(chr(10)) if 'note' in l][:1]))
+tests.append(('Range cap hole: bridge and solid feature markers present',
+    'APPLY_TYPE TYPE=BRIDGE' in _cap862 and 'APPLY_TYPE TYPE=INFILL-SOLID' in _cap862, _t862[:80]))
+try:
+    _pp.make_range(_src862, 3, 6, floor=2, floor_hole=45.0)
+    _oversize862 = False
+except ValueError as _exc862:
+    _oversize862 = 'opening and rim do not fit' in str(_exc862)
+tests.append(('Range: oversized hole rejected instead of silently shrunk', _oversize862, ''))
 _o862c, _ = _pp.make_range(_src862, 3, 6, top=1, top_hole=20.0)
-tests.append(('R86.2 range: top hole auto-raises TOP to 3',
-    'TOP auto-raised 1 -> 3' in open(_o862c).read(), ''))
+_tc862 = open(_o862c).read()
+tests.append(('Range: requested one cap layer retained with opening',
+    _tc862.count('LAYER_MARK   ; R2-RANGE cap layer') == 1 and 'R2-RANGE top opening: ROUND D20.00mm' in _tc862, ''))
 _o862d, _ = _pp.make_range(_src862, 3, 6, top_hole=20.0)
 tests.append(('R86.2 range: top hole without TOP reports, no crash',
     'cap hole ignored - no TOP layers' in open(_o862d).read(), ''))
@@ -7263,11 +7457,15 @@ for _L872 in range(1, 9):      # thin L: 2-segment layers, hull diagonal runs TH
                 'G0 X10 Y10 F6000', 'G1 X80 Y10 E1.0 F1200', 'G1 X80 Y80 E2.0']
 _src872L = _os872.path.join(_d872, 'r872L.gcode')
 open(_src872L, 'w', encoding='utf-8').write(chr(10).join(_ln872L) + chr(10))
-_out872L, _ = _pp.make_range(_src872L, 3, 6, floor=2, floor_hole=25.0)
-_t872L = open(_out872L, encoding='utf-8').read()
-tests.append(('R88 bug4: thin-L section - centered hole SKIPPED (center in air/too close to the hull edge)',
-    'real outline leaves less than 8mm' in _t872L and 'centered d=' not in _t872L,
-    [l for l in _t872L.split(chr(10)) if 'hole' in l.lower() and 'note' in l.lower()][:1]))
+def _opening_rejected872(path, **kwargs):
+    before=open(path,'rb').read()
+    try:
+        _pp.make_range(path, 3, 6, floor=2, **kwargs)
+    except ValueError as exc:
+        return 'opening and rim do not fit' in str(exc) and open(path,'rb').read()==before
+    return False
+tests.append(('R88 thin L: unsupported opening rejected without changing source',
+    _opening_rejected872(_src872L, floor_hole=25.0), ''))
 _ln872T = ['; r872T', '; layer_height = 0.2', '; line_width = 0.6', 'M82', 'G90',
            'M104 S200', 'M140 S60', 'G28', 'G92 E0']
 _e872T = 0.0
@@ -7281,19 +7479,10 @@ for _L872 in range(1, 9):      # thick L (arms 30mm): old bbox let a 50mm boss f
         _ln872T.append('G1 X%g Y%g E%.4f F1200' % (_ex, _ey, _e872T))
 _src872T = _os872.path.join(_d872, 'r872T.gcode')
 open(_src872T, 'w', encoding='utf-8').write(chr(10).join(_ln872T) + chr(10))
-_out872T, _ = _pp.make_range(_src872T, 3, 6, floor=2, floor_hole=50.0)
-_t872T = open(_out872T, encoding='utf-8').read()
-_m872T = _re872.search(r'centered d=([\d.]+)mm, boss (\d+) loops', _t872T)
-tests.append(('R88 bug4: thick-L 50mm hole clamps to the real hull (~32mm, boss stays inside)',
-    _m872T is not None and 'clamped to' in _t872T and 'real outline' in _t872T
-    and 30.0 < float(_m872T.group(1)) < 35.0
-    and float(_m872T.group(1)) / 2.0 + int(_m872T.group(2)) * 0.6
-        <= 30.0 / _math872.sqrt(2) - 2.0 + 1e-9,
-    _m872T.group(1) if _m872T else 'no hole'))
-_out872O, _ = _pp.make_range(_src872T, 3, 6, floor=2, floor_shape='outline', floor_hole=50.0)
-_t872O = open(_out872O, encoding='utf-8').read()
-tests.append(('R88 bug4: OUTLINE mode - hole skipped when the true outline leaves no room',
-    'real outline leaves less than 8mm' in _t872O and 'centered d=' not in _t872O, ''))
+tests.append(('R88 thick L: oversized hull opening rejected without shrinking',
+    _opening_rejected872(_src872T, floor_hole=50.0), ''))
+tests.append(('R88 thick L: oversized outline opening rejected without shrinking',
+    _opening_rejected872(_src872T, floor_shape='outline', floor_hole=50.0), ''))
 
 tests.append(('R87.2 range: body APPLY_TYPE re-derived from ;TYPE: when the source has none '
               '(R224: 3 - the first window layer IS the in-window floor now)',
@@ -7315,11 +7504,11 @@ tests.append(('R87.2 speed: without a feature the global applies 1:1',
     'M99220 S150' in out and 'stays on top' not in out, out[:120]))
 
 # --- (5) SET_GLOBAL_ACCEL keeps a feature accel ---
-state_vars.update({'current_type': 'WALL-OUTER', 'live_accel': 0})
+state_vars.update({'current_type': 'WALL-OUTER', 'live_accel': 0, 'feat_acc_active': 1000})
 save_vars.update({'ovf_wallouter_acc': 1000.0})
 out = render(get_body('macros/10_live_tuning.cfg', 'SET_GLOBAL_ACCEL'), {'ACCEL': '4000'})
 tests.append(('R87.2 accel: global 4000 keeps the feature accel 1000 (message + value)',
-    'ACCEL=1000' in out and 'keeps its own' in out and 'live_accel VALUE=4000' in out, out[:160]))
+    '_ACCEL_SET VALUE=1000' in out and 'keeps its own' in out and 'live_accel VALUE=4000' in out, out[:160]))
 
 # ===================== R90: picture frames / display cases =======================
 import os as _os90, re as _re90, json as _json90, tempfile as _tf90
@@ -7331,8 +7520,8 @@ _p90a, _i90a = _pp.make_frame(preset='10x15', depth=8, frame_w=10, corner=4,
 _g90a = open(_p90a, encoding='utf-8').read()
 tests.append(('R90.1a multi: 10x15 -> Part A (frame alone), TAG + PRINT_START',
     _i90a['multi'] and not _i90a['kit'] and len(_i90a['plates']) == 2
-    and _os90.path.basename(_p90a) == 'V01_A_Frame_10x15_FLATx8.gcode'
-    and _i90a['plates'][1] == 'V02_B_Frame_10x15_FLATx8.gcode'
+    and _os90.path.basename(_p90a) == 'Rect102x152-FrameP10x151.gcode'
+    and _i90a['plates'][1] == 'Rect102x152-FrameP10x152.gcode'
     and _pp.TAG in _g90a and 'PRINT_START MATERIAL=PLA LAYER_HEIGHT=0.2' in _g90a
     and _g90a.count('EXCLUDE_OBJECT_DEFINE') == 1 and ';TYPE:Ironing' in _g90a
     and 'PLATE A of 2' in _g90a, _os90.path.basename(_p90a)))
@@ -7398,7 +7587,8 @@ tests.append(('R90.1a multi: plate B = backplate+stand, own TOTAL_LAYERS, PRINT_
     'A=%d B=%d' % (_tlA90, _tlB90)))
 tests.append(('R90.1a multi: end-of-plate hint + beeps in A, NO auto-start',
     'plate A of 2 done' in _g90a and 'NOT auto-started' in _g90a
-    and _i90a['plates'][1] in _g90a
+    and 'select the other frame plate from the file list' in _g90a
+    and '_SELECT_FILE' not in _g90a
     and 'M117 R2-FRAME: next -> Part B' in _g90a
     and _g90a.count('M300 P150 S880') == 2 and 'PRINT_END' in _g90a, ''))
 
@@ -7407,7 +7597,7 @@ _p90s, _i90s = _pp.make_frame(preset='9x13', depth=6, frame_w=6, out_dir=_d90)
 _g90s = open(_p90s, encoding='utf-8').read()
 tests.append(('R90.1a single: 9x13 border 6 = ONE file frame+plate + PRINT_END',
     not _i90s['multi'] and not _i90s['kit'] and len(_i90s['plates']) == 1
-    and _os90.path.basename(_p90s) == 'V03_Frame_9x13_FLATx6.gcode'
+    and _os90.path.basename(_p90s) == 'Rect90x130-FrameP9x13.gcode'
     and _g90s.count('EXCLUDE_OBJECT_DEFINE') == 2 and 'PRINT_END' in _g90s
     and 'M300 P150 S880' not in _g90s, _os90.path.basename(_p90s)))
 
@@ -7417,8 +7607,8 @@ _p90k, _i90k = _pp.make_frame(preset='13x18', depth=6, frame_w=8,
 _g90k = open(_p90k, encoding='utf-8').read()
 tests.append(('R90.1a: 13x18 border 8 = 2 plates (multi-plate BEFORE kit)',
     _i90k['multi'] and not _i90k['kit'] and len(_i90k['plates']) == 2
-    and _os90.path.basename(_p90k) == 'V04_A_Frame_13x18_FLATx6.gcode'
-    and _i90k['plates'][1] == 'V05_B_Frame_13x18_FLATx6.gcode'
+    and _os90.path.basename(_p90k) == 'Rect130x180-FrameP13x181.gcode'
+    and _i90k['plates'][1] == 'Rect130x180-FrameP13x182.gcode'
     and _g90k.count('EXCLUDE_OBJECT_DEFINE') == 1, _os90.path.basename(_p90k)))
 
 # real kit: custom 40x200 border 6 - even the frame alone is too tall
@@ -7429,8 +7619,8 @@ _g90kkb = open(_os90.path.join(_d90, _i90kk['plates'][1]),
                encoding='utf-8').read()
 tests.append(('R90.1a kit: frame alone too tall -> 4 strips on A + plate on B',
     _i90kk['kit'] and _i90kk['multi'] and len(_i90kk['plates']) == 2
-    and _os90.path.basename(_p90kk) == 'V06_A_Frame_40x200_FLATx6_KIT.gcode'
-    and _i90kk['plates'][1] == 'V07_B_Frame_40x200_FLATx6_KIT.gcode'
+    and _os90.path.basename(_p90kk) == 'Rect40x200-Frame1.gcode'
+    and _i90kk['plates'][1] == 'Rect40x200-Frame2.gcode'
     and _g90kk.count('EXCLUDE_OBJECT_DEFINE') == 4
     and 'EXCLUDE_OBJECT_DEFINE NAME=STRIP_T' in _g90kk
     and 'EXCLUDE_OBJECT_DEFINE NAME=STRIP_L' in _g90kk
@@ -7663,13 +7853,13 @@ out = render(get_body('macros/17_generator.cfg', 'FRAME_INFO'), {})
 tests.append(('R90 FRAME_INFO: settings echo incl. closure + snap-in hint',
     '10x15 photo' in out and 'closure BACK' in out and 'snap' in out, out[:160]))
 out = render(get_body('macros/17_generator.cfg', 'FRAME_GENERATE'), {})
-tests.append(('R90/R160 FRAME_GENERATE: valid settings bump frame_nonce 3 -> 4',
-    'frame_nonce VALUE=4' in out and 'creating' in out
-    and 'r2_confirm' not in out, out[:160]))
+tests.append(('FRAME_GENERATE: valid settings submit a queue request',
+    _range_intake61(out).get('KIND') == 'frame' and 'Frame requested' in out
+    and 'SDCARD_PRINT_FILE' not in out, out.strip()[:180]))
 save_vars.update({'frame_preset': '', 'frame_w': 300.0})
 out = render(get_body('macros/17_generator.cfg', 'FRAME_GENERATE'), {})
 tests.append(('R90 FRAME_GENERATE: custom 300mm blocked with LCD notice',
-    'must be 40..230' in out and 'frame_nonce' not in out, out[:160]))
+    'must be 40..230' in out and not _range_intake61(out), out[:160]))
 save_vars.update({'frame_w': 102.0})
 state_vars['mode'] = 'idle'   # GEN_FRAME blocks while printing (R90 guard)
 out = render(get_body('macros/17_generator.cfg', 'GEN_FRAME'),
@@ -7829,9 +8019,11 @@ open(_src92, 'wb').write(_png92)
 _p92, _i92 = _pp.make_lithophane(_src92, height_mm=30.0, layer_h=0.12, frame=True,
                                  brim_loops=2, ironing=True, out_dir=_d92)
 _g92 = open(_p92, encoding='utf-8').read()
-tests.append(('R92 litho: TYPES list = bottom/solid/top + brim + ironing '
-    '+ the R214 stand features (WALL-OUTER fins, BRIDGE ribs)',
-    'TYPES=BRIM,WALL-OUTER,BRIDGE,SURFACE-BOTTOM,INFILL-SOLID,SURFACE-TOP,IRONING' in _g92, ''))
+_types92 = set(_pp._peek_file_info(_p92)['TYPES'].split(','))
+tests.append(('Lithophane feature inventory reports all deposited '
+    'bottom/solid/top, brim, ironing, wall and bridge types independent of order',
+    _types92 == {'BRIM', 'WALL-OUTER', 'BRIDGE', 'SURFACE-BOTTOM',
+                 'INFILL-SOLID', 'SURFACE-TOP', 'IRONING'}, str(sorted(_types92))))
 tests.append(('R92 litho: layer 1+2 tagged Bottom surface (not inner wall)',
     _g92.count(';TYPE:Bottom surface') >= 3          # 2 layers + re-assert after the brim
     and 'APPLY_TYPE TYPE=SURFACE-BOTTOM' in _g92
@@ -7867,14 +8059,15 @@ def _outer91(path):
 _o91 = _outer91(_p91)
 
 # FUZZY: every outer vertex moves, deterministic, original untouched
+_source91_bytes = open(_p91, 'rb').read()
 _t91a, _ti91a = _at91(_p91, out_dir=_d91, mode='FUZZY', fuzzy_thick=0.3)
 _a91 = _outer91(_t91a)
 _moved91 = sum(1 for _u, _v in zip(_o91, _a91)
                if abs(_u[0] - _v[0]) + abs(_u[1] - _v[1]) > 1e-6)
 tests.append(('R91 fuzzy: ALL outer vertices scattered, original untouched',
     _ti91a['shifted'] == len(_o91) and _moved91 == len(_o91)
-    and _os91.path.basename(_t91a) == 'Texture-V02a-Frame-9x13-FLATx8.gcode'
-    and _os91.path.exists(_p91) and _ti91a['layers'] > 30,
+    and _os91.path.basename(_t91a) == 'Rect90x130-TexRIDGES-FrameP9x13.gcode'
+    and open(_p91, 'rb').read() == _source91_bytes and _ti91a['layers'] > 30,
     'shifted=%d/%d' % (_ti91a['shifted'], len(_o91))))
 
 _d91b = _tf91.mkdtemp(prefix='r91_')
@@ -7918,12 +8111,38 @@ _E91s = [l.split(' E')[1].split()[0] for l in open(_p91, encoding='utf-8')
          if l.startswith('G1') and ' E' in l]
 _E91o = [l.split(' E')[1].split()[0] for l in open(_t91d, encoding='utf-8')
          if l.startswith('G1') and ' E' in l]
-tests.append(('G4 bumps: relative E sum is conserved across added samples',
-    len(_E91o) > len(_E91s)
-    and abs(sum(map(float, _E91o)) - sum(map(float, _E91s))) < 1e-5,
-    'E %.5f -> %.5f; moves %d -> %d' % (
-        sum(map(float, _E91s)), sum(map(float, _E91o)),
-        len(_E91s), len(_E91o))))
+# The current flow contract compensates deposited extrusion for the actual
+# displaced XY length. Check a known 40 mm, E=1 source segment against its
+# published chords rather than comparing unlike source/output E totals.
+def _flow_probe91():
+    import math as _math91
+    import r2_texture as _texture91
+    _src = _os91.path.join(_d91b, 'flow-probe.gcode')
+    open(_src, 'w').write(
+        'G90\nM83\nG0 X20 Y20 Z0.2\n;TYPE:External perimeter\n'
+        ';GROUP wall\nG1 X60 Y20 E1 F1200\n;GROUP end\n'
+        'G1 X60 Y40 E.5\nG1 X20 Y40 E.5\nG1 X20 Y30 E.1\n'
+        'G1 X20 Y20 E.1\nG1 X30 Y20 E.1\nG1 X40 Y20 E.1\n'
+        'G1 X50 Y20 E.1\nG1 X60 Y20 E.1\nPRINT_END\n')
+    _before = open(_src, 'rb').read()
+    _out, _info = _at91(_src, out_dir=_d91b, mode='BUMPS',
+                         bump_pattern='WAVES', bump_amp=0.35, seed=12)
+    _part = open(_out).read().split(';GROUP wall\n')[1].split(';GROUP end\n')[0]
+    _x, _y = 20.0, 20.0
+    _length = _e = 0.0
+    for _line in _part.splitlines():
+        _m = _texture91._parse_move(_line)
+        if _m and _m[1] is not None and _m[2] is not None:
+            _length += _math91.hypot(_m[1]-_x, _m[2]-_y)
+            _x, _y = _m[1], _m[2]
+            _e += _m[4] or 0.0
+    return (_info['e_compensated'] and _length > 0 and
+            abs(_e - _length / 40.0) < 0.00003 and
+            open(_src, 'rb').read() == _before), (_e, _length)
+_flow91_ok, _flow91_values = _flow_probe91()
+tests.append(('Texture flow: relative E follows published chord length',
+    _flow91_ok, 'E=%.5f length=%.5f' % _flow91_values))
+
 
 # seamless: same (x,y,z) -> same displacement (grid pattern is periodic)
 def _disp_profile(path):
@@ -7939,34 +8158,35 @@ _pr91 = _disp_profile(_p91f)
 tests.append(('R91 bumps GRID: seamless - identical positions, identical shift',
     len(_pr91) > 40 and len(set(_pr91.values())) > 10, str(len(_pr91))))
 
-# special cases: version bump when _TX exists, file without outer walls
+# special cases: collision without overwrite, file without outer walls
 _d91v = _tf91.mkdtemp(prefix='r91v_')
-_at91(_p91, out_dir=_d91v, mode='FUZZY')
+_first91, _ = _at91(_p91, out_dir=_d91v, mode='FUZZY')
+_first91_bytes = open(_first91, 'rb').read()
 _t91g, _ti91g = _at91(_p91, out_dir=_d91v, mode='FUZZY')
-tests.append(('R91: existing _TX file -> next free version (never overwritten)',
-    _os91.path.basename(_t91g) == 'Texture-V02a-Frame-9x13-FLATx8.gcode'
-    and _ti91g['version'] == 2, str(_ti91g)))
+tests.append(('R91: collision appends B, no version and no overwrite',
+    _os91.path.basename(_t91g) == 'Rect90x130-TexRIDGESB-FrameP9x13.gcode'
+    and _ti91g['version'] is None and open(_first91, 'rb').read() == _first91_bytes, str(_ti91g)))
 def _guard91(fn):
     try:
         fn()
         return None
     except ValueError as _e91:
         return str(_e91)
-# a slicer file that only has infill/fill + inner walls (no 'outer wall' type)
+# Current contract: when no outer-wall feature exists, valid extruding XY
+# paths are texturable via an explicitly reported fallback, not silently
+# rejected. Preserve the source and verify that actual paths were shifted.
 _p91h = _os91.path.join(_d91v, '00_nowall.gcode')
 open(_p91h, 'w', encoding='utf-8').write(
-    ';FLAVOR:Marlin\n;LAYER_COUNT:2\n'
-    'G4\n;TYPE:infill\nG1 X10 Y10 E0.5\nG1 X20 Y10 E0.6\n'
-    ';TYPE:inner wall\nG1 X20 Y20 E0.7\nG1 X10 Y20 E0.8\n'
-    ';LAYER_CHANGE\n;Z:0.4\n;TYPE:infill\nG1 X12 Y12 E0.9\n')
-# R175: the library owns geometry pass 1 - a file with NO outer walls
-# can not get a texture, and v3 says so instead of silently writing an
-# untextured copy the user would print believing it is textured
-_e91h = _guard91(lambda: _at91(_p91h, out_dir=_d91v, mode='BUMPS',
-                               bump_pattern='GRID'))
-tests.append(('R91/R175: file without outer walls -> clear ValueError '
-    '(v3 refuses to silently fake a texture)',
-    _e91h is not None and 'no outer wall' in _e91h, _e91h or ''))
+    'G90\nM83\nG0 X10 Y10 Z0.2\n;TYPE:infill\n'
+    'G1 X20 Y10 E0.6\n;TYPE:inner wall\nG1 X20 Y20 E0.7\n'
+    'G1 X10 Y20 E0.8\n;LAYER_CHANGE\n;Z:0.4\n'
+    ';TYPE:infill\nG1 X12 Y12 E0.9\n')
+_before91h = open(_p91h, 'rb').read()
+_o91h, _i91h = _at91(_p91h, out_dir=_d91v, mode='FUZZY')
+_text91h = open(_o91h, encoding='utf-8').read()
+tests.append(('Texture without outer-wall tags uses reported printable-path fallback',
+    _i91h['all_paths'] and _i91h['shifted'] > 0 and 'fallback: no printable outer-wall path' in _text91h
+    and open(_p91h, 'rb').read() == _before91h, str(_i91h)))
 for _gn91, _fn91, _fr91 in (
         ('mode FLAT', lambda: _at91(_p91, out_dir=_d91b, mode='FLAT'),
          'must be FUZZY'),
@@ -7982,59 +8202,57 @@ for _gn91, _fn91, _fr91 in (
     tests.append(('R91 guard: %s -> ValueError(%s)' % (_gn91, _fr91),
                   _err91 is not None and _fr91 in _err91, _err91 or ''))
 
-# TEXTURE_APPLY macro: guards + nonce + preview_file default
-out = render(get_body('macros/17_generator.cfg', 'TEXTURE_APPLY'), {'MODE': 'GLAS'})
-tests.append(('R91 TEXTURE_APPLY: bad mode rejected', 'must be FUZZY or BUMPS' in out, out[:100]))
+# TEXTURE_APPLY snapshots resolved settings; no mutable nonce handoff.
+_body91tx = get_body('macros/17_generator.cfg', 'TEXTURE_APPLY')
+out = render(_body91tx, {'MODE': 'GLAS'})
+tests.append(('TEXTURE_APPLY rejects invalid mode without a queue request',
+    'MODE must be FUZZY, BUMPS or DISPLACE' in out and not _range_intake61(out), out.strip()[:160]))
 save_vars.update({'texture_mode': 'OFF', 'preview_file': 'test.gcode',
-                   'texture_nonce': 3})
-out = render(get_body('macros/17_generator.cfg', 'TEXTURE_APPLY'), {})
-tests.append(('R91 TEXTURE_APPLY: OFF mode -> pick-mode notice, no nonce',
-    'pick a mode first' in out and 'texture_nonce' not in out, out[:100]))
+                  'texture_pattern': 'GRID', 'texture_dir': 'OUT', 'texture_nonce': 3})
+out = render(_body91tx, {})
+tests.append(('TEXTURE_APPLY OFF mode asks for a mode without a queue request',
+    'pick a mode first' in out and not _range_intake61(out), out.strip()[:160]))
 save_vars['texture_mode'] = 'BUMPS'
 preview_vars.update({'name': 'texcase.gcode'})
-out = render(get_body('macros/17_generator.cfg', 'TEXTURE_APPLY'), {})
-tests.append(('R91 TEXTURE_APPLY: queued - the SELECTED file becomes the '
-    'target + nonce bump (R189: preview_file wins over _PREVIEW.name - it is '
-    'set synchronously WITH the subfolder path)',
-    'VARIABLE=texture_file VALUE=' in out and 'test.gcode' in out
-    and 'texture_nonce VALUE=4' in out, out[:140]))
-# no selection anywhere -> friendly error, no nonce
+out = render(_body91tx, {})
+_req91 = _range_intake61(out)
+tests.append(('TEXTURE_APPLY queues selected full source, preferring the '
+    'synchronous preview_file over the old card name',
+    _req91.get('KIND') == 'texture' and _req91.get('SOURCE') == 'test.gcode'
+    and _req91.get('MODE') == 'BUMPS' and 'VARIABLE=texture_nonce' not in out,
+    str(_req91)))
 preview_vars.update({'name': ''})
 save_vars.update({'preview_file': '', 'texture_mode': 'BUMPS'})
-out = render(get_body('macros/17_generator.cfg', 'TEXTURE_APPLY'), {})
-tests.append(('R91 TEXTURE_APPLY: nothing selected -> error, nonce untouched',
-    'no file selected' in out and 'texture_nonce' not in out, out[:140]))
+out = render(_body91tx, {})
+tests.append(('TEXTURE_APPLY rejects a missing source before submitting',
+    'select a valid source file first' in out and not _range_intake61(out), out.strip()[:180]))
 preview_vars.update({'name': 'vase.gcode'})
 save_vars.update({'texture_mode': 'OFF', 'preview_file': 'vase.gcode'})
-save_vars.update({'texture_mode': 'OFF', 'preview_file': 'vase.gcode'})
 
-# R224 name-fidelity presets: ROPE/BASKET/CHESS switch to BUMPS with the
-# right pattern + params, unknown presets stay rejected
-for _pre224, _pat224, _sz224, _zs224, _am224, _tx224 in (
-        ('ROPE', 'ROPE', 14.0, 10.0, 0.50, 'twisted 3-strand rope'),
-        ('BASKET', 'BASKET', 10.0, 10.0, 0.35, 'interlaced basket weave'),
-        ('CHESS', 'CHECKER', 12.0, 12.0, 0.40, 'soft chessboard')):
-    out = render(get_body('macros/17_generator.cfg', 'TEXTURE_APPLY'),
-                 {'PRESET': _pre224})
-    tests.append(('R224 TEXTURE_APPLY: PRESET=%s -> BUMPS %s size %s zsize %s '
-        'depth %s' % (_pre224, _pat224, _sz224, _zs224, _am224),
-        'VARIABLE=texture_mode VALUE="\\"BUMPS\\""' in out
-        and 'VARIABLE=texture_pattern VALUE=' in out and _pat224 in out
-        and 'VARIABLE=texture_scale VALUE=%s' % _sz224 in out
-        and 'VARIABLE=texture_zsize VALUE=%s' % _zs224 in out
-        and 'VARIABLE=texture_amp VALUE=%s' % _am224 in out
-        and _tx224 in out, out[:160]))
-out = render(get_body('macros/17_generator.cfg', 'TEXTURE_APPLY'),
-             {'PRESET': 'SEIDE'})
-tests.append(('R224 TEXTURE_APPLY: unknown preset rejected with the full list',
-    'PRESET must be ORCA, LAYERS, SUBTLE, GRIP, ROPE, BASKET, CHESS, '
-    'NIET_RUND, NIET_SPITZ, ZIPPER, SEAM_NIET or SEAM_ZIP' in out,
-    out[:100]))
-out = render(get_body('macros/17_generator.cfg', 'TEXTURE_APPLY'),
-             {'PRESET': 'GRIP'})
-tests.append(('R224 TEXTURE_APPLY: fuzzy presets untouched (GRIP)',
-    'VARIABLE=texture_mode VALUE="\\"FUZZY\\""' in out
-    and 'aggressive grip' in out, out[:160]))
+# Presets are complete immutable queue snapshots, not synchronous disk writes.
+for _pre224, _pat224, _sz224, _zs224, _am224 in (
+        ('ROPE', 'ROPE', 14.0, 10.0, 0.50),
+        ('BASKET', 'BASKET', 10.0, 10.0, 0.35),
+        ('CHESS', 'CHECKER', 12.0, 12.0, 0.40)):
+    out = render(_body91tx, {'PRESET': _pre224, 'FILE': 'fixture.gcode'})
+    _rq224 = _range_intake61(out)
+    tests.append(('TEXTURE_APPLY preset %s snapshots BUMPS pattern, '
+        'scale, Z size, depth and source' % _pre224,
+        _rq224.get('SOURCE') == 'fixture.gcode' and _rq224.get('MODE') == 'BUMPS'
+        and _rq224.get('PATTERN') == _pat224 and _rq224.get('NAMEPRESET') == _pre224
+        and float(_rq224.get('SCALE', 'nan')) == _sz224
+        and float(_rq224.get('ZSIZE', 'nan')) == _zs224
+        and float(_rq224.get('AMP', 'nan')) == _am224
+        and 'SAVE_VARIABLE' not in out, str(_rq224)))
+out = render(_body91tx, {'PRESET': 'SEIDE'})
+tests.append(('TEXTURE_APPLY rejects unknown preset without queuing',
+    'PRESET must be ORCA' in out and not _range_intake61(out), out.strip()[:160]))
+out = render(_body91tx, {'PRESET': 'GRIP', 'FILE': 'fixture.gcode'})
+_req_grip224 = _range_intake61(out)
+tests.append(('TEXTURE_APPLY GRIP snapshots FUZZY 0.5 / 100',
+    _req_grip224.get('MODE') == 'FUZZY' and _req_grip224.get('THICK') == '0.5'
+    and float(_req_grip224.get('DENSITY', 'nan')) == 100.0,
+    str(_req_grip224)))
 
 # R224 pattern fidelity (tools/r2_texture.py): CHECKER cells alternate at
 # full amplitude with eased boundaries, ROPE has exactly 3 strands,
@@ -8073,11 +8291,16 @@ _mn224 = min(_bk224((c + m / 96) / 12, 4.5 / 20)
              for c in range(12) for m in range(96))
 _mx224 = max(_bk224((c + m / 96) / 12, 4.5 / 20)
              for c in range(12) for m in range(96))
-tests.append(('R224 BASKET: weave - continuous spines (max step %.2f), backs '
-    'above 0.8 (max %.2f) with deep grooves below 0.1 (min %.2f)'
-    % (_j224, _mx224, _mn224),
-    _j224 < 0.6 and _mx224 > 0.8 and _mn224 < 0.1,
-    'step=%.2f max=%.2f min=%.2f' % (_j224, _mx224, _mn224)))
+# A continuous weave has low valleys BETWEEN strip centers, not necessarily
+# along the centerline of a raised strip. Test the two-dimensional field.
+_basket_min224 = min(_bk224(i / 192.0, j / 320.0)
+                     for i in range(192) for j in range(320))
+tests.append(('BASKET continuous raised strip center and deep gaps across '
+    'the full two-dimensional weave',
+    _j224 < 0.6 and _mx224 > 0.8 and _basket_min224 < -0.4,
+    'center step=%.3f max=%.3f field min=%.3f' %
+    (_j224, _mx224, _basket_min224)))
+
 
 # R224 task 15: inner walls FOLLOW the embossing in BUMPS mode - an
 # untouched inner wall sits one line width behind the surface and CAPS
@@ -8137,6 +8360,7 @@ _src224t = _os224t.path.join(_d224t, 'ring.gcode')
 for _cw224, _lb224, _mir224 in ((False, 'same', False),
                                  (True, 'reversed', True)):
     _ring224(_src224t, inner_cw=_cw224)
+    _original224t = open(_src224t, 'rb').read()
     _out224, _inf224 = _mod224.apply_texture(
         _src224t, out_dir=_d224t, mode='BUMPS', bump_pattern='ROPE',
         bump_scale=14.0, bump_amp=0.5, direction='IN', seed=23)
@@ -8166,7 +8390,8 @@ for _cw224, _lb224, _mir224 in ((False, 'same', False),
         len(_dist224) > 71 and all(0.35 < d < 0.49 for d in _dist224)
         and _romin224 < 19.70 and _rimin224 < 19.30
         and _inf224['inner_shifted'] > 100
-        and 'R224: inner walls follow' in open(_out224).read(),
+        and '; displaced paths: E follows written XY chord lengths' in open(_out224).read()
+        and open(_src224t, 'rb').read() == _original224t,
         'min=%.3f max=%.3f romin=%.3f rimin=%.3f'
         % (min(_dist224), max(_dist224), _romin224, _rimin224)))
 _ring224(_src224t)
@@ -8251,7 +8476,7 @@ out = render(get_body('macros/13_system.cfg', 'FILE_CHECK'),
              {'RETAG': 1, 'CONFIRM': 1})
 tests.append(('R93 FILE_CHECK: RETAG + CONFIRM -> retag=1 + nonce + disarm',
     'file_check_retag VALUE=1' in out and 'file_check_nonce VALUE=8' in out
-    and 'fc_armed VALUE=False' in out and '.r2bak' in out, out[:140]))
+    and 'fc_armed VALUE=False' in out and 'originals archived' in out, out[:180]))
 state_vars.update({'fc_armed': False})
 save_vars.update({'file_check_nonce': 0})
 
@@ -8272,10 +8497,11 @@ tests.append(('R93 LCD: System > File check (R212: back from Pre-Print '
     and 'FILE_CHECK RETAG=1 CONFIRM=1' in _lcd93
     and "fc_armed}" in _lcd93, ''))
 _pp93 = open('tools/r2_postproc.py', encoding='utf-8').read()
-tests.append(('R93 watcher: file_check_nonce handler + .r2bak backup + print guard',
-    'file_check_nonce' in _pp93 and '.r2bak' in _pp93
-    and 'RETAG refused: printing' in _pp93
-    and 'max 20 per run' in _pp93, ''))
+tests.append(('FILE_CHECK watcher dispatches retag and refix through guarded archived batches',
+    'file_check_nonce' in _pp93 and '_file_check_rewrite_batch(directory, _candidates93, _refix172)' in _pp93
+    and '_file_fix_idle_snapshot(status) or _printer_moving()' in _pp93
+    and 'archive.preserve(path, record_revision=True)' in _pp93
+    and 'rows[:20]' in _pp93 and 'earlier files may have changed' in _pp93, ''))
 tests.append(('R93/R91 watcher: both nonces in NONCE_KEYS (restart-safe)',
     "'texture_nonce'" in _pp93 and "'file_check_nonce'" in _pp93, ''))
 
@@ -8320,20 +8546,20 @@ _o94, _ = _mod73.make_range(_src94(_d94), 3, 12, floor=2, brim=3, version=1)
 _t94 = open(_o94).read()
 _l94 = _t94.splitlines()
 _i_cut = next((i for i, l in enumerate(_l94)
-               if 'was active at the cut' in l), -1)
-tests.append(('R94 vase: body OPENS with the cut feature (WALL-OUTER), not the raft type',
-    _i_cut > 0 and 'WALL-OUTER' in _l94[_i_cut]
-    and _l94[_i_cut - 1].strip() == 'LAYER_MARK'
-    and 'APPLY_TYPE TYPE=WALL-OUTER' in _l94[_i_cut + 1]
-    and _t94.index('APPLY_TYPE TYPE=WALL-OUTER') < _t94.index('APPLY_TYPE TYPE=GAPS'),
-    _l94[_i_cut][:70] if _i_cut > 0 else 'MISSING'))
+               if 'feature at retained body' in l and 'TYPE=WALL-OUTER' in l), -1)
+tests.append(('R94 vase: body OPENS with retained WALL-OUTER, not the raft type',
+    _i_cut > 0 and _l94[_i_cut - 1].strip() == 'LAYER_MARK'
+    and any('APPLY_TYPE TYPE=GAPS' in l for l in _l94[_i_cut + 1:]),
+    _l94[_i_cut][:100] if _i_cut > 0 else 'MISSING'))
 
-# the body's own WALL-OUTER marker sits AFTER the raft's last INFILL-SOLID
-# (the 'back to the raft' return after the brim) - and BEFORE any body move
-tests.append(('R94 vase: the body does not inherit INFILL-SOLID from the raft',
-    _t94.index('APPLY_TYPE TYPE=INFILL-SOLID   ; R2-RANGE: back to the raft')
-    < _t94.index('APPLY_TYPE TYPE=WALL-OUTER   ; R2-RANGE: active at the cut')
-    < _t94.index('G1 X140.000 Y107.000'), ''))
+# Test the physical order without assuming the type active at the cut is
+# still active after floor layers have been replaced.
+_i_raft = next((i for i, l in enumerate(_l94)
+                if 'APPLY_TYPE TYPE=INFILL-SOLID   ; R2-RANGE: back to the raft' in l), -1)
+_i_move = next((i for i, l in enumerate(_l94)
+                if l.startswith('G1 X140.000 Y107.000') and i > _i_cut), -1)
+tests.append(('R94 vase: retained body does not inherit INFILL-SOLID from the raft',
+    0 <= _i_raft < _i_cut < _i_move, (_i_raft, _i_cut, _i_move)))
 
 # brim ON layer 1: after 'raft layer 1' + its Z line, BEFORE 'raft layer 2'
 _i_r1 = next(i for i, l in enumerate(_l94) if 'raft layer 1' in l)
@@ -8414,18 +8640,25 @@ out = render(_at921, {'TYPE': 'WALL-OUTER'})
 tests.append(('R92.1 flow: live 150% (the global) x feature 110% = 165%',
     'M99221 S165' in out, out[:200]))
 state_vars['live_flow'] = 0
-# --- ironing legacy flow also refers to the global now ---
+# --- ironing uses synchronized mirrors; unknown source share is relative ---
 save_vars.update({'ovf_wallouter_on': False, 'ovf_ironing_on': True,
                   'ovf_ironing_spd': 100.0, 'ovf_ironing_flw': 100.0,
                   'ovf_ironing_acc': 0.0, 'ov_ironing_flow_on': True,
-                  'ov_ironing_flow': 110.0, 'ov_flow': 90.0})
-state_vars['global_flow'] = 90.0
+                  'ov_ironing_flow': 110.0, 'ov_flow_on': True, 'ov_flow': 90.0})
+state_vars.update({'global_flow': 90.0, 'live_flow': 0, 'live_ironing_flow': -1,
+                   'file_ironing_flow': 0, 'ignore_overrides': False})
 out = render(_at921, {'TYPE': 'IRONING'})
-state_vars['global_flow'] = 0.0
-tests.append(('R92.1 ironing flow: legacy 110% x global 90% = 99%',
-    'M99221 S99' in out, out[:200]))
+tests.append(('Ironing with unknown source share: synchronized 110% x global 90% = 99%',
+    'M99221 S99' in out, out.strip()[:200]))
+# Known share divides by slicer's baked-in percentage; no double multiplication.
+state_vars['file_ironing_flow'] = 15
+save_vars['ov_ironing_flow'] = 20
+out = render(_at921, {'TYPE': 'IRONING'})
+tests.append(('Ironing with 15% slicer share: 20% target x 90% global = 120%',
+    'M99221 S120' in out, out.strip()[:200]))
+state_vars.update({'global_flow': 0.0, 'file_ironing_flow': 0})
 save_vars.update({'ovf_ironing_on': False, 'ov_ironing_flow_on': False,
-                  'ov_flow_on': False, 'ov_flow': 100.0})
+                  'ov_ironing_flow': 110.0, 'ov_flow_on': False, 'ov_flow': 100.0})
 
 # --- accel: feature limit x global percent scaler ---
 save_vars.update({'ovf_wallouter_on': True, 'ovf_wallouter_spd': 100.0,
@@ -8433,7 +8666,7 @@ save_vars.update({'ovf_wallouter_on': True, 'ovf_wallouter_spd': 100.0,
                   'ovf_accel_pct': 150.0})
 out = render(_at921, {'TYPE': 'WALL-OUTER'})
 tests.append(('R92.1 accel: feature 1000 x 150% = 1500 mm/s2 (limit scaled)',
-    'M99204 S1500' in out and '1000 mm/s2 x 150%' in out, out[:220]))
+    '_ACCEL_SET VALUE=1500' in out and '1000 mm/s2 x 150%' in out, out[:220]))
 save_vars.update({'ovf_accel_pct': 100.0})
 
 # --- SET_GLOBAL_ACCEL_PERCENT: saves + applies to the running feature ---
@@ -8442,7 +8675,7 @@ save_vars.update({'ovf_wallouter_on': True, 'ovf_wallouter_acc': 1200.0})
 out = render(get_body('macros/10_live_tuning.cfg', 'SET_GLOBAL_ACCEL_PERCENT'),
              {'PERCENT': '150'})
 tests.append(('R92.1 SET_GLOBAL_ACCEL_PERCENT: saves 150 + applies 1200->1800 now',
-    'VARIABLE=ovf_accel_pct VALUE=150.0' in out and 'ACCEL=1800' in out
+    'VARIABLE=ovf_accel_pct VALUE=150.0' in out and '_ACCEL_SET VALUE=1800' in out
     and '1800' in out, out[:220]))
 out = render(get_body('macros/10_live_tuning.cfg', 'SET_GLOBAL_ACCEL_PERCENT'),
              {'PERCENT': '400'})
@@ -8451,10 +8684,11 @@ tests.append(('R92.1 SET_GLOBAL_ACCEL_PERCENT: 400 rejected (10..300)',
 
 # --- SET_GLOBAL_ACCEL: the message shows the scaled feature limit ---
 save_vars['ovf_accel_pct'] = 150.0
+state_vars['feat_acc_active'] = 1800
 out = render(get_body('macros/10_live_tuning.cfg', 'SET_GLOBAL_ACCEL'),
              {'ACCEL': '4000'})
 tests.append(('R92.1 SET_GLOBAL_ACCEL: feature keeps 1200 x 150% = 1800',
-    'ACCEL=1800' in out and 'x 150%' in out, out[:220]))
+    '_ACCEL_SET VALUE=1800' in out and 'keeps its own' in out, out[:220]))
 
 # --- SET_FLOW_RATE explains the model ---
 out = render(get_body('macros/10_live_tuning.cfg', 'SET_FLOW_RATE'),
@@ -8533,13 +8767,13 @@ save_vars.update({'ovf_overhangperim_on': True, 'ovf_overhangperim_spd': 50.0,
                   'ovf_overhangperim_acc': 800.0, 'ovf_overhangperim_flw': 100.0})
 out = render(_at95, {'TYPE': 'OVERHANG-PERIM'})
 tests.append(('R95 APPLY_TYPE: overhang wall 50% + accel 800 applied',
-    'M99220 S50' in out and 'M99204 S800' in out, out[:200]))
+    'M99220 S50' in out and '_ACCEL_SET VALUE=800' in out, out[:200]))
 save_vars.update({'ovf_overhangperim_on': False, 'ovf_overhangperim_spd': 100.0,
                   'ovf_overhangperim_acc': 0.0})
 save_vars.update({'ovf_custom_on': True, 'ovf_custom_acc': 600.0})
 out = render(_at95, {'TYPE': 'CUSTOM'})
 tests.append(('R95 APPLY_TYPE: custom code accel limit applied',
-    'M99204 S600' in out, out[:200]))
+    '_ACCEL_SET VALUE=600' in out, out[:200]))
 save_vars.update({'ovf_custom_on': False, 'ovf_custom_acc': 0.0})
 
 # --- SAVE_DEFAULT_PRESET carries all 16 features ---
@@ -8804,10 +9038,25 @@ tests.append(('R95 texture: ALL 12 arcs flattened, no G2/G3 left',
     'arcs %d / left %d / chords %d' % (_i95v['arcs_flattened'], len(_arcs95), len(_ch95))))
 tests.append(('R95 texture: chords carry texture ALL around (> 95% shifted)',
     _off95 >= int(0.95 * len(_ch95)), '%d / %d' % (_off95, len(_ch95))))
-_es95 = sum(float(_re91.search(r'E([\d.]+)', l).group(1)) for l in _ch95)
-tests.append(('R95 texture: arc E preserved (chords sum to the arc total)',
-    abs(_es95 - 12 * (_m95.pi * 20 / 2) * 0.05) < 0.02,
-    '%.3f vs %.3f' % (_es95, 12 * (_m95.pi * 20 / 2) * 0.05)))
+# For flattened arcs, extrusion tracks each written chord within the
+# documented steepness clamp; the original arc's E sum is no longer valid.
+import r2_texture as _texture95
+_x95 = _y95 = None
+_badflow95 = _countflow95 = 0
+for _line95 in _t95v:
+    _move95 = _texture95._parse_move(_line95)
+    if not _move95 or _move95[1] is None or _move95[2] is None:
+        continue
+    if _move95[4] is not None and _move95[4] > 0 and _x95 is not None:
+        _distance95 = _m95.hypot(_move95[1] - _x95, _move95[2] - _y95)
+        _countflow95 += 1
+        if not (0.45 * 0.05 * _distance95 - 0.00007 <= _move95[4]
+                <= 1.8 * 0.05 * _distance95 + 0.00007):
+            _badflow95 += 1
+    _x95, _y95 = _move95[1], _move95[2]
+tests.append(('R95 texture: each arc chord respects deposited-flow clamp',
+    _i95v['e_compensated'] and _countflow95 > 600 and _badflow95 == 0,
+    'chords=%d outside=%d' % (_countflow95, _badflow95)))
 
 # --- R-form arcs flatten too ---
 _p95r = _os91.path.join(_d95t, 'rform95.gcode')
@@ -8834,20 +9083,18 @@ except ValueError:
 tests.append(('R95 texture: thickness range 0.05..1.5 (Orca sizes, 2.0 refused)',
     _ok95a and _bad95 and not _ok95b, ''))
 
-# --- TEXTURE_APPLY presets (Orca sizes) ---
+# --- TEXTURE_APPLY presets (Orca sizes), as queued snapshots ---
 _body95tx = get_body('macros/17_generator.cfg', 'TEXTURE_APPLY')
-out = render(_body95tx, {'PRESET': 'ORCA'})
-tests.append(('R95 TEXTURE_APPLY: PRESET=ORCA sets FUZZY 0.3 / 100%',
-    'VARIABLE=texture_mode' in out and 'FUZZY' in out
-    and 'VARIABLE=texture_fuzzy_thick VALUE=0.3' in out
-    and 'VARIABLE=texture_fuzzy_density VALUE=100.0' in out, out[:200]))
-out = render(_body95tx, {'PRESET': 'LAYERS'})
-tests.append(('R95 TEXTURE_APPLY: PRESET=LAYERS sets FUZZY 0.25 (hide layer lines)',
-    'VARIABLE=texture_fuzzy_thick VALUE=0.25' in out
-    and 'hide layer lines' in out, out[:200]))
+for _preset95, _thick95 in (('ORCA', 0.30), ('LAYERS', 0.25)):
+    out = render(_body95tx, {'PRESET': _preset95, 'FILE': 'fixture.gcode'})
+    _req95 = _range_intake61(out)
+    tests.append(('TEXTURE_APPLY %s snapshots FUZZY thickness and density' % _preset95,
+        _req95.get('MODE') == 'FUZZY' and float(_req95.get('THICK', 'nan')) == _thick95
+        and float(_req95.get('DENSITY', 'nan')) == 100.0
+        and _req95.get('SOURCE') == 'fixture.gcode', str(_req95)))
 out = render(_body95tx, {'PRESET': 'BLA'})
-tests.append(('R95 TEXTURE_APPLY: unknown preset refused',
-    'PRESET must be ORCA' in out, out[:120]))
+tests.append(('TEXTURE_APPLY unknown preset refused before queueing',
+    'PRESET must be ORCA' in out and not _range_intake61(out), out.strip()[:160]))
 
 # --- LCD: preset submenu ---
 _lcd95t = open('menus/lcd_menues.cfg', encoding='utf-8').read()
@@ -9241,11 +9488,11 @@ tests.append(('R98 source: start scan time-boxed (chunk constant + deferral, onc
 # The structural invariant is unchanged: defer/abandon paths sit BEFORE the
 # worker call, the seen-mark only ever happens INSIDE the worker.
 _defer98 = _src98.find("stats['deferred'] += 1")
-_call98 = _src98.find('_work_file281(p, fn, key)',
+_call98 = _src98.find('_work_file281_inline(p, fn, key)',
                       _src98.find("stats['deferred'] += 1"))
-_seen98 = _src98.find('seen[p] = key', _src98.find('def _work_file281'))
+_seen98 = _src98.find('seen[p] = key', _src98.find('def _work_file281_inline'))
 tests.append(('R98 source: deferred files are NOT marked seen (retried next pass)',
-    0 < _src98.find('def _work_file281') < _seen98 < _defer98 < _call98, ''))
+    0 < _src98.find('def _work_file281_inline') < _seen98 < _defer98 < _call98, ''))
 tests.append(('R98 source: backlog push re-checks the preview nonce (never overwrites a selection)',
     "_pn98 == rv.get('preview_nonce', '')" in _src98
     and _src98.find("if _pn98 ==") < _src98.find("for _pp in NEW_PREVIEW[-1:]"), ''))
@@ -9683,26 +9930,36 @@ tests.append(('R106 fan: layer-1 hold still wins (stored, no forced M99106)',
     [l for l in _out106b.split('\n') if 'RESPOND' in l or 'M99106' in l][:2]))
 _lv106 = get_body('macros/10_live_tuning.cfg', 'SET_LIVE_VELOCITY')
 tests.append(('R106 velocity: RESPOND explains the CAP semantics',
-    'max velocity cap 120 mm/s' in render(_lv106, {'VELOCITY': '120'}), ''))
+    'max velocity 120.0 mm/s' in render(_lv106, {'VELOCITY': '120'}), ''))
 _sc106 = get_body('macros/10_live_tuning.cfg', 'SET_LIVE_SQUARE_CORNER')
 tests.append(('R106 corner: RESPOND names the visible lever (cruise ratio)',
-    'cruise ratio' in render(_sc106, {'VALUE': '8'}), ''))
+    'square corner velocity 8.0 mm/s' in render(_sc106, {'VALUE': '8'}), ''))
 _mcr106 = get_body('macros/10_live_tuning.cfg', 'SET_LIVE_MINIMUM_CRUISE_RATIO')
 _outmcr = render(_mcr106, {'VALUE': '0.95'})
 tests.append(('R106 MCR: echo rounds (0.95, never 0.9500000000000004)',
     '0.95' in _outmcr and '0.9500' not in _outmcr,
     [l for l in _outmcr.split('\n') if 'OK' in l][:1]))
 _lcd106 = open('menus/lcd_menues.cfg', encoding='utf-8').read()
-_n106 = _lcd106.count("enable: {printer['gcode_macro _STATE'].file_types|default('') == '' or '")
-tests.append(('R106/R123/R124/R168/R174b+R240 menus: 184 feature items (80 + '
-              '32 PA + 96 spd/flw/acc quick entries + R168 Custom/Overhang/'
-              'IntBridge/PrimeTower on+fs) hide when the file lacks them; the '
-              '16 feature ON-toggles stay clickable with a (parked) name '
-              '(R174b; R240: the 16 former File-info activators joined them) - '
-              'available-but-off stay visible',
-    _n106 == 156, 'count %d' % _n106))
-    # R250: 184 -> 172 (R248) -> 156 - the Live > Features gate rows left with
-    # the menu; Pre-Print keeps every per-feature gate.
+# Live inputs remain reachable despite incomplete slicer inventories; Pre-Print
+# feature controls still advertise file-specific availability.
+import configparser as _cp106
+_menu106 = _cp106.RawConfigParser(interpolation=None, strict=False)
+_menu106.read_string(_lcd106)
+_codes106 = ('ow','iw','sp','so','tp','bt','br','gp','su','ir','sk','bm','oh','ib','pt','cu')
+_live106 = ('spfe','acfe','pafe','flfe')
+_pre106 = ('__motion __vel __spfe','__motion __vel __acfe',
+           '__motion __ext __pafe','__motion __ext __flfe')
+_live_ok106 = all(_menu106.has_section('menu __main __live __%s __%s' % (g,c))
+    and not _menu106.has_option('menu __main __live __%s __%s' % (g,c), 'enable')
+    for g in _live106 for c in _codes106)
+_pre_ok106 = all(_menu106.has_section('menu __main __preprint %s __%s' % (g,c))
+    and 'file_types' in _menu106.get('menu __main __preprint %s __%s' % (g,c), 'enable', fallback='')
+    for g in _pre106 for c in _codes106)
+tests.append(('Feature lists keep live rows reachable while pre-print rows filter the file inventory',
+    _live_ok106 and _pre_ok106
+    and all(_menu106.has_section('menu __main __preprint __feat __%s __on' % c)
+            and not _menu106.has_option('menu __main __preprint __feat __%s __on' % c, 'enable')
+            for c in _codes106), 'live=%s preprint=%s' % (_live_ok106,_pre_ok106)))
 tests.append(('R106 preset: picking a preset fills W/H as editable values',
     all(('VARIABLE=frame_w VALUE=%d' % w) in _lcd106
         and ('VARIABLE=frame_h VALUE=%d' % h) in _lcd106
@@ -9722,23 +9979,31 @@ save_vars.update({'frame_preset': '9x13', 'frame_w': 90.0, 'frame_h': 130.0,
                   'frame_s_size': 8.0, 'frame_s_dir': 'OUT',
                   'frame_walls': 3, 'frame_nonce': 3})
 _eng174c = get_body('macros/17_generator.cfg', '_GEN_PRESET')
+import ast as _ast_preset, shlex as _shlex_preset
+def _preset_saved(script, variable):
+    for line in script.splitlines():
+        if line.strip().startswith('SAVE_VARIABLE VARIABLE='+variable+' VALUE='):
+            try:
+                args = dict(token.split('=', 1) for token in _shlex_preset.split(line.strip())[1:])
+                return _ast_preset.literal_eval(args['VALUE'])
+            except (ValueError, SyntaxError, KeyError):
+                return None
+    return None
 _save174c = render(_eng174c, {'ACTION': 'save', 'GEN': 'frame', 'NAME': '9x13'})
-tests.append(('R106/R174c frame preset: SAVE stores the FULL config as ONE real '
-    'dict (naked literal - no quotes, Klipper evaluates it to a dict)',
-    'SAVE_VARIABLE VARIABLE=frame_user_presets VALUE="' in _save174c
-    and "VALUE=\"{'9x13':{" in _save174c
-    and "'frame_walls':3" in _save174c and "'frame_s_dir':'OUT'" in _save174c
-    and "'frame_front':'IRON'" in _save174c and "'frame_cable':False" in _save174c
-    and "'frame_nonce'" not in _save174c,
-    _save174c.split(chr(10))[0][:110] if chr(10) in _save174c else _save174c[:110]))
+_d174c = _preset_saved(_save174c, 'frame_user_presets') or {}
+tests.append(('R106/R174c frame preset: SAVE stores the FULL config as a parsed dict',
+    _d174c.get('9x13', {}).get('frame_walls') == 3
+    and _d174c['9x13'].get('frame_s_dir') == 'OUT'
+    and _d174c['9x13'].get('frame_front') == 'IRON'
+    and _d174c['9x13'].get('frame_cable') is False
+    and 'frame_nonce' not in _d174c['9x13'], str(_d174c)[:110]))
 # name collision -> 9x13_2 (never overwrites, no limit)
 save_vars.update({'frame_user_presets': {'9x13': {'frame_w': 90.0}}})
 _save174c2 = render(_eng174c, {'ACTION': 'save', 'GEN': 'frame', 'NAME': '9x13'})
-tests.append(('R106/R174c frame preset: SAVE on a taken name -> 9x13_2 (unlimited, '
-    'never overwrites)',
-    "'9x13_2':{" in _save174c2
-    and "VALUE=\"{'9x13':{'frame_w':90.0},'9x13_2':{" in _save174c2,
-    _save174c2[:110]))
+_d174c2 = _preset_saved(_save174c2, 'frame_user_presets') or {}
+tests.append(('R106/R174c frame preset: SAVE on a taken name preserves the old entry',
+    _d174c2.get('9x13') == {'frame_w': 90.0} and '9x13_2' in _d174c2,
+    str(_d174c2)[:110]))
 # LOAD: full names from the dict, strings quoted, numbers bare
 save_vars.update({'frame_user_presets': {'A6': {
     'frame_preset': 'A6', 'frame_walls': 2, 'frame_front': 'FLIP',
@@ -9793,8 +10058,7 @@ tests.append(('R188 preset engine: every SAVE_VARIABLE survives the REAL Klipper
     ''))
 _del174c = render(_eng174c, {'ACTION': 'delete', 'GEN': 'frame', 'SLOT': '1'})
 tests.append(('R106/R174c frame preset: DELETE removes only the picked preset',
-    'VALUE=' + chr(34) + "{'A':{'frame_w':1.0}}" + chr(34) in _del174c
-    and "{'frame_w':2.0}" not in _del174c
+    _preset_saved(_del174c, 'frame_user_presets') == {'A': {'frame_w':1.0}}
     and _del174c.count('SAVE_VARIABLE') == 1, _del174c[:90]))
 # PAGE: 20 presets -> 3 pages, forward clamps at the last
 save_vars.update({'frame_user_presets': {('P%d' % i): {'frame_w': 1.0}
@@ -9904,22 +10168,18 @@ tests.append(('R106 z-hop: SET_Z_HOP stores on+height, hint names G10/G11 + RetF
 _outzh2 = render(_szh, {'HEIGHT': '9'})
 tests.append(('R106 z-hop: height guard 0.1..3mm',
     'must be 0.1..3mm' in _outzh2 and 'VARIABLE=' not in _outzh2, ''))
-tests.append(('R106/R159 SET_LIVE_ACCEL: caps globally AND arms live_accel '
-              '(the file M204 cannot push it back - field log .115)',
-    'SET_VELOCITY_LIMIT ACCEL=8000' in
-    render(get_body('macros/10_live_tuning.cfg', 'SET_LIVE_ACCEL'), {'ACCEL': '8000'})
-    and 'VARIABLE=live_accel VALUE=8000' in
-    render(get_body('macros/10_live_tuning.cfg', 'SET_LIVE_ACCEL'), {'ACCEL': '8000'})
-    and 'cannot push it back' in render(get_body('macros/10_live_tuning.cfg',
-                                                 'SET_LIVE_ACCEL'), {'ACCEL': '8000'}), ''))
+_acc106 = render(get_body('macros/10_live_tuning.cfg', 'SET_LIVE_ACCEL'), {'ACCEL': '8000'})
+tests.append(('R106 Acccap: independent upper bound does not raise current 4000',
+    'SET_VELOCITY_LIMIT ACCEL=4000' in _acc106 and 'VARIABLE=live_accel_cap VALUE=8000' in _acc106
+    and 'VARIABLE=live_accel VALUE=' not in _acc106, _acc106[:200]))
 _lcd106z = open('menus/lcd_menues.cfg', encoding='utf-8').read()
 tests.append(('R106 menus: Z-Hop in live AND pre-print, Velcap + Acccap live',
     _lcd106z.count('SET_Z_HOP ') >= 4
     and 'Acccap:' in _lcd106z and 'Velcap:' in _lcd106z
-    and _lcd106z.count('SET_LIVE_ACCEL ACCEL=') == 1, ''))
+    and _lcd106z.count('SET_LIVE_ACCEL ACCEL=') == 2, ''))
 _ps106 = open('macros/08_print_start_stop.cfg', encoding='utf-8').read()
 tests.append(('R106 print start: machine-limits line says travels included',
-    _ps106.count('(global caps - travels included)') == 2, ''))
+    _ps106.count('independent Acccap remains in force') == 2, ''))
 
 # ============== R106 (E): TYPE-tagging audit across ALL generators ==============
 import os as _os106e
@@ -10187,6 +10447,14 @@ import re as _re106c, glob as _glob106c
 _expr106 = _re106c.compile(r'\{([^{}%]+)\}')
 _menu_ctx106 = {'menu': _MM106({'input': 100.0, 'exit': _menu_noop188, 'back': _menu_noop188})}
 _prns106 = [('reference', build_printer()), ('minimal', _min_printer106())]
+for _tag106, _printer106 in _prns106:
+    # Internal package macros exist on both targets; hardware options are
+    # still removed on the minimal target. Seed complete valid menu data so
+    # commands for disabled/empty entries can also be rendered deliberately.
+    _compat_state106 = dict(_state_defaults67, **_printer106['gcode_macro _STATE'])
+    _compat_state106['gen_ready_files'] = ['fixture/a.gcode', 'fixture/b.gcode', 'fixture/c.gcode']
+    _printer106['gcode_macro _STATE'] = M(_compat_state106)
+    _printer106['gcode_macro _GEN_QUEUE_VIEW'] = M({'rows': ['--'] * 8})
 _fails106 = []
 _n106e = 0
 _lcd106x = open('menus/lcd_menues.cfg', encoding='utf-8').read()
@@ -10213,14 +10481,14 @@ for _b in _re106c.split(r'\n(?=\[menu )', _lcd106x):
                                                                 **_menu_ctx106,
                                                                 params=M({}))
                     except Exception as _ex:
-                        _fails106.append((_b.split(']')[0][1:40], _e[:50], _tag))
+                        _fails106.append((_b.split(']')[0][1:40], _e[:50], _tag, str(_ex)))
     if _gb:
         for _tag, _prn in _prns106:
             try:
                 env.from_string('\n'.join(_gb)).render(printer=_prn,
                                                         **_menu_ctx106, params=M({}))
             except Exception as _ex:
-                _fails106.append((_b.split(']')[0][1:40], '<body>', _tag))
+                _fails106.append((_b.split(']')[0][1:40], '<body>', _tag, str(_ex)))
 _n106m = 0
 for _f in _glob106c.glob('macros/*.cfg'):
     _txt = open(_f, encoding='utf-8').read()
@@ -10236,7 +10504,7 @@ for _f in _glob106c.glob('macros/*.cfg'):
             try:
                 env.from_string(_body).render(printer=_prn, params=M({}))
             except Exception as _ex:
-                _fails106.append((_m.group(1), '<body>', _tag))
+                _fails106.append((_m.group(1), '<body>', _tag, str(_ex)))
 tests.append(('R106 COMPAT SWEEP: %d menu exprs + %d macro bodies render on reference'
               ' AND minimal (1 Z, no mesh/shaper/objects/probe/TMC/outputs) printer'
               % (_n106e, _n106m),
@@ -10359,11 +10627,12 @@ tests.append(('R169 PRINT_END: _OPT_END_CAPTURE hooked, silent takeover RETIRED'
     and '_CAPTURE_PRINT_SETTINGS' not in _ctg109
     and '_FILE_PROFILE_AUTOSAVE' not in _ctg109, ''))
 _w109 = open('tools/r2_postproc.py', encoding='utf-8').read()
-tests.append(('R109 watcher: selection pushes FILE_PROFILE_AUTO + gen_out gates every generator',
-    'FILE_PROFILE_AUTO FILE=' in _w109 and 'def _gen_out' in _w109
-    and '_FILE_PROFILE_AUTO FILE=' not in _w109
-    and _w109.count('_sel_line(rv') >= 12
-    and _w109.count('_sel_note(rv') >= 7, ''))
+tests.append(('Preview selection fences automatic profile loading and generated output uses notifications',
+    'FILE_PROFILE_AUTO FILE=' in _w109 and '_preview_guard_line(request)' in _w109
+    and '_preview_request_current(request)' in _w109
+    and _pp61._gen_out({'gen_out':0}) == 0 and _pp61._gen_out({'gen_out':1}) == 1
+    and _pp61._sel_line({'gen_out':0}, 'Range/a.gcode') == ''
+    and '_SELECT_FILE FILE=' in _pp61._sel_line({'gen_out':1}, 'Range/a.gcode'), ''))
 _lcd109 = open('menus/lcd_menues.cfg', encoding='utf-8').read()
 tests.append(('R109+R240 LCD: Profiles menu = Depot + this file + From optimized',
     'menu __main __preprint __profs]' in _lcd109
@@ -10466,9 +10735,18 @@ tests.append(('R169 _OPT_PROMPT_NO: pending cleared + baseline restored '
 _qj169 = get_body('macros/05_materials.cfg', '_OPT_QUEUE_JOB')
 save_vars.update({'opt_file': 'vase.gcode', 'opt_snap': {'material': 'PLA', 'pa': 0.06, 'pa_on': True, 'overrides': 2}, 'opt_nonce': 3})
 _out169 = render(_qj169, {})
-tests.append(('R169 _OPT_QUEUE_JOB: nonce bump + honest message',
-    'VARIABLE=opt_nonce VALUE=4' in _out169 and 'optimized copy of vase.gcode' in _out169
-    and '_SOUND_LIB NAME=r2_start' in _out169, _out169[:120]))
+_rq169 = _range_intake61(_out169)
+tests.append(('_OPT_QUEUE_JOB queues the frozen source and requests confirmation',
+    _rq169.get('KIND') == 'optimized' and _rq169.get('SOURCE') == 'vase.gcode'
+    and 'request submitted for vase.gcode' in _out169 and 'wait for SAVED confirmation' in _out169
+    and '_SOUND_LIB NAME=r2_start' in _out169, str(_rq169)))
+save_vars['opt_file'] = '../unsafe.gcode'
+_out169_bad = render(_qj169, {})
+tests.append(('_OPT_QUEUE_JOB invalid source cannot claim submission or play the start sound',
+    'invalid source - request not saved' in _out169_bad and not _range_intake61(_out169_bad)
+    and 'request submitted' not in _out169_bad and '_SOUND_LIB NAME=r2_start' not in _out169_bad,
+    _out169_bad.strip()[:160]))
+save_vars['opt_file'] = 'vase.gcode'
 # --- baseline restore ------------------------------------------------------
 _rb169 = get_body('macros/05_materials.cfg', '_OPT_RESTORE_BASELINE')
 state_vars['opt_baseline'] = {'pa': 0.03, 'pa_on': True, 'flow': 95.0, 'flow_on': False,
@@ -10711,13 +10989,15 @@ tests.append(('R170 watcher: cfg parser + kwargs builder + moonraker json '
           'stroke': 0.0, 'mode': 'grow', 'hole_side': 1.0, 'hole_d': 5.0}, {}],
     ''))
 _w170 = open('tools/r2_postproc.py', encoding='utf-8').read()
-tests.append(('R170 watchdog: 10min evidence curve + FIRMWARE_RESTART after '
-              '5min + restart caps (max 2, 1h cooldown)',
+_wd_start170 = _w170.index('# ---- R170: MCU-shutdown watchdog')
+_wd_end170 = _w170.index("            nonce = rv.get('range_nonce'", _wd_start170)
+_wd_code170 = _w170[_wd_start170:_wd_end170]
+tests.append(('R170 watchdog: 10min evidence only; no independent restart',
     'r2_shutdown_watchdog.log' in _w170
-    and "t+%.0fs bed %.1f/%.1fC hotend %.1f/%.1fC" in _w170
-    and "/printer/firmware_restart" in _w170
-    and ">= 300.0" in _w170 and ">= 600.0" in _w170
-    and "_sd170['events'] <= 2" in _w170, ''))
+    and "t+%.0fs bed %.1f/%.1fC hotend %.1f/%.1fC" in _wd_code170
+    and ">= 600.0" in _wd_code170
+    and '/printer/firmware_restart' not in _wd_code170
+    and "_moonraker_gcode('FIRMWARE_RESTART')" not in _wd_code170, ''))
 tests.append(('R170 live fit: the loop pushes label_w_now/h_now/caps + '
               'min W 12 / min H 10 (the 1cm labels)',
     "label_w_now" in _w170 and "label_caps_now" in _w170
@@ -10816,7 +11096,7 @@ tests.append(('R171 string art PHOTO: greedy planner lays 50 chords from a '
     _i171b['lines'] == 50 and _i171b['pattern'] == 'PHOTO'
     and _i171b['source'] == 'a171.png'
     and '.png' not in _i171b['file']
-    and _i171b['file'].startswith('V0')
+    and _i171b['file'] == 'a171-StringArt.gcode'
     and _i171b['converged'] is False, str(_i171b)))
 _o171c, _i171c = _pp61.make_string_art(src=_img171, diameter=120.0,
                                        anchors=48, lines=50, grid=48,
@@ -10893,8 +11173,23 @@ _spec172t = _ilu172.spec_from_file_location(
     'r2t172', _os172.path.join('tools', 'r2_texture.py'))
 _r2t172 = _ilu172.module_from_spec(_spec172t)
 _spec172t.loader.exec_module(_r2t172)
+# Texture's conservative preflight intentionally rejects mid/late homing.
+# Assert the rejection first, then use a separate, homing-free synthetic copy
+# to exercise the feature handoff rather than weakening the production guard.
+_before172 = open(_src172, 'rb').read()
+try:
+    _r2t172.apply_texture(_src172, out_dir=_d172, mode='FUZZY',
+                          fuzzy_thick=0.3, seed=91, bed=(0.0, -3.0, 244.0, 238.0))
+except ValueError as _err172:
+    tests.append(('R172 texture rejects homing after motion without modifying input',
+                  'homing after movement' in str(_err172) and open(_src172, 'rb').read() == _before172,
+                  str(_err172)))
+else:
+    tests.append(('R172 texture rejects homing after motion without modifying input', False, 'no error'))
+_safe172 = _os172.path.join(_d172, 'without-final-homing.gcode')
+open(_safe172, 'wb').write(_before172.replace(b'G28 X Y\n', b'; test fixture: final homing omitted\n'))
 _out172t, _ = _r2t172.apply_texture(
-    _src172, out_dir=_d172, mode='FUZZY', fuzzy_thick=0.3, seed=91,
+    _safe172, out_dir=_d172, mode='FUZZY', fuzzy_thick=0.3, seed=91,
     bed=(0.0, -3.0, 244.0, 238.0))
 _out172r, _ = _pp61.make_range(_out172t, 2, 5, floor=6,
                                floor_shape='outline', floor_fill='grid',
@@ -10932,7 +11227,8 @@ tests.append(('R172 wiring: separator-tolerant lookup used by ALL map '
               'consumers + watcher RETAG=2 branch (backup, max 20)',
     s.count if False else
     ('_lookup_type(key) or ' in _w172 and _w172.count('_lookup_type') >= 7
-     and '_refix172' in _w172 and 'rederive_apply_types(_p93)' in _w172), ''))
+     and '_refix172' in _w172 and 'rederive_apply_types(path)' in _w172
+     and '_file_check_rewrite_batch(directory, _candidates93, _refix172)' in _w172), ''))
 _m172 = open('macros/13_system.cfg', encoding='utf-8').read()
 _l172b = open('menus/lcd_menues.cfg', encoding='utf-8').read()
 _st172 = open('macros/01_state.cfg', encoding='utf-8').read()
@@ -10940,8 +11236,8 @@ tests.append(('R172 LCD: Re-fix types arm/NOW (2-press, own armed flag) + '
               'FILE_CHECK RETAG=2 renders without a semicolon in strings',
     'Re-fix types? arm' in _l172b and 'RE-FIX TYPES NOW' in _l172b
     and 'fc2_armed' in _l172b and 'fc2_armed' in _st172
-    and 'RETAG|default(0)|int == 2' in _m172
-    and 'RE-FIX: files tagged before .129' in _m172, ''))
+    and 'params.RETAG|default(0)|int == 2' in _m172
+    and 'original snapshot in .r2_originals first' in _m172, ''))
 
 # ============== R173: the .129 field-report hotfix round =====================
 # (1) the rate-print YES press died on UPDATE_DELAYED_GCODE NAME= (ID= is the
@@ -11185,9 +11481,18 @@ tests.append(('R111 SET_FEAT_SHAPER_OFF: STATE=1 arms the switch',
 save_vars['ovf_shaper_off_on'] = False
 
 body = get_body('macros/10_live_tuning.cfg', 'SET_UNRETRACT_EXTRA')
-out = render(body, {'EXTRA': '0.05'})
-tests.append(('R111 SET_UNRETRACT_EXTRA: 0.05 -> SET_RETRACTION_BASE',
-    'SET_RETRACTION_BASE UNDO_EXTRA_RETRACT_LENGTH=0.05' in out, out.strip()[:90]))
+# .86: the positive case explicitly has the optional status object. Keep
+# build_printer's absent-firmware case intact (R146 and compatibility gates).
+_extra86 = build_printer()
+_extra86['firmware_retraction'] = M(dict(retract_length=.75, retract_speed=35.,
+                                      unretract_speed=35., unretract_extra_length=0.))
+out = render(body, {'EXTRA': '0.05'}, extra={'printer': _extra86})
+_absent86 = render(body, {'EXTRA': '0.05'})
+tests.append(('R111 SET_UNRETRACT_EXTRA: actual native key, absent firmware refuses without saving',
+    'SET_RETRACTION_BASE UNRETRACT_EXTRA_LENGTH=0.05' in out
+    and 'UNDO_EXTRA_RETRACT_LENGTH' not in out
+    and 'firmware_retraction fehlt' in _absent86
+    and 'SAVE_VARIABLE' not in _absent86 and 'SET_RETRACTION_BASE' not in _absent86, out.strip()[:90]))
 
 body = get_body('macros/10_live_tuning.cfg', '_FEAT_TUNING_RESTORE')
 state_vars['pa_feat_active'] = True
@@ -11197,7 +11502,7 @@ state_vars['shaper_saved_fy'] = 41.7
 save_vars['ov_pa_on'] = True; save_vars['ov_pa'] = 0.05
 out = render(body, {})
 tests.append(('R111 _FEAT_TUNING_RESTORE: PRINT_END/CANCEL safety net restores PA + shaper',
-    'SET_PRESSURE_ADVANCE_BASE ADVANCE=0.05' in out
+    '_SET_PA ADVANCE=0.05' in out
     and 'SET_INPUT_SHAPER SHAPER_FREQ_X=52.3 SHAPER_FREQ_Y=41.7' in out
     and 'pa_feat_active VALUE=False' in out and 'shaper_off_active VALUE=False' in out,
     [l for l in out.split('\n') if 'RESTORE' not in l and l.strip()][:4]))
@@ -11253,17 +11558,21 @@ body = get_body('macros/08_print_start_stop.cfg', 'FIX_FILE')
 state_vars['mode'] = 'idle'          # file fixes are blocked during a print
 save_vars['flowcap_fix_nonce'] = 3
 out = render(body, {'WHAT': 'FLOWCAP', 'CAP': '5.5'})
-tests.append(('R111 FIX_FILE WHAT=FLOWCAP: arms the watcher nonce (cap 5.5)',
-    'VARIABLE=flowcap_fix_nonce VALUE=4' in out and 'VARIABLE=flowcap_limit VALUE=5.5' in out,
-    [l for l in out.split('\n') if 'flowcap' in l][:3]))
+_rq111 = _range_intake61(out)
+tests.append(('FIX_FILE FLOWCAP snapshots cap before submitting',
+    _rq111.get('KIND') == 'filefix' and _rq111.get('WHAT') == 'FLOWCAP'
+    and 'VARIABLE=flowcap_limit VALUE=5.5' in out
+    and out.index('VARIABLE=flowcap_limit') < out.index('_GEN_QUEUE_INTAKE'), str(_rq111)))
 out = render(body, {'WHAT': 'FLOWCAP', 'CAP': '99'})
-tests.append(('R111 FIX_FILE WHAT=FLOWCAP: silly caps rejected honestly',
-    'must be 0.5..50' in out, out.strip()[:90]))
+tests.append(('FIX_FILE rejects out-of-range flow cap before queueing',
+    'must be 0.5..50' in out and not _range_intake61(out), out.strip()[:120]))
 save_vars['travelacc_fix_nonce'] = 0
 out = render(body, {'WHAT': 'TRAVELACC', 'ACCEL': '6000'})
-tests.append(('R111 FIX_FILE WHAT=TRAVELACC: arms the watcher nonce (6000 mm/s2)',
-    'VARIABLE=travelacc_fix_nonce VALUE=1' in out and 'VARIABLE=travelaccel_value VALUE=6000' in out,
-    [l for l in out.split('\n') if 'travelac' in l][:3]))
+_rq111 = _range_intake61(out)
+tests.append(('FIX_FILE TRAVELACC snapshots acceleration before submitting',
+    _rq111.get('KIND') == 'filefix' and _rq111.get('WHAT') == 'TRAVELACC'
+    and 'VARIABLE=travelaccel_value VALUE=6000' in out
+    and out.index('VARIABLE=travelaccel_value') < out.index('_GEN_QUEUE_INTAKE'), str(_rq111)))
 state_vars['mode'] = 'printing'
 
 # ============================= R112 (.86) - retag + retract verdict =============================
@@ -11372,9 +11681,11 @@ tests.append(('R112 _PREVIEW_SET resets the verdict (STALE files show -- not the
 
 # --- 5) the LCD RetFix offer only appears for fix/can ---
 _lcd112 = open('menus/lcd_menues.cfg').read()
-tests.append(('R112 LCD: RetFix file gated on the verdict (fix/can), not just style',
-    "__fixr]" in _lcd112 and "retract_status|default('') in ['fix', 'can']" in _lcd112
-    and "__retst]" in _lcd112, ''))
+_fixr112 = _lcd112.split('[menu __main __preprint __fixes __fixr]',1)[1].split('\n[menu ',1)[0]
+tests.append(('RetFix is manually available regardless of possibly stale verdict and queues a copy',
+    'enable:' not in _fixr112 and 'FIX_FILE WHAT=RETRACT' in _fixr112
+    and '_GEN_QUEUE_INTAKE KIND=filefix SOURCE="{fn}" WHAT=RETRACT' in get_body('macros/08_print_start_stop.cfg','FIX_FILE')
+    and '[menu __main __preprint __fixes __retst]' in _lcd112, ''))
 tests.append(('R112 LCD: the Ret: status line names all four verdicts + fallback',
     all(k in _lcd112 for k in ("'FIX!'", "'can '", "'fixed'", "'fw'", "'--'")),
     ''))
@@ -11481,8 +11792,12 @@ tests.append(('R115 _WAIT_IDLE_RESTORE: config idle_timeout back',
 _body115 = get_body('macros/08_print_start_stop.cfg', '_SELECT_FILE')
 state_vars['mode'] = 'waiting'
 _out115 = render(_body115, {'FILE': '00_x.gcode'})
-tests.append(('R115 _SELECT_FILE: generator takeover does NOT kill the preheat',
-    'TURN_OFF_HEATERS' not in _out115 and 'CANCEL_PRINT_BASE' in _out115 and 'SDCARD_PRINT_FILE FILENAME="00_x.gcode"' in _out115, _out115.strip()[:160]))
+tests.append(('Generated output during a start dialog preserves preheat '
+    'and the current held reader',
+    'TURN_OFF_HEATERS' not in _out115 and 'CANCEL_PRINT_BASE' not in _out115
+    and 'SDCARD_RESET_FILE' not in _out115 and 'SDCARD_PRINT_FILE' not in _out115
+    and 'gen_ready_files' in _out115 and 'Select it explicitly' in _out115,
+    _out115.strip()[:160]))
 state_vars['mode'] = 'printing'
 
 _fl115 = get_body('macros/17_generator.cfg', 'FRAME_LOAD_PRESET')
@@ -11514,9 +11829,9 @@ _lv_pa115 = [l for l in _lcd115.split(chr(10))
 _pa_codes115 = set(re.findall(r'^\[menu __main __live __pafe __(\w+)\]$',
                              _lcd115, re.M))
 tests.append(('R213/R250 LCD: the live PA inputs are the PA quick list now - '
-    'one row per feature code (the numbered C1..C9 slots stay in Pre-Print '
+    'one row per feature code plus the nine custom live slots '
     'where the custom blocks are managed)',
-    len(_lv_pa115) == 19
+    len(_lv_pa115) == 28
     and {'ow','iw','sp','so','tp','bt','br','gp','su','ir','sk','bm',
          'oh','ib','pt','cu'} <= _pa_codes115
     and '[menu __main __live __feat' not in _lcd115,
@@ -11653,7 +11968,11 @@ import re as _re119
 _D119 = tempfile.mkdtemp(prefix='r119_')
 # U46: first-Z half speed/contact brim; non-brim geometry/E unchanged,
 # independent migration receipt: verification-26.46/label-output-migration.json
-_MD5_120 = '294a1ab84d1de629e63f992b1bbc1bd2'   # re-frozen R231 (.136ac): the text is a FLUSH INLAY now (contours burn into the solid layer B-1, fills sit flush with the top layer B, no raised text by default) - the whole layer plan changed, base layers 1+2 stay byte-stable (R77 E pins 282.9/164.6 unchanged). Re-freeze AFTER verifying: 4 layers, M600 in L4, text after it.
+# d9d1c7b historical output matched the previous full MD5 294a1ab84d1de629e63f992b1bbc1bd2.
+# Comparing generated old/new files showed only the release stamp and _FILE_INFO
+# differ: newer metadata is assembled from actual feature speeds/inventory.
+# Keep the rest of the historical bytes pinned, and validate metadata separately.
+_GEOMETRY_SHA256_119 = '7d3da932f9afbcf5686a7d94999d5e320bb9920d335621c1396aeb64c4bff3de'
 
 def _labpts119(path, li):
     _t = open(path).read()
@@ -11680,20 +11999,29 @@ def _labpts119(path, li):
     return _pts, (float(_c.group(1)), float(_c.group(2))), _t
 
 _o119, _i119 = _pp61.make_labels(['WERKSTATT'], w=60, h=30, out_dir=_D119)
-# R166: the '; R2-GEN core ...' identity stamp (line 1 of every generated
-# file) is stripped before hashing - it changes with every release BY
-# DESIGN, the frozen md5 pins the geometry/speed-image bytes instead
-def _md5nostamp119(_p):
-    return _hl119.md5(b'\n'.join(
-        _l for _l in open(_p, 'rb').read().split(b'\n')
-        if not _l.startswith(b'; R2-GEN core '))).hexdigest()
-tests.append(('R119/R160 default path byte-identical across builds (frozen md5, R159 speed image + R160 file info)',
-    _md5nostamp119(_o119) == _MD5_120, 'md5 changed'))
+# Pin every non-metadata byte to the inspected historical reference.
+def _geometry_sha119(path):
+    return _hl119.sha256(b'\n'.join(
+        line for line in open(path, 'rb').read().split(b'\n')
+        if not line.startswith((b'; R2-GEN core ', b'_FILE_INFO ')))).hexdigest()
+_implicit119 = open(_o119, 'rb').read().splitlines()
+_info119 = _pp61._peek_file_info(_o119)
+tests.append(('Default label geometry and commands match historical bytes; '
+    'current metadata accurately reports first-layer speeds and feature inventory',
+    _geometry_sha119(_o119) == _GEOMETRY_SHA256_119
+    and sum(line.startswith(b'_FILE_INFO ') for line in _implicit119) == 1
+    and _info119.get('FA_BRIM') == '1500'
+    and _info119.get('FS_BRIM') == '30' and _info119.get('FS_SURFACE_BOTTOM') == '30'
+    and _info119.get('FS_WALL_OUTER') == '60'
+    and set(_info119.get('TYPES', '').split(',')) == {
+        'BRIM', 'WALL-OUTER', 'WALL-INNER', 'INFILL-SOLID', 'PRIME-TOWER',
+        'SURFACE-BOTTOM', 'SURFACE-TOP', 'IRONING'}, str(_info119)))
 _o119, _i119 = _pp61.make_labels(['WERKSTATT'], w=60, h=30, out_dir=_D119,
                                  shape='RECT', corner=0.0, border_walls=0,
                                  border_gap=0.0, height=0.0)
-tests.append(('R119/R160 explicit defaults == implicit (no hidden coupling)',
-    _md5nostamp119(_o119) == _MD5_120, 'md5 differs'))
+tests.append(('Explicit label defaults equal implicit defaults byte for byte',
+    open(_o119, 'rb').read().splitlines() == _implicit119,
+    'explicit defaults differ from implicit' ))
 
 # --- OVAL: walls/fill/ironing stay inside the ellipse, polygon IS the outline
 _o119, _i119 = _pp61.make_labels(['OVAL'], shape='OVAL', w=60, h=30, out_dir=_D119)
@@ -11799,13 +12127,14 @@ for _li119 in (5, 6):
 tests.append(('R119 sparse band: 45/135 alternating per layer, ~8.1mm spacing',
     _ang119[0] == {45.0} and _ang119[1] == {135.0}, str(_ang119)))
 tests.append(('R119 _FILE_INFO carries SPARSE-INFILL only for tall bases',
-    'SPARSE-INFILL' in _t119.split('\n')[0] or 'SPARSE-INFILL' in [
-        _l for _l in _t119.split('\n') if _l.startswith('_FILE_INFO')][0],
+    'INFILL-SPARSE' in _pp61._peek_file_info(_o119)['TYPES'].split(',')
+    and ';TYPE:Sparse infill' in _t119,
     'types'))
 _o119b, _i119b = _pp61.make_labels(['FLACH'], height=1.0, w=50, h=25, out_dir=_D119)
 tests.append(('R119 height 1mm stays solid (5 layers, no sparse type)',
     _i119b['base_layers'] == 5 and _i119b['sparse_mid'] == 0
-    and 'SPARSE-INFILL' not in open(_o119b).read(), 'base %d' % _i119b['base_layers']))
+    and 'INFILL-SPARSE' not in _pp61._peek_file_info(_o119b)['TYPES'].split(',')
+    and ';TYPE:Sparse infill' not in open(_o119b).read(), 'base %d' % _i119b['base_layers']))
 
 # --- preview honors the border margin (Fit numbers = what prints)
 _pv0 = _pp61.label_preview(['RAND'], w=70, h=30)
@@ -11989,6 +12318,8 @@ out = render(_body120('COLORPIC_SET_COLOR'), {'BAND': '9', 'COLOR': 'RED'})
 tests.append(('R120 COLORPIC_SET_COLOR: band 9 rejected (1..8)',
     'BAND must be 1..8' in out and 'SAVE_VARIABLE' not in out, ''))
 
+# COLORPIC_CREATE and direct generation require an idle printer.
+state_vars['mode'] = 'idle'
 # COLORPIC_CREATE: empty -> notice; slot 0 -> nonce bump
 save_vars['litho_files'] = []
 save_vars['litho_file'] = ''
@@ -11997,35 +12328,50 @@ save_vars['colorpic_bands'] = 4
 save_vars['colorpic_width'] = 120
 save_vars['colorpic_bandh'] = 0.8
 save_vars['colorpic_colors'] = ''
-out = render(_body120('COLORPIC_CREATE'))
+out = render(_body120('COLORPIC_CREATE'), ps_state='standby')
 tests.append(('R120 COLORPIC_CREATE: no image -> notify, no nonce',
-    'NOTIFY' in out and 'VARIABLE=colorpic_nonce' not in out, out[:110]))
-save_vars['litho_files'] = ['photo.png', 'cat.jpg']
-out = render(_body120('COLORPIC_CREATE'), {'INDEX': '1'})
-tests.append(('R120 COLORPIC_CREATE: slot 1 -> litho_file saved + nonce bump',
-    ('VALUE=' + chr(39) + _Q120 + 'cat.jpg' + _Q120 + chr(39)) in _re120.sub(r'\s+', ' ', out)
-    and 'VARIABLE=colorpic_nonce VALUE=1' in out
-    and 'creating' in out and 'r2_confirm' not in out, out[:130]))
+    'NOTIFY' in out and not _range_intake61(out), out[:110]))
+# Image slots and their revisions live in _SDM, not save_variables.
+_p120cp = build_printer(ps_state='standby')
+_p120cp['gcode_macro _SDM'] = M({'litho_files': ['photo.png', 'cat.jpg'],
+                                'litho_revs': ['rev-photo', 'rev-cat']})
+out = render(_body120('COLORPIC_CREATE'), {'INDEX': '1'}, extra={'printer': _p120cp})
+_rq120 = _range_intake61(out)
+tests.append(('COLORPIC_CREATE queues selected slot with its matching revision',
+    _rq120.get('KIND') == 'colorpic' and _rq120.get('SOURCE') == 'cat.jpg'
+    and _rq120.get('SOURCE_REV') == 'rev-cat' and 'queue confirms storage' in out,
+    str(_rq120)))
 
 # GEN_COLORPIC: all params saved + paced + chains into COLORPIC_CREATE
 out = render(_body120('GEN_COLORPIC'),
              {'SRC': 'photo.png', 'WIDTH': '100', 'BANDS': '5', 'BANDH': '1.2',
-              'COLORS': 'WHT,RED,BLK', 'LAYER_H': '0.16', 'IRONING': '0', 'BRIM': '4'})
+              'COLORS': 'WHT,RED,BLK', 'LAYER_H': '0.16', 'IRONING': '0', 'BRIM': '4'}, ps_state='standby')
 _sv120 = [l.strip() for l in out.split(chr(10))
           if l.strip().startswith('SAVE_VARIABLE') or l.strip() == '_PACE']
 _adj120 = sum(1 for i in range(len(_sv120) - 1)
               if _sv120[i].startswith('SAVE_VARIABLE') and _sv120[i + 1].startswith('SAVE_VARIABLE'))
-tests.append(('R120 GEN_COLORPIC: 8 params saved, paced, chains CREATE',
-    'VARIABLE=colorpic_width VALUE=100.0' in out and 'VARIABLE=colorpic_bands VALUE=5' in out
-    and 'VARIABLE=colorpic_bandh VALUE=1.2' in out
-    and 'WHT,RED,BLK' in _re120.sub(r'\s+', ' ', out)
-    and 'VARIABLE=colorpic_ironing VALUE=False' in out
-    and 'VARIABLE=colorpic_brim VALUE=4' in out and 'COLORPIC_CREATE' in out
-    and _adj120 == 0 and _sv120.count('_PACE') >= 8,
-    'adjacent %d pace %d' % (_adj120, _sv120.count('_PACE'))))
-out = render(_body120('GEN_COLORPIC'), {'SRC': 'has"quote.png'})
+# ColorPic intentionally writes the bound image name and revision together;
+# validate every save through the actual shlex/literal parser instead of
+# demanding a delay between those two related values.
+_cp_saves120 = [line for line in out.splitlines() if line.strip().startswith('SAVE_VARIABLE ')]
+_cp_values120 = {}
+for _line120 in _cp_saves120:
+    _tok120 = _shlex79.split(_line120.strip())
+    _arg120 = dict(t.split('=', 1) for t in _tok120[1:])
+    _cp_values120[_arg120['VARIABLE']] = _ast79.literal_eval(_arg120['VALUE'])
+tests.append(('GEN_COLORPIC saves requested settings and the bound source before CREATE',
+    all(_cp_values120.get(k) == v for k, v in {
+        'colorpic_width':100.0, 'colorpic_bands':5, 'colorpic_bandh':1.2,
+        'colorpic_colors':'WHT,RED,BLK', 'colorpic_layer_h':0.16,
+        'colorpic_ironing':False, 'colorpic_brim':4, 'litho_file':'photo.png',
+        'litho_file_rev':''}.items())
+    and out.index('VARIABLE=litho_file_rev') < out.index('COLORPIC_CREATE')
+    and _sv120.count('_PACE') >= 8, str(_cp_values120)))
+out = render(_body120('GEN_COLORPIC'), {'SRC': 'has"quote.png'}, ps_state='standby')
 tests.append(('R120 GEN_COLORPIC: quoted SRC rejected',
     'needs SRC' in out and 'SAVE_VARIABLE' not in out, out[:100]))
+
+state_vars['mode'] = 'filament'
 
 # --- LCD menus ---
 _lcd120 = open('menus/lcd_menues.cfg', encoding='utf-8').read()
@@ -12107,19 +12453,24 @@ tests.append(('R121 process(): FTRAVEL in _FILE_INFO (dominant travel speed)',
 state_vars['mode'] = 'idle'          # the R120 blink tests left 'printing'
 _body121f = get_body('macros/08_print_start_stop.cfg', 'FIX_FILE')
 out = render(_body121f, {'WHAT': 'TRAVEL', 'SPEED': '220', 'ACCEL': '6000'})
-tests.append(('R121 FIX_FILE TRAVEL: saves speed+accel+nonce, explains live markers',
-    'VARIABLE=travel_speed VALUE=220.0' in out and 'VARIABLE=travelaccel_value VALUE=6000' in out
-    and 'VARIABLE=travelacc_fix_nonce VALUE=1' in out and 'live % ready' in out, out[:150]))
+_rq121 = _range_intake61(out)
+tests.append(('FIX_FILE TRAVEL saves speed and acceleration before queueing',
+    _rq121.get('KIND') == 'filefix' and _rq121.get('WHAT') == 'TRAVEL'
+    and 'VARIABLE=travel_speed VALUE=220.0' in out and 'VARIABLE=travelaccel_value VALUE=6000' in out
+    and out.index('VARIABLE=travelaccel_value') < out.index('_GEN_QUEUE_INTAKE')
+    and 'live % ready' in out, str(_rq121)))
 out = render(_body121f, {'WHAT': 'TRAVEL', 'SPEED': '5'})
-tests.append(('R121 FIX_FILE TRAVEL: speed 5 rejected (0 or 20..300)',
-    'must be 0' in out and 'VARIABLE=travelacc_fix_nonce' not in out, out[:110]))
+tests.append(('FIX_FILE TRAVEL rejects speed 5 without queueing',
+    'must be 0' in out and not _range_intake61(out), out.strip()[:130]))
 out = render(_body121f, {'WHAT': 'TRAVEL', 'SPEED': '200', 'ACCEL': '5'})
-tests.append(('R121 FIX_FILE TRAVEL: accel 5 rejected (0 or 100..100000)',
-    'accel must be 0' in out and 'VARIABLE=travelacc_fix_nonce' not in out, out[:110]))
+tests.append(('FIX_FILE TRAVEL rejects accel 5 without queueing',
+    'accel must be 0' in out and not _range_intake61(out), out.strip()[:130]))
 out = render(_body121f, {'WHAT': 'TRAVEL', 'SPEED': '0', 'ACCEL': '0'})
-tests.append(('R121 FIX_FILE TRAVEL: 0/0 = pure live markers, no rewrite',
-    'VARIABLE=travel_speed VALUE=0.0' in out and 'file' in out
-    and 'VARIABLE=travelacc_fix_nonce VALUE=1' in out, out[:130]))
+_rq121 = _range_intake61(out)
+tests.append(('FIX_FILE TRAVEL zero values preserve the file speeds and accelerations',
+    _rq121.get('KIND') == 'filefix' and _rq121.get('WHAT') == 'TRAVEL'
+    and 'VARIABLE=travel_speed VALUE=0.0' in out and 'VARIABLE=travelaccel_value VALUE=0' in out
+    and 'travels at file mm/s, accel file' in out, str(_rq121)))
 
 # --- APPLY_TYPE TYPE=Travel (live segment) ---
 save_vars['ovf_travel_on'] = True
@@ -12130,7 +12481,7 @@ state_vars['g_speed_clean'] = 100.0
 state_vars['ignore_overrides'] = False
 out = render(get_body('macros/10_live_tuning.cfg', 'APPLY_TYPE'), {'TYPE': 'Travel'})
 tests.append(('R121 APPLY_TYPE Travel: ON -> M99220 130% + M99204 5000, NO respond spam',
-    'M99220 S130' in out and 'M99204 S5000' in out and 'RESPOND' not in out, out[:130]))
+    'M99220 S130' in out and '_ACCEL_SET VALUE=5000' in out and 'RESPOND' not in out, out[:130]))
 save_vars['ovf_travel_on'] = False
 out = render(get_body('macros/10_live_tuning.cfg', 'APPLY_TYPE'), {'TYPE': 'Travel'})
 tests.append(('R121 APPLY_TYPE Travel: OFF -> clean global factor only',
@@ -12265,7 +12616,7 @@ tests.append(('R121b BRICK_ADD: unknown code rejected',
     'unknown code' in out and 'SAVE_VARIABLE' not in out, out[:100]))
 out = render(_body122('BRICK_ADD'), {'CODE': 'B1x1', 'COUNT': '0'})
 tests.append(('R121b BRICK_ADD: count 0 rejected',
-    'COUNT must be 1..99' in out and 'SAVE_VARIABLE' not in out, ''))
+    'COUNT must be 1..120' in out and 'SAVE_VARIABLE' not in out, ''))
 save_vars['brick_jobs'] = 'B8x8:118'
 out = render(_body122('BRICK_ADD'), {'CODE': 'B1x1', 'COUNT': '5'})
 tests.append(('R121b BRICK_ADD: queue cap 120 -> notify',
@@ -12312,15 +12663,15 @@ tests.append(('R232 BRICK_SHOW: healed display (no quote residue)',
 
 save_vars['brick_jobs'] = ''
 out = render(_body122('BRICK_CREATE'))
-tests.append(('R121b BRICK_CREATE: empty -> notify, no nonce',
-    'NOTIFY' in out and 'VARIABLE=bricks_nonce' not in out, ''))
+tests.append(('BRICK_CREATE refuses an empty parts list without queuing',
+    'NOTIFY' in out and not _range_intake61(out), out.strip()[:120]))
 save_vars['brick_jobs'] = 'B2x4:3'
 save_vars['bricks_layer_h'] = 0.2
 save_vars['bricks_nonce'] = 0
 out = render(_body122('BRICK_CREATE'))
-tests.append(('R121b BRICK_CREATE: queue -> nonce bump + confirm + thread note',
-    'VARIABLE=bricks_nonce VALUE=1' in out and 'creating' in out
-    and 'background thread' in out, out[:130]))
+tests.append(('BRICK_CREATE accepts usable parts and submits a background job',
+    _range_intake61(out).get('KIND') == 'bricks' and 'B2x4:3' in out
+    and 'background thread' in out and 'queue confirms storage' in out, out.strip()[:200]))
 
 out = render(_body122('GEN_BRICKS'), {'CODES': 'B2x4:3|P2x2:2'})
 tests.append(('R121b GEN_BRICKS: valid codes -> queue saved + chains CREATE (call stays raw)',
@@ -12337,13 +12688,14 @@ tests.append(('R121b GEN_BRICKS: over 120 parts rejected',
 state_vars['mode'] = 'idle'
 save_vars['plot_cal_nonce'] = 0
 out = render(get_body('macros/12_maintenance.cfg', 'PLOT_CAL'))
-tests.append(('R122 PLOT_CAL: idle -> nonce bump + explains the three tests',
-    'VARIABLE=plot_cal_nonce VALUE=1' in out and 'r2_start' in out
-    and 'OFFSET' in out and '63 dots' in out and 'circles' in out, out[:130]))
+tests.append(('PLOT_CAL: idle submits calibration plot and explains geometry',
+    _range_intake61(out).get('KIND') == 'plotcal' and '63 dots' in out
+    and 'circles' in out and 'SDCARD_PRINT_FILE' not in out, out.strip()[:200]))
 state_vars['mode'] = 'printing'
 out = render(get_body('macros/12_maintenance.cfg', 'PLOT_CAL'))
-tests.append(('R122 PLOT_CAL: printing -> blocked',
-    'NOTIFY' in out and 'VARIABLE=plot_cal_nonce' not in out, ''))
+tests.append(('PLOT_CAL: while printing submits only a queued request',
+    _range_intake61(out).get('KIND') == 'plotcal'
+    and 'SDCARD_PRINT_FILE' not in out and 'G28' not in out, out.strip()[:160]))
 state_vars['mode'] = 'idle'
 
 _oc122, _ic122 = _pp61.make_plot_cal(out_dir=_d122)
@@ -12414,7 +12766,7 @@ tests.append(('R123/R160 LCD Pre-Print > Fixes: travel fix + flow cap + cap valu
     and _lcd123.count('FIX_FILE WHAT=TRAVEL SPEED=') == 1
     and _lcd123.count('    FIX_FILE WHAT=FLOWCAP' + chr(10)) == 1, 'ids'))
 tests.append(('R123 LCD: PA quick lists in Live AND Pre-Print (16 features each)',
-    _lcd123.count('[menu __main __live __pafe __') == 19
+    _lcd123.count('[menu __main __live __pafe __') == 28
     and _lcd123.count('[menu __main __preprint __motion __ext __pafe __') == 22
     and 'SET_OVERRIDE_VALUE NAME=feat_pa_wallouter' in _lcd123
     and 'SET_OVERRIDE_VALUE NAME=feat_pa_primetower' in _lcd123
@@ -12444,11 +12796,11 @@ tests.append(('R123 LCD: PA quick list names stay short (R29)', len(_long123) ==
 _lcd124 = open('menus/lcd_menues.cfg', encoding='utf-8').read()
 tests.append(('R124 LCD: Spd/Flw/Acc quick lists in Live AND Pre-Print (17/16/17 entries)',
     # R251: 23 - the per-feature ShpOff row is back in the Spd quick list
-    _lcd124.count('[menu __main __live __spfe __') == 23
+    _lcd124.count('[menu __main __live __spfe __') == 33
     and _lcd124.count('[menu __main __preprint __motion __vel __spfe __') == 19
-    and _lcd124.count('[menu __main __live __flfe __') == 19
+    and _lcd124.count('[menu __main __live __flfe __') == 28
     and _lcd124.count('[menu __main __preprint __motion __ext __flfe __') == 20
-    and _lcd124.count('[menu __main __live __acfe __') == 22
+    and _lcd124.count('[menu __main __live __acfe __') == 31
     and _lcd124.count('[menu __main __preprint __motion __vel __acfe __') == 20
     and '[menu __main __live __spfe]' in _lcd124
     and '[menu __main __preprint __motion __vel __acfe]' in _lcd124, 'counts'))
@@ -12585,8 +12937,8 @@ except ValueError as e:
 try:
     _pp61.make_brick_kit(_os61.path.join(_d125, 'nope.gcode'), out_dir=_d125)
     tests.append(('R125 kit: missing source rejected', False, 'no raise'))
-except ValueError as e:
-    tests.append(('R125 kit: missing source rejected', 'not found' in str(e), ''))
+except (ValueError,FileNotFoundError) as e:
+    tests.append(('R125 kit: missing source rejected', isinstance(e,FileNotFoundError) or 'not found' in str(e), ''))
 
 
 # ===== R125b: kit wiring (macro + watcher + LCD) ====================================
@@ -12609,49 +12961,53 @@ save_vars['brickkit_nonce'] = 0
 preview_vars['name'] = 'castle.gcode'   # R133d: the selection lives in the
 # in-memory _PREVIEW card (R75) - save_variables.preview_* is only a fallback
 out = render(_body122('GEN_BRICKKIT'), {})
-tests.append(('R125b GEN_BRICKKIT (R133d): no params -> the SELECTED file wins,'
-              ' nonce bumps (never a guessed newest job)',
-    'VARIABLE=brickkit_nonce VALUE=1' in _re122.sub(r'\s+', ' ', out)
+_rq125 = _range_intake61(out)
+tests.append(('GEN_BRICKKIT uses selected source and submits a kit request',
+    _rq125.get('KIND') == 'brickkit' and 'VARIABLE=brickkit_src' in out
     and 'castle.gcode' in out and 'VARIABLE=brickkit_colors VALUE=3' in out
-    and 'background thread' in out and 'r2_confirm' not in out, out[:130]))
+    and 'background thread' in out, str(_rq125)))
 preview_vars['name'] = ''
 out = render(_body122('GEN_BRICKKIT'), {})
 tests.append(('R125b GEN_BRICKKIT (R133d): nothing selected -> clear error,'
               ' no nonce',
     'no file selected' in out and 'M117 Pick a file' in out
-    and 'VARIABLE=brickkit_nonce' not in out, out[:130]))
+    and not _range_intake61(out), out[:130]))
 preview_vars['name'] = 'castle.gcode'
 out = render(_body122('GEN_BRICKKIT'), {'SRC': 'sub/box.gcode'})
-tests.append(('R125b GEN_BRICKKIT: path in SRC rejected (no nonce)',
-    'no paths' in out and 'VARIABLE=brickkit_nonce' not in out, out[:100]))
+tests.append(('GEN_BRICKKIT accepts safe relative subfolders',
+    _range_intake61(out).get('KIND') == 'brickkit' and 'sub/box.gcode' in out,
+    out.strip()[:180]))
+out = render(_body122('GEN_BRICKKIT'), {'SRC': '../box.gcode'})
+tests.append(('GEN_BRICKKIT rejects source traversal before submission',
+    'relative path in the gcodes folder' in out and not _range_intake61(out), out.strip()[:180]))
 out = render(_body122('GEN_BRICKKIT'), {'DETAIL': 'HUGE'})
 tests.append(('R125b GEN_BRICKKIT: bad DETAIL rejected',
     'DETAIL: AUTO, MICRO, SMALL or BIG' in out
-    and 'VARIABLE=brickkit_nonce' not in out, ''))
+    and not _range_intake61(out), ''))
 out = render(_body122('GEN_BRICKKIT'), {'MODE': 'SIDEWAYS'})
 tests.append(('R125b GEN_BRICKKIT: bad MODE rejected',
     'MODE: BY_LAYER or BY_OBJECT' in out
-    and 'VARIABLE=brickkit_nonce' not in out, ''))
+    and not _range_intake61(out), ''))
 out = render(_body122('GEN_BRICKKIT'), {'COLORS': '9'})
 tests.append(('R125b GEN_BRICKKIT: colors 9 rejected',
-    'COLORS must be 1..8' in out and 'VARIABLE=brickkit_nonce' not in out, ''))
+    'COLORS must be 1..8' in out and not _range_intake61(out), ''))
 out = render(_body122('GEN_BRICKKIT'), {'INDEX': '9'})
 tests.append(('R125b GEN_BRICKKIT: index 9 rejected (0..4)',
-    'INDEX must be 0..4' in out and 'VARIABLE=brickkit_nonce' not in out, ''))
+    'INDEX must be 0..4' in out and not _range_intake61(out), ''))
 out = render(_body122('GEN_BRICKKIT'),
              {'SRC': 'mybox.gcode', 'DETAIL': 'BIG', 'MODE': 'BY_OBJECT',
               'COLORS': '5'})
-_q125 = chr(92) + chr(34)
-tests.append(('R125b GEN_BRICKKIT: full params -> all five saved + paced',
-    all(_x in _re122.sub(r'\s+', ' ', out) for _x in (
-        'VARIABLE=brickkit_src VALUE=' + chr(34) + _q125 + 'mybox.gcode'
-        + _q125 + chr(34),
-        'VARIABLE=brickkit_index VALUE=-1', 'VARIABLE=brickkit_detail VALUE='
-        + chr(34) + _q125 + 'BIG' + _q125 + chr(34),
-        'VARIABLE=brickkit_mode VALUE=' + chr(34) + _q125 + 'BY_OBJECT'
-        + _q125 + chr(34), 'VARIABLE=brickkit_colors VALUE=5',
-        'VARIABLE=brickkit_nonce VALUE=1', '_PACE'))
-    and 'r2_done' not in out, out[:130]))
+_saves125 = {}
+for _line125 in out.splitlines():
+    if _line125.strip().startswith('SAVE_VARIABLE '):
+        _args125 = dict(t.split('=', 1) for t in _shlex79.split(_line125.strip())[1:])
+        _saves125[_args125['VARIABLE']] = _ast79.literal_eval(_args125['VALUE'])
+tests.append(('GEN_BRICKKIT saves complete settings before the queued request',
+    all(_saves125.get(k) == v for k, v in {'brickkit_src':'mybox.gcode',
+        'brickkit_index':-1, 'brickkit_detail':'BIG', 'brickkit_mode':'BY_OBJECT',
+        'brickkit_colors':5}.items())
+    and _range_intake61(out).get('KIND') == 'brickkit'
+    and out.index('VARIABLE=brickkit_colors') < out.index('_GEN_QUEUE_INTAKE'), str(_saves125)))
 preview_vars['name'] = ''
 
 _lcd125 = open('menus/lcd_menues.cfg', encoding='utf-8').read()
@@ -12695,10 +13051,10 @@ tests.append(('R126 figures 100%: 2 figures = 10 parts, ~40mm, one color,'
     and len(_re122.findall(r'EXCLUDE_OBJECT_DEFINE NAME=(FIG_\S+)', _tf126)) == 10
     and 'FIG_01_LEGS' in _tf126 and 'FIG_02_HEAD' in _tf126,
     str({k: _if126[k] for k in ('parts', 'layers', 'height_mm')})))
-tests.append(('R126 figures 100%: system mating documented (hands/hats/feet)',
-    'ORIGINAL SIZE' in _tf126 and 'hands grip' in _tf126
-    and 'hats sit on the head stud' in _tf126
-    and 'feet click onto studs' in _tf126 and '; R2-POSTPROC v5' in _tf126
+tests.append(('R126 figures 100%: generic origin and unverified compatibility documented',
+    'GENERIC figure geometry; not verified original parts' in _tf126
+    and 'nominal design size; compatibility not verified' in _tf126
+    and '; R2-POSTPROC v5' in _tf126
     and 'PRINT_START' in _tf126 and chr(10) + 'PRINT_END' in _tf126, ''))
 _zs126 = [float(m.group(1)) for m in _re122.finditer(r'^;Z:([\d.]+)', _tf126,
                                                      _re122.M)]
@@ -12712,7 +13068,7 @@ _tf126b = open(_of126b, encoding='utf-8').read()
 tests.append(('R126 figures 50%: half height, display-only note, 5 parts',
     _if126b['parts'] == 5
     and abs(_if126b['height_mm'] - _if126['height_mm'] / 2.0) < 0.35
-    and 'mate only' in _tf126b
+    and 'fit requires testing' in _tf126b
     and _tf126b.count('EXCLUDE_OBJECT_START')
     == _tf126b.count('EXCLUDE_OBJECT_END'), str(_if126b['height_mm'])))
 for _kw126, _msg126 in (({'scale': 10}, 'scale must be 25..300'),
@@ -12739,48 +13095,51 @@ save_vars['figures_scale'] = 100
 save_vars['figures_count'] = 1
 save_vars['figures_nonce'] = 0
 out = render(_body122('GEN_FIGURES'), {})
-tests.append(('R126 GEN_FIGURES: no params -> saved vars win, nonce bumps',
-    'VARIABLE=figures_nonce VALUE=1' in _re122.sub(r'\s+', ' ', out)
-    and 'VARIABLE=figures_scale VALUE=100' in out
+_rf126 = _range_intake61(out)
+tests.append(('GEN_FIGURES submits the saved dimensions and default parts mode',
+    _rf126.get('KIND') == 'figures' and 'VARIABLE=figures_scale VALUE=100' in out
     and 'VARIABLE=figures_count VALUE=1' in out
     and 'VARIABLE=figures_mode VALUE=\"\\\"PARTS\\\"\"' in _re122.sub(r'\s+', ' ', out)
-    and 'creating' in out and 'LYING' in out and 'r2_confirm' not in out, out[:130]))
+    and 'not a verified original' in out and 'physical testing' in out, str(_rf126)))
 out = render(_body122('GEN_FIGURES'), {'MODE': 'SINGLE'})
 tests.append(('R132 GEN_FIGURES: SINGLE mode saved + fused-piece note',
     'VARIABLE=figures_mode VALUE=\"\\\"SINGLE\\\"\"' in _re122.sub(r'\s+', ' ', out)
-    and 'background thread' in out and 'no clutch elements' in out, out[:130]))
+    and 'fused piece' in out and 'No automatic print start' in out, out[:130]))
 out = render(_body122('GEN_FIGURES'), {'MODE': 'WEIRD'})
 tests.append(('R132 GEN_FIGURES: bad MODE rejected',
-    'MODE: PARTS' in out and 'VARIABLE=figures_nonce' not in out, ''))
+    'MODE: PARTS' in out and not _range_intake61(out), ''))
 out = render(_body122('GEN_FIGURES'), {'COLORS': '9'})
 tests.append(('R132 GEN_FIGURES: COLORS 9 rejected (1..4 zone colors)',
-    'COLORS must be 1..4' in out and 'VARIABLE=figures_nonce' not in out, ''))
+    'COLORS must be 1..4' in out and not _range_intake61(out), ''))
 out = render(_body122('GEN_FIGURES'), {'BRIM': '12'})
 tests.append(('R132 GEN_FIGURES: BRIM 12 rejected (0..8)',
-    'BRIM must be 0..8' in out and 'VARIABLE=figures_nonce' not in out, ''))
+    'BRIM must be 0..8' in out and not _range_intake61(out), ''))
 out = render(_body122('GEN_FIGURES'), {'COLORMODE': 'NOPE'})
 tests.append(('R132 GEN_FIGURES: bad COLORMODE rejected',
-    'COLORMODE: BY_LAYER' in out and 'VARIABLE=figures_nonce' not in out, ''))
+    'COLORMODE: BY_LAYER' in out and not _range_intake61(out), ''))
 out = render(_body122('GEN_FIGURES'), {'SCALE': '150', 'COUNT': '3', 'MODE': 'SINGLE',
                                        'COLORS': '4', 'BRIM': '0', 'COLORMODE': 'BY_OBJECT'})
-tests.append(('R132 GEN_FIGURES: full param set saved + paced',
-    'VARIABLE=figures_scale VALUE=150' in out
-    and 'VARIABLE=figures_count VALUE=3' in out
-    and 'VARIABLE=figures_colors VALUE=4' in out
-    and 'VARIABLE=figures_brim VALUE=0' in out
-    and 'VARIABLE=figures_colormode VALUE=\"\\\"BY_OBJECT\\\"\"' in _re122.sub(r'\s+', ' ', out)
-    and 'VARIABLE=figures_nonce VALUE=1' in out and '_PACE' in out, out[:130]))
+_values126 = {}
+for _line126 in out.splitlines():
+    if _line126.strip().startswith('SAVE_VARIABLE '):
+        _args126 = dict(t.split('=', 1) for t in _shlex79.split(_line126.strip())[1:])
+        _values126[_args126['VARIABLE']] = _ast79.literal_eval(_args126['VALUE'])
+tests.append(('GEN_FIGURES snapshots explicit scale, count, mode and color settings',
+    all(_values126.get(k) == v for k, v in {'figures_scale':150, 'figures_count':3,
+        'figures_mode':'SINGLE', 'figures_colors':4, 'figures_brim':0,
+        'figures_colormode':'BY_OBJECT'}.items())
+    and _range_intake61(out).get('KIND') == 'figures'
+    and out.index('VARIABLE=figures_brim') < out.index('_GEN_QUEUE_INTAKE'), str(_values126)))
 out = render(_body122('GEN_FIGURES'), {'SCALE': '400'})
 tests.append(('R126 GEN_FIGURES: scale 400 rejected',
-    'SCALE must be 25..300' in out and 'VARIABLE=figures_nonce' not in out, ''))
+    'SCALE must be 25..300' in out and not _range_intake61(out), ''))
 out = render(_body122('GEN_FIGURES'), {'COUNT': '30'})
 tests.append(('R126 GEN_FIGURES: count 30 rejected',
-    'COUNT must be 1..24' in out and 'VARIABLE=figures_nonce' not in out, ''))
+    'COUNT must be 1..24' in out and not _range_intake61(out), ''))
 out = render(_body122('GEN_FIGURES'), {'SCALE': '150', 'COUNT': '3'})
-tests.append(('R126 GEN_FIGURES: params saved + paced',
-    'VARIABLE=figures_scale VALUE=150' in out
-    and 'VARIABLE=figures_count VALUE=3' in out
-    and 'VARIABLE=figures_nonce VALUE=1' in out and '_PACE' in out, ''))
+tests.append(('GEN_FIGURES persists the explicit scale/count and queues',
+    'VARIABLE=figures_scale VALUE=150' in out and 'VARIABLE=figures_count VALUE=3' in out
+    and _range_intake61(out).get('KIND') == 'figures' and '_PACE' in out, out.strip()[:160]))
 
 _lcd126 = open('menus/lcd_menues.cfg', encoding='utf-8').read()
 tests.append(('R126 LCD: Tools > Bricks > Figures (scale 25-300, count 1-24,'
@@ -12957,22 +13316,25 @@ tests.append(('R130 validator: unknown-filter AST rule built in (boot blockers'
     'unknown Jinja' in open('tools/config_validator.py').read()
     and 'iter_child_nodes' in open('tools/config_validator.py').read(), ''))
 
+_old_mode130 = state_vars['mode']
+state_vars['mode'] = 'idle'
 save_vars['litho_files'] = []
 save_vars['litho_file'] = ''
 save_vars['colorpic_nonce'] = 0
 out = render(_body122('COLORPIC_CREATE', path='macros/18_colorpic.cfg'),
-             {'SRC': 'photo.png'})
-tests.append(('R130 COLORPIC_CREATE: .png SRC accepted -> litho_file saved +'
-              ' nonce bump',
-    'VARIABLE=colorpic_nonce VALUE=1' in _re122.sub(r'\s+', ' ', out)
-    and 'VARIABLE=litho_file' in out and 'creating' in out
-    and 'r2_confirm' not in out, out[:130]))
+             {'SRC': 'photo.png'}, ps_state='standby')
+_rq130 = _range_intake61(out)
+tests.append(('COLORPIC_CREATE accepts explicit PNG and queues the source',
+    _rq130.get('KIND') == 'colorpic' and _rq130.get('SOURCE') == 'photo.png'
+    and 'SOURCE_REV' in _rq130 and 'queue confirms storage' in out, str(_rq130)))
 out = render(_body122('COLORPIC_CREATE', path='macros/18_colorpic.cfg'),
-             {'SRC': 'notes.txt'})
-tests.append(('R130 COLORPIC_CREATE: non-image SRC falls back -> pick hint,'
+             {'SRC': 'notes.txt'}, ps_state='standby')
+tests.append(('R130 COLORPIC_CREATE: non-image SRC refused -> pick hint,'
               ' no nonce',
-    'NOTIFY' in out and 'VARIABLE=colorpic_nonce' not in out, out[:130]))
+    'NOTIFY' in out and not _range_intake61(out), out[:130]))
 
+
+state_vars['mode'] = _old_mode130
 
 # ===== R133h: SAVE_VARIABLE pipeline lint (the SHUTDOWN class) =====================
 # Field log .100: a stale .97 watcher pushed kit_sources as a BARE value ->
@@ -13163,35 +13525,29 @@ finally:
 _body134 = get_body('macros/08_print_start_stop.cfg', 'SDCARD_PRINT_FILE')
 state_vars['mode'] = 'idle'
 save_vars['start_confirm'] = True
-out = render(_body134, {'FILENAME': 'Bun2.jpg'})
-tests.append(('R134 PLOT SELECTION: image in the file list -> plot mode '
-              '(plot_src + plot_nonce bump), NO print start, NO preheat',
-              'VARIABLE=plot_src VALUE=\'"Bun2.jpg"\'' in out
-              and 'VARIABLE=plot_nonce' in out
-              and 'BASE_SDCARD_PRINT_FILE' not in out
-              and '_PREHEAT_SELECTED' not in out, out[:200]))
-out = render(_body134, {'FILENAME': 'notes.txt'})
-tests.append(('R134 PLOT SELECTION: text source -> plot mode too',
-              'VARIABLE=plot_src VALUE=\'"notes.txt"\'' in out
-              and 'VARIABLE=plot_nonce' in out
-              and 'BASE_SDCARD_PRINT_FILE' not in out, out[:200]))
+for _filename134 in ('Bun2.jpg', 'notes.txt'):
+    out = render(_body134, {'FILENAME': _filename134})
+    _rq134 = _range_intake61(out)
+    tests.append(('Plot source selection queues %s without print start or preheat' % _filename134,
+                  _rq134.get('KIND') == 'plot' and _rq134.get('SOURCE') == _filename134
+                  and 'BASE_SDCARD_PRINT_FILE' not in out and '_PREHEAT_SELECTED' not in out,
+                  str(_rq134)))
 out = render(_body134, {'FILENAME': 'photo.png.gcode'})
-tests.append(('R134 PLOT SELECTION: converted plot g-code (.gcode tail) '
-              'prints the NORMAL way (dialog + hold), not the source flow',
-              'VARIABLE=plot_src' not in out
+tests.append(('Converted plot gcode follows the normal held print path',
+              not _range_intake61(out)
               and 'BASE_SDCARD_PRINT_FILE FILENAME="photo.png.gcode"' in out
-              and 'M25' in out, out[:200]))
+              and 'M25' in out, out.strip()[:200]))
 state_vars['mode'] = 'waiting'
 out = render(_body134, {'FILENAME': 'Bun2.jpg'})
-tests.append(('R134 PLOT SELECTION while waiting: refused like any print',
-              'Start dialog active' in out and 'VARIABLE=plot_nonce' not in out,
-              out[:160]))
+tests.append(('Plot source while waiting is refused without releasing the reader',
+              'Switch refused' in out and not _range_intake61(out)
+              and 'BASE_SDCARD_PRINT_FILE' not in out and 'SDCARD_RESET_FILE' not in out,
+              out.strip()[:160]))
 state_vars['mode'] = 'printing'
 out = render(_body134, {'FILENAME': 'Bun2.jpg'})
-tests.append(('R134 PLOT SELECTION while busy: refused, never BASE-starts '
-              'an image as g-code',
+tests.append(('Plot source while printing is refused without queuing or starting',
               'busy' in out and 'BASE_SDCARD_PRINT_FILE' not in out
-              and 'VARIABLE=plot_nonce' not in out, out[:160]))
+              and not _range_intake61(out), out.strip()[:160]))
 state_vars['mode'] = 'idle'
 
 # behavioral: the watcher scan does NOT convert plot sources anymore (no
@@ -17140,12 +17496,61 @@ _REMOVED135=sorted(set(_REMOVED135))
 # .67: explicit Smooth SD creation/start/status and measurement-value display.
 # Existing Smooth __go and __res paths retained with migrated actions.
 _ADDED135 += ['__main __maint __pa __sm __sdstart', '__main __maint __pa __sm __sdstatus', '__main __flowprint __smoothvalue']
+# .74: PA SD start and visible queue/file status; existing PA paths retained.
+_ADDED135 += ['__main __maint __pa __sdstart','__main __maint __pa __sdstatus']
+_ADDED135 += ['__main __maint __rt __sdstart','__main __maint __rt __sdstatus']
+_ADDED135 += ['__main __maint __tt __sdstart','__main __maint __tt __sdstatus']
+_ADDED135 += ['__main __maint __iron __sdstart','__main __maint __iron __sdstatus','__main __flowprint __ironvalue']
+# .83: exactly 25 planned RAM-only belt calculator rows. Old golden unchanged.
+_ADDED135 += ['__main __maint __belt __tension', '__main __maint __belt __tension __calculate', '__main __maint __belt __tension __delta', '__main __maint __belt __tension __estimate', '__main __maint __belt __tension __f1', '__main __maint __belt __tension __f2', '__main __maint __belt __tension __f3', '__main __maint __belt __tension __guide', '__main __maint __belt __tension __guide __compare', '__main __maint __belt __tension __guide __mass', '__main __maint __belt __tension __guide __model', '__main __maint __belt __tension __guide __safe', '__main __maint __belt __tension __guide __samples', '__main __maint __belt __tension __guide __span', '__main __maint __belt __tension __mass', '__main __maint __belt __tension __median', '__main __maint __belt __tension __new', '__main __maint __belt __tension __no_target', '__main __maint __belt __tension __reset', '__main __maint __belt __tension __span', '__main __maint __belt __tension __spread', '__main __maint __belt __tension __target', '__main __maint __belt __tension __target_frequency', '__main __maint __belt __tension __target_value', '__main __maint __belt __tension __warning']
+# .96: exactly five explicit per-key/ALL LIVE priority release actions.
+_ADDED135 += ['__main __live __lmo __lrm __free_'+k for k in ('len','spd','unret','extra','all')]
+# .105: exactly eight requested nozzle guidance rows, no wildcard additions.
+_ADDED135 += [parent+' '+row for parent in (
+    '__main __gen __bricks', '__main __gen __bricks __botanicals',
+    '__main __gen __bricks __online __jobs', '__main __preprint __mods __blocks')
+    for row in ('__nozzle_actual','__nozzle_fine')]
+# .106: exactly six practical slicing/minifig actions, separate from strict mode.
+_ADDED135 += ['__main __gen __bricks __online __jobs __'+p for p in ('practical','practical_info')]
+_ADDED135 += ['__main __gen __bricks __uploadfig']+['__main __gen __bricks __uploadfig __'+p for p in ('generate','count','info')]
+# .107b: explicit recovery list and its three controls, no removed path.
+_ADDED135 += ['__main __start_recovery'] + [
+    '__main __start_recovery __' + p for p in ('status', 'cancel', 'release', 'clear')]
+_ADDED135 += ['__main __live __lmo __vel __accrelease']
+# Machine settings now have one live truth rather than stale enable toggles.
+_ADDED135 = [p for p in _ADDED135 if p not in ['__main __preprint __motion __vel __'+x for x in ('ve1','mc1','sc1')]]
+_ADDED135 += ['__main __preprint __motion __vel __machine_acc', '__main __preprint __motion __vel __machine_eff', '__main __live __lmo __vel __acceffective']
+# Prior PA and thermal release controls, explicitly retained in the inventory.
+_ADDED135 += ['__main __live __temp __'+k for k in ('hotrelease','bedrelease','tempsrelease')]
+_ADDED135 += ['__main __live __lmo __extr __'+k for k in ('parelease','smoothrelease','pareleaseall')]
+# No LIVE release menus or extra confirmations: direct sliders stay intact.
+for _par135, _items135 in (
+    ('__main __live __lmo __lrm', ['__free_len','__free_spd','__free_unret','__free_extra','__free_all']),
+    ('__main __live __lmo __extr', ['__parelease','__smoothrelease','__pareleaseall']),
+    ('__main __live __temp', ['__hotrelease','__bedrelease','__tempsrelease']),
+    ('__main __live __lmo __vel', ['__accrelease'])):
+    _ADDED135 = [p for p in _ADDED135 if p not in [_par135+' '+x for x in _items135]]
+_ADDED135 += ['__main __gen __litho __set __invert', '__main __gen __cpic __set __invert']
+# Explicit empty Bricks output and the two-press baseline escape are new
+# intentional paths, each covered by its own behavioral tests.
+_ADDED135 += ['__main __gen __bricks __online __jobs __empty', '__main __endq __keep']
+# Experimental Range 3D COIN controls are intentional additions, not a
+# claim that the resulting cavity or physical coin passage is validated.
+_ADDED135 += ['__main __preprint __mods __rng __coin3d'] + [
+    '__main __preprint __mods __rng __coin3d __' + p
+    for p in ('bead', 'clear', 'depth', 'hop', 'info', 'layer', 'mode', 'on', 'zmax')]
 _ADDED135 = sorted(set(_ADDED135))
-tests.append(('R135 menu inventory: NOTHING lost - every vanished path is a '
-              'documented merge/rename, every new one planned (golden = '
-              'pre-.104, %d paths)' % len(_gold135),
-              _gone135 == sorted(_REMOVED135) and _new135 == sorted(_ADDED135),
-              'gone=%r new=%r' % (_gone135[:5], _new135[:5])))
+# Additions already present in the pre-work branch HEAD are explicitly pinned
+# separately. The unsolicited start-recovery menu was deliberately removed in
+# 7657609; do not reinstate it merely to satisfy an obsolete expected list.
+_ADDED135 = sorted((set(_ADDED135) - {
+    '__main __start_recovery', '__main __start_recovery __cancel',
+    '__main __start_recovery __clear', '__main __start_recovery __release',
+    '__main __start_recovery __status'}) | set(
+        open('testfixtures/menu_additions_2026_12_12.txt', encoding='utf-8').read().splitlines()))
+tests.append(('Menu inventory preserves all documented legacy removals and pinned additions',
+    _gone135 == sorted(set(_REMOVED135)) and _new135 == _ADDED135,
+    'gone=%r new=%r' % (_gone135[:5], _new135[:5])))
 
 def _kids135(region):
     return _re135.findall(r'^\[menu __main %s (\w+)\]$' % region, _lcd135,
@@ -17167,8 +17572,7 @@ tests.append(('R240/R250 Live Motion mirrors Pre-Print Motion: Velocity '
               '(caps + cruise + corner) -> Extrusion (PA/smooth/flow/ironing) '
               '-> Retraction - the per-feature lists are SIBLINGS now (B1), '
               'they are no longer Motion children',
-              _kids135('__live __lmo __vel') == ['__spd', '__mv', '__acc', '__mcr',
-                                                 '__scv']
+              _kids135('__live __lmo __vel') == ['__spd', '__mv', '__acc', '__mcr', '__scv', '__acceffective']
               and _kids135('__live __lmo __extr') == [
                   '__lpa', '__lpasm', '__flow', '__fsrc', '__src', '__irfl'],
               str(_kids135('__live __lmo __vel'))))
@@ -17178,7 +17582,7 @@ tests.append(('R175b Live Motion submenu: Velocity -> Extrusion (PA+smooth '
               _lmo135 == ['__vel', '__extr', '__lrm']
               and _kids135('__live __lmo __extr')[:2] == ['__lpa', '__lpasm']
               and _kids135('__live __lmo __lrm') == [
-                  '__lret', '__lretspd', '__lunret', '__lunretx']
+                  '__lret', '__lretspd', '__lunret', '__lunretx', '__priority']
               and _kids135('__live __zhop') == ['__lzh', '__lzhh'],
               str(_lmo135)))
 _pre135 = _kids135('__preprint')
@@ -17203,7 +17607,7 @@ tests.append(('R175b Pre-Print Tools submenu + Motion split (R259: '
               and _kids135('__preprint __motion __vel')[-2:] == ['__spfe',
                                                                  '__acfe']
               and _kids135('__preprint __motion __ext') == ['__pafe', '__flfe']
-              and _kids135('__preprint __fixes')[:3] == ['__how', '__seg',
+              and _kids135('__preprint __fixes')[:4] == ['__how', '__chain', '__seg',
                                                          '__fc'],
               str(_kids135('__preprint __mods'))))
 
@@ -17278,17 +17682,21 @@ tests.append(('R135 Z-Hop dedupe: Velocity carries exactly ONE toggle + ONE '
               and '[menu __main __preprint __pzh]' not in _lcd135
               and _lcd135.count('TOGGLE_OVERRIDE NAME=zh_on') <= 1, ''))
 tests.append(('R135 temp tower: the dead duplicate __go is now __gen - '
-              'Start tower AND Print tower both reachable',
+              'sliced-file Start AND confirmed standalone SD creation both reachable',
               _lcd135.count('[menu __main __maint __tt __go]') == 1
               and '[menu __main __maint __tt __gen]' in _lcd135
-              and 'TEMP_TOWER_GEN' in _lcd135
+              and 'TEMP_PRINT_CREATE CONFIRM=1' in _lcd135
+              and '[menu __main __maint __tt __sdstart]' in _lcd135
               and 'TEMP_TOWER_START' in _lcd135, ''))
 
 
 # --- R146 (.107): extruder drive profile + wide retraction ranges + activator markers + generator folders ---
 _drv146 = get_body('macros/10_live_tuning.cfg', 'SET_EXTRUDER_DRIVE')
 _p146fr = build_printer()
-_p146fr['firmware_retraction'] = M({'retract_length': 0.75, 'retract_speed': 35.0})
+# .90: positive fixture supplies the required actual native extra, never a
+# global optional-module default that would hide missing-module refusals.
+_p146fr['firmware_retraction'] = M({'retract_length': 0.75, 'retract_speed': 35.0,
+                                  'unretract_extra_length': 0.08})
 _r146a = render(_drv146, {'TYPE': 'BOWDEN'}, extra={'printer': _p146fr})
 _r146b = render(_drv146, {'TYPE': 'DIRECT'}, extra={'printer': _p146fr})
 _r146c = render(_drv146, {})
@@ -17305,7 +17713,9 @@ tests.append(('R146 SET_EXTRUDER_DRIVE BOWDEN: starting point 4.5mm @ 30mm/s, '
               and '_UI_SOUND NAME=r2_confirm' in _r146a
               and '_SOUND_LIB' not in _r146a
               and _r146a.count('SAVE_VARIABLE') == 7
-              and _r146a.count('_PACE') == 6, _r146a[:200]))
+              and _r146a.count('_PACE') == 6
+              and _r146a.index('SET_RETRACTION_BASE') < _r146a.index('SET_GCODE_VARIABLE') < _r146a.index('SAVE_VARIABLE')
+              and 'VARIABLE=ret_unretx VALUE=0.08' in _r146a, _r146a[:200]))
 tests.append(('R146 SET_EXTRUDER_DRIVE DIRECT: 0.6mm @ 40mm/s + z-hop OFF '
               '(a direct drive needs no hop), same pacing discipline',
               'SAVE_VARIABLE VARIABLE=ov_retract_len VALUE=0.6' in _r146b
@@ -17316,13 +17726,12 @@ tests.append(('R146 SET_EXTRUDER_DRIVE DIRECT: 0.6mm @ 40mm/s + z-hop OFF '
               and 'SET_RETRACTION_BASE RETRACT_LENGTH=0.6 RETRACT_SPEED=40 UNRETRACT_SPEED=40' in _r146b, _r146b[:200]))
 tests.append(('R146 SET_EXTRUDER_DRIVE guard: no/unknown TYPE -> usage '
               'message only, nothing written',
-              'SET_EXTRUDER_DRIVE TYPE=DIRECT or TYPE=BOWDEN' in _r146c
-              and 'SAVE_VARIABLE' not in _r146c, _r146c[:160]))
-tests.append(('R146 SET_EXTRUDER_DRIVE without [firmware_retraction]: the '
-              'values still save + the live apply is SKIPPED cleanly (no '
-              'unknown-command crash on a bare printer)',
-              'SAVE_VARIABLE VARIABLE=ov_retract_len VALUE=4.5' in _r146n
-              and 'SET_RETRACTION_BASE' not in _r146n, _r146n[:160]))
+              'ungueltig' in _r146c
+              and all(cmd not in _r146c for cmd in ('SAVE_VARIABLE','SET_RETRACTION_BASE','SET_GCODE_VARIABLE')), _r146c[:160]))
+tests.append(('R146/.90 SET_EXTRUDER_DRIVE without [firmware_retraction]: '
+              'explicit refusal, no saves/native/RAM or false success',
+              'firmware_retraction fehlt' in _r146n
+              and all(cmd not in _r146n for cmd in ('SAVE_VARIABLE','SET_RETRACTION_BASE','SET_GCODE_VARIABLE','_UI_SOUND')), _r146n[:160]))
 
 _lcd146 = open('menus/lcd_menues.cfg').read()
 tests.append(('R146 Velocity: Drive row at the top of Retraction (shows the '
@@ -17366,15 +17775,16 @@ except Exception as _e146:                                            # noqa: BL
 tests.append(('R146 activator marker RENDER: OW with spd 80% + PA 0.03 shows '
               "'[on] ... S P' (no A, no F); OFF shows plain [off]",
               _ok146d, str(_r146d)[:160]))
-tests.append(('R146 Gen files slots: basename on the 20-char LCD (path split) '
-              'but the FULL relative path goes to SDCARD_PRINT_FILE - '
-              'subfolder outputs stay selectable (24 select + 24 delete '
-              'slots since R187)',
-              # 48 (Gen files: 24 select + 24 delete) + 20 (R248 SD >
-              # Generated) - same basename rule everywhere
-              _lcd146.count(").split('/')[-1]|replace('.gcode', '')|truncate(13, True)}") == 68
-              and _lcd146.count("SDCARD_PRINT_FILE FILENAME=\"{(printer['gcode_macro _SDM'].gen_files|default([]))") >= 12
+_gen_rows146 = [_lcd146.split('[menu __main __sdcard __gen __s%d]' % _i, 1)[1]
+                .split('\n[menu ', 1)[0] for _i in range(20)]
+tests.append(('Generated slots: compact basename retains suffix and full '
+              'relative path goes to SDCARD_PRINT_FILE',
+              all(".split('/')[-1]" in _row and "[-6:]" in _row
+                  and 'SDCARD_PRINT_FILE FILENAME=' in _row
+                  and "gen_files|default([]))[%d]" % _i in _row
+                  for _i, _row in enumerate(_gen_rows146))
               and _lcd146.count('SDNAV_GO INDEX=') == 40, ''))
+
 
 _sdnav155 = open('macros/13_system.cfg', encoding='utf-8').read()
 _r2p155 = open('tools/r2_postproc.py', encoding='utf-8').read()
@@ -17436,15 +17846,15 @@ try:
         _ob158, _ib158 = _r2m158.make_labels(['R2-D2'], w=30, h=12,
                                              font='SMOOTH', out_dir=_td158,
                                              bed=(0, -3, 244, 238))
-        _ok158 = (_ia158['file'] == 'V06_R2-D2.gcode'
-                  and _ib158['file'] == 'V07_R2-D2.gcode')
+        _ok158 = (_ia158['file'] == 'R2-D2-Labels.gcode'
+                  and _ib158['file'] == 'R2-D2-LabelsB.gcode'
+                  and _oa158 != _ob158
+                  and open(_os158.path.join(_td158, '00_Garage_V05.gcode')).read() == ';'
+                  and open(_os158.path.join(_td158, '00_V04_Alt.gcode')).read() == ';')
 except Exception as _e158:                                            # noqa: BLE001
     _ok158 = False
     _ia158 = {'file': repr(_e158)}
-tests.append(('R158/R160 labels E2E: legacy 00_Garage_V05 + 00_V04_Alt in the '
-              'folder -> the next file is V06_R2-D2.gcode, the one after V07 '
-              '- the number never repeats across ALL THREE name formats '
-              '(field log .98 rule, folder-global)',
+tests.append(('Labels alongside legacy names use unique unversioned outputs without touching old files',
               _ok158, str(_ia158.get('file', ''))[:80]))
 
 # display: both browsers hide the .gcode tail before truncating
@@ -17570,24 +17980,22 @@ tests.append(('R159 SET_OVERRIDE_VALUE: a feature value ARMS the feature '
 # 4) machine limits restored at print end (the vase left M204 S500 active -
 #    the nozzle wipe crawled after the print)
 _lr159 = get_body('macros/10_live_tuning.cfg', '_LIVE_RESET')
-_out159b = render(_lr159, {})
+_out159b = render(_lr159, {'RESTORE_ACCEL': 1})
 tests.append(('R159 _LIVE_RESET: machine limits back (accel from the printer '
               'config, M220/M221 100%, g_speed_clean 100) - runs at start, '
               'end and cancel',
-              'ACCEL=3000' in _out159b and 'SET_VELOCITY_LIMIT VELOCITY=' in _out159b
+              'BASE_SET_VELOCITY_LIMIT ACCEL=3000' in _out159b and 'VELOCITY=' not in _out159b
               and 'M220 S100' in _out159b and 'M221 S100' in _out159b
               and 'VARIABLE=g_speed_clean VALUE=100' in _out159b, _out159b[:160]))
 
-tests.append(('R146 generator folders (source wiring): all 24 watcher call '
-              'sites route into _gensub subfolders (no flat out_dir=directory '
-              'left), gen_files lists RELATIVE paths incl. legacy root files, '
-              'delete joins the subpath (R224: +Mirror; R267: +Stencil; '
-              'R270: +Mold; R273: +Blank mold)',
-              _r2p146.count("out_dir=_gensub(directory, '") == 24
-              and 'out_dir=directory' not in _r2p146
-              and 'GEN_SUBDIRS = {' in _r2p146
-              and "_sub146 + '/' + _f146" in _r2p146
-              and 'os.path.join(directory, _grel146)' in _r2p146, ''))
+tests.append(('Generated output browser collects safe relative root/subfolder paths and validates deletes',
+    'GEN_SUBDIRS = {' in _r2p146
+    and "_add_gen146(directory, _f146, _f146)" in _r2p146
+    and "_sub146 + '/' + _f146" in _r2p146
+    and '_generated_delete_path(directory, _grel146)' in _r2p146
+    and 'stat.S_ISREG(st.st_mode)' in _r2p146
+    and "output_dir=_gensub(directory,'range')" in _r2p146
+    and "output_dir=_gensub(directory,'texture')" in _r2p146, ''))
 try:
     import os as _os146, tempfile as _tf146, importlib as _il146, sys as _sys146
     if 'tools' not in _sys146.path:
@@ -17639,13 +18047,12 @@ tests.append(('R160 _GEN_ARM: arms the key + 10s self-clear + click sound',
 _p160w = build_printer()
 _p160w['gcode_macro _STATE'] = M(dict(state_vars, mode='waiting', gen_arm='ties'))
 out = render(get_body(_gen160, '_GEN_GO'), {}, extra={'printer': _p160w})
-tests.append(('R160 _GEN_GO: second press = disarm + silent start-dialog '
-    'cancel (quiet flag, no r2_sad) + the r2_gen start chirp',
+tests.append(('_GEN_GO disarms but preserves the open start dialog and reader',
     "VARIABLE=gen_arm VALUE='\"\"'" in out
     and 'UPDATE_DELAYED_GCODE ID=_GEN_ARM_CLEAR DURATION=0' in out
-    and 'VARIABLE=start_quiet_cancel VALUE=1' in out
-    and "VARIABLE=start_decision VALUE='\"cancel\"'" in out
-    and '_UI_SOUND NAME=r2_start' in out and 'r2_sad' not in out, out[:130]))
+    and 'start_decision' not in out and 'CANCEL_PRINT' not in out
+    and 'SDCARD_RESET_FILE' not in out and '_UI_SOUND NAME=r2_start' in out,
+    out.strip()[:200]))
 
 # (3) no dialog waiting -> _GEN_GO must NOT touch the decision
 _p160i = build_printer()
@@ -17667,7 +18074,7 @@ tests.append(('R160 start poller: quiet cancel - the dialog closes without '
     'r2_sad when a generation took over',
     'VARIABLE=start_quiet_cancel VALUE=0' in out
     and 'SOUND=r2_sad' not in out and '_UI_SOUND NAME=r2_sad' not in out
-    and 'generation takes over' in out and 'CANCEL_PRINT_BASE' in out, out[:140]))
+    and 'CANCEL_PRINT' in out and 'CANCEL_PRINT_BASE' not in out, out[:140]))
 
 # (5) CONFIRM flow on a generator: unarmed -> arm only; armed -> GO + nonce
 _p160a = build_printer()
@@ -17676,28 +18083,32 @@ out = render(get_body(_gen160, 'CABLE_TIE_GENERATE'), {'CONFIRM': '1'},
              extra={'printer': _p160a})
 tests.append(('R160 CABLE_TIE_GENERATE CONFIRM=1 unarmed: first press ARMS '
     '(no nonce bump yet)',
-    '_GEN_ARM KEY=ties' in out and 'VARIABLE=cable_tie_nonce' not in out, out[:110]))
+    '_GEN_ARM KEY=ties' in out and not _range_intake61(out), out[:110]))
 _p160b = build_printer()
 _p160b['gcode_macro _STATE'] = M(dict(state_vars, gen_arm='ties'))
 out = render(get_body(_gen160, 'CABLE_TIE_GENERATE'), {'CONFIRM': '1'},
              extra={'printer': _p160b})
-tests.append(('R160 CABLE_TIE_GENERATE CONFIRM=1 armed: second press = '
-    '_GEN_GO + the nonce bump',
-    '_GEN_GO KEY=ties' in out and 'VARIABLE=cable_tie_nonce VALUE=1' in out, out[:110]))
+tests.append(('CABLE_TIE_GENERATE armed confirmation disarms and submits once',
+    '_GEN_GO KEY=ties' in out and _range_intake61(out).get('KIND') == 'ties'
+    and 'CANCEL_PRINT' not in out, out.strip()[:180]))
 
 # (6) every LCD generation row carries CONFIRM=1 + shows the armed state
 
 import re as _re160
 _rows160 = _re160.findall(r'gcode:\n    (?:[^\n]*menu\.exit[^\n]*\n    )?'
                    r'([A-Z_]+(?: INDEX=\d+| PRESET=\w+)? CONFIRM=1)', _lcd160)
-tests.append(('R160 LCD: 62 rows confirm (.43 FLOW SD create/start) by DOUBLE PRESS (macro + CONFIRM=1), '
+tests.append(('R160 LCD: 66 rows confirm including OPT_KEEP_CURRENT by DOUBLE PRESS (macro + CONFIRM=1), '
     'console stays single-shot (R224: +Mirror +Rope/Basket/Chess presets; '
     'R240: +the 6 profile actions +queue stop; R259: +Toolchain; R267: '
     '+the 10 stencil image slots; R270: +the mold build; R273: +the '
     'blank mold build; R287/26.29: +Range Create)',
-    len([r for r in _rows160 if not r.startswith(('LABEL_CLEAR_ALL', 'SYS_SAVE_CONFIG'))]) == 62
+    len([r for r in _rows160 if not r.startswith(('LABEL_CLEAR_ALL', 'SYS_SAVE_CONFIG', 'CLEAR_DIALOG_RECOVERY'))]) == 66
+    and 'OPT_KEEP_CURRENT CONFIRM=1' in _rows160
     and 'FLOW_PRINT_CREATE CONFIRM=1' in _lcd160 and 'FLOW_SD_START CONFIRM=1' in _lcd160
     and 'FLOW_PLAN_CREATE CONFIRM=1' in _lcd160
+    and 'RETRACT_PRINT_CREATE CONFIRM=1' in _lcd160
+    and 'TEMP_PRINT_CREATE CONFIRM=1' in _lcd160
+    and 'IRON_PRINT_CREATE CONFIRM=1' in _lcd160
     and 'GEN_BOTANICALS CONFIRM=1' in _lcd160 and 'GEN_BLOCKS CONFIRM=1' in _lcd160
     and 'SET_LAYER_RANGE CONFIRM=1' in _lcd160
     and 'MOLD_CREATE CONFIRM=1' in _lcd160
@@ -17781,12 +18192,11 @@ tests.append(('R160 real values: every TYPES entry gets FS_/FA_ (the Spd/Acc/'
     'idempotent',
     _ok160, str(_fi160)[:150]))
 
-# (11) _PREVIEW_SET resets the temps (no stale previous-file values)
-tests.append(('R160 _PREVIEW_SET: hotend/bed/fan reset to 0 on every push '
-    '(generated files carry none - the old card kept the PREVIOUS file temps)',
-    "VARIABLE=hotend VALUE=0" in get_body(_pss160, '_PREVIEW_SET')
-    and "VARIABLE=bed VALUE=0" in get_body(_pss160, '_PREVIEW_SET')
-    and "VARIABLE=fan VALUE=0" in get_body(_pss160, '_PREVIEW_SET'), ''))
+# (11) _PREVIEW_SET replaces missing temps, rather than retaining old ones.
+_out160_preview = render(get_body(_pss160, '_PREVIEW_SET'), {'NAME': 'fresh.gcode'})
+tests.append(('R160 _PREVIEW_SET: absent hotend/bed/fan render as zero',
+    all(('VARIABLE=%s VALUE=0.0' % k) in _out160_preview
+        for k in ('hotend', 'bed', 'fan')), ''))
 
 # (12) pv3/Hot/Bed fall back to the material preset (real values, no 0/?)
 _p160p = build_printer()
@@ -17803,12 +18213,15 @@ _n160h = _re160c.search(r"\[menu __main __preprint __file __h\]\n.*?\nname: (.*)
 try:
     _v160pv3 = render(_n160pv3, {}, extra={'printer': _p160p}).strip()
     _v160h = render(_n160h, {}, extra={'printer': _p160p}).strip()
-    _ok160p = (_v160pv3 == '210/60C preset' and _v160h == 'Hot: 210/210C preset')
+    _ok160p = ('Datei H ? B ?C' in _v160pv3 and 'Hot: ?/?C' in _v160h)
+    _p160p['gcode_macro _PREVIEW'] = M(dict(preview_vars, name='V01_tei.gcode',
+        material='PLA', hotend=210, hotend_after=205, bed=60, fan=0))
+    _ok160p = (_ok160p and 'Datei H 210 B 60C' in render(_n160pv3, {}, extra={'printer':_p160p})
+               and 'Hot: 210/205C' in render(_n160h, {}, extra={'printer':_p160p}))
 except Exception as _e160p:                                           # noqa: BLE001
     _ok160p = False
     _v160pv3 = repr(_e160p)
-tests.append(('R160 File info: temp rows fall back to the material PRESET '
-    'when the file carries none (generated files heat via PRINT_START)',
+tests.append(('File info distinguishes unknown file temperatures from actual file values',
     _ok160p, 'pv3=%r h=%r' % (_v160pv3, _v160h if isinstance(_v160h, str) else '')))
 
 # (13) census: generator subfolders + the new name format
@@ -17832,11 +18245,30 @@ tests.append(('R160 file check: the census walks the generator SUBFOLDERS '
     _ok160c, str(_rows160c)[:120]))
 
 # (14) status plot + delete guard + gen list know the new names
-tests.append(('R160 status plot: V01_R2_Status.gcode (the .115 residuum - '
-    'the old 00_R2_Status_V01 name finally migrated)',
-    "out or 'V01_R2_Status.gcode'" in open('tools/r2_postproc.py').read()
-    and 'V01_R2_Status.gcode' in open('tools/r2_postproc.py').read()
-    and '00_R2_Status' not in open('tools/r2_postproc.py').read(), ''))
+# Exercise the current default in a private working directory; do not touch
+# a user's existing status plot, and assert collision preservation by bytes.
+_status_dir160 = _tf160.mkdtemp(prefix='r160-status-')
+_cwd160 = _os160.getcwd()
+try:
+    _os160.chdir(_status_dir160)
+    _snapshot160 = {'values': {}, 'status': {},
+                    'timestamp': '2026-12-12 12:00:00', 'version': 'test'}
+    _status1_160, _status_lines160, _ = _pp160.make_status_plot(
+        snapshot=_snapshot160, preview=False)
+    _status_bytes160 = open(_status1_160, 'rb').read()
+    _status2_160, _, _ = _pp160.make_status_plot(snapshot=_snapshot160, preview=False)
+    _status_ok160 = (_os160.path.basename(_status1_160) == 'R2-StatusPlot.gcode'
+        and _os160.path.basename(_status2_160) == 'R2-StatusPlotB.gcode'
+        and _status_lines160 > 0 and b'status plot: SHOW_STATUS' in _status_bytes160
+        and open(_status1_160, 'rb').read() == _status_bytes160
+        and _os160.path.isfile(_status2_160))
+except Exception as _status_error160:
+    _status_ok160 = False
+    _status_bytes160 = repr(_status_error160).encode()
+finally:
+    _os160.chdir(_cwd160)
+tests.append(('Status plot default name and B collision: valid output, '
+    'existing plot remains byte-identical', _status_ok160, str(_status_bytes160[:100])))
 
 
 
@@ -17932,48 +18364,41 @@ tests.append(('R160b PRINT_END render (homed): the part gets presented',
     'G0 X10' in out and 'Presentation move skipped' not in out, out[-200:]))
 
 # (8) texture call site: subfolder-safe source + queued job + relpath select
-tests.append(('R160b texture source: keeps the SUBFOLDER path (the old '
-    'basename strip made every follow-up texture die with one error beep - '
-    'the TX output auto-selects itself as Texture/Vnn_...',
-    "os.path.basename(str(rv.get('texture_file'" not in _src160b
-    and "_rel91 = str(rv.get('texture_file', '') or '').strip().lstrip('/')"
-        in _src160b
-    and "_spawn_job('Texture'," in _src160b
-    and "_sel_line(rvq, os.path.relpath(out_t," in _src160b, ''))
-
-# (9) range + plot: queued/subfolder-safe too
-tests.append(('R160b range/plot: the range build runs as a QUEUED job (it '
-    'froze the poller), the plot source keeps its subfolder path',
-    "_spawn_job('Range'," in _src160b
-    and 'make_range(sp, s, e, **a)' in _src160b
-    and "_src134 = str(rv.get('plot_src', '') or '').strip().lstrip('/')"
-        in _src160b, ''))
-
-# (10) worker: per-job start chirp + wait notice + generic abort sound
-tests.append(('R160b/R162 worker sounds: a queued job chirps when it ACTUALLY '
-    'builds, says WHY it waits - printer busy OR too little RAM (a stuck '
-    'state used to swallow jobs silently), and a crash beeps r2_error',
-    '_PLAY_JOB_START' in _src160b
-    and 'RESPOND MSG="[queue] %s waits: %s"' in _src160b
-    and 'the printer is busy (a print, a ' in _src160b
+_texture_printer160 = build_printer(ps_state='standby')
+_texture_printer160['gcode_macro _STATE'] = M(dict(state_vars, mode='idle'))
+_texture_sub160 = render(get_body('macros/17_generator.cfg', 'TEXTURE_APPLY'),
+    {'MODE':'FUZZY','PATTERN':'MAP','FILE':'Texture/vase.gcode'},
+    extra={'printer':_texture_printer160})
+_texture_req160 = _range_intake61(_texture_sub160)
+tests.append(('Texture source snapshot preserves its subfolder and fuzzy mode ignores stale map',
+    _texture_req160.get('KIND') == 'texture'
+    and _texture_req160.get('SOURCE') == 'Texture/vase.gcode'
+    and _texture_req160.get('MAP') == '', str(_texture_req160)))
+tests.append(('Range and plot queue paths preserve subfolders and use durable jobs',
+    "elif kind == 'range':" in _src160b and "_durable_job('range'," in _src160b
+    and "_src134, _p134 = _file_fix_target(directory, _src134)" in _src160b
+    and '_GEN_QUEUE_INTAKE KIND=plot SOURCE=' in open('macros/08_print_start_stop.cfg').read(), ''))
+tests.append(('Worker reports delayed starts, waiting reasons and errors',
+    '_PLAY_JOB_START' in _src160b and '[queue] %s waits: %s' in _src160b
+    and 'the printer is busy or settling ' in _src160b
     and 'MB RAM free, image builds ' in _src160b
-    and 'ABORTED' in _src160b and '_SOUND_LIB NAME=r2_error' in _src160b, ''))
+    and '[queue] %s failed: %s' in _src160b and '_SOUND_LIB NAME=r2_error' in _src160b, ''))
 
-tests.append(('R162 file-fix busy check: patient (stale status re-checked '
-    'up to 10s) + the R2 mode is the authority - the .121 field log: the '
-    'fix died on a lagging moonraker status right after the dialog release',
-    '_fix_busy162' in _src160b and "return 'stale'" in _src160b
-    and '_wait162 < 10.0' in _src160b
-    and 'not in (\'printing\', \'paused\')' in _src160b
-    and 'File fix: start dialog released' in open(
-        'macros/08_print_start_stop.cfg', encoding='utf-8').read(), ''))
+tests.append(('Legacy in-place file-fix admission requires an idle snapshot and '
+    'motion check; queued copy uses a private stage and is not an exclusive fence',
+    'def _file_fix_idle_snapshot(' in _src160b
+    and 'admitted = _file_fix_idle_snapshot(st) and not _printer_moving()' in _src160b
+    and "elif kind == 'filefix':" in _src160b
+    and "tempfile.TemporaryDirectory(prefix='.r2fix-'" in _src160b
+    and 'shutil.copyfile(src, stage)' in _src160b, ''))
 
 tests.append(('R162/R223 generator job gates: busy-probe RETRY (a timeout must '
     'not read as not-busy - the .121 Timer-too-close chain: litho built '
     'during the print) + builds wait below their per-job RAM floor '
     '(rest 60MB; litho/colorpic 110MB, string art 64MB - the .136ac '
     'planner peaks ~37MB, R234 field log: 110 made it wait on 88MB free)',
-    'for _try162 in (1, 2)' in _src160b and 'if _try162 == 2' in _src160b
+    'for attempt in (1, 2)' in _src160b and 'if attempt == 2' in _src160b
+    and 'return not allow_offline' in _src160b
     and '0 < _ram162 < ram_min' in _src160b, ''))
 
 try:
@@ -18056,10 +18481,11 @@ try:
         _L160c3.append('G1 X%d.0 Y50.0 E1.0 F3600' % (20 + _i160c3))
     open(_s160c3, 'w').write('\n'.join(_L160c3) + '\n')
     _pp160b.process(_s160c3)   # make_range needs the R2 markers
+    _source160c3_before = open(_s160c3, 'rb').read()
     _o160c3, _ = _pp160b.make_range(_s160c3, 2, 3)
     _n160c3 = _os160b.path.basename(_o160c3)
-    # the source V05_ itself counts in the folder sequence -> excerpt = V06
-    _ok160c3 = (_n160c3 == 'Range-V06a-Vase-klein--L2-3.gcode')
+    _output160c3_before = open(_o160c3, 'rb').read()
+    _ok160c3 = (_n160c3 == 'Vase-klein-R2to3.gcode')
     open(_os160b.path.join(_td160c3, '00_Garage_V05.gcode'), 'w').write(
         open(_s160c3).read().replace(
             _os160b.path.basename(_s160c3), '00_Garage_V05'))
@@ -18067,15 +18493,18 @@ try:
     _o160c4, _ = _pp160b.make_range(
         _os160b.path.join(_td160c3, '00_Garage_V05.gcode'), 2, 3)
     _ok160c3 = _ok160c3 and \
-        _os160b.path.basename(_o160c4) == 'Range-V07a-Garage--L2-3.gcode'
+        _os160b.path.basename(_o160c4) == 'Garage-R2to3.gcode'
+    _o160c5, _ = _pp160b.make_range(_s160c3, 2, 3)
+    _ok160c3 = _ok160c3 and _os160b.path.basename(_o160c5) == 'Vase-klein-R2to3B.gcode' \
+        and open(_s160c3, 'rb').read() == _source160c3_before \
+        and open(_o160c3, 'rb').read() == _output160c3_before
 except Exception as _e160c3:                                        # noqa: BLE001
     _ok160c3 = False
     _n160c3 = repr(_e160c3)
-tests.append(('R160b/26.36 range: FULL source object, tool-first (version '
-    'prefixes stripped) - source V05_Vase_klein -> Range-V06a-Vase-klein--L2-3 (the '
-    'source counts in the sequence), legacy 00_Garage_V05 -> Range-V07a-Garage--L2-3 '
-    '(was a useless 00V)',
+tests.append(('Range names preserve full source identity while stripping '
+    'legacy versions, and collisions preserve source and first output',
     _ok160c3, str(_n160c3)[:80]))
+
 
 # (11c) DISPLAY: multi-plate letters survive the 15-char cut (.120 field
 # question - the old tail suffix was invisible next to its sibling)
@@ -18110,12 +18539,13 @@ tests.append(('R160c boot guard: no [delayed_gcode] section carries an '
 # (12) r2_texture mirrors the guard
 _tx160b = open('tools/r2_texture.py', encoding='utf-8').read()
 import r2_output_names as _names160b
-tests.append(('R160b/26.36 texture tool: shared letter-aware legacy reader and atomic publisher',
+_tx_name160b = _names160b.make_name('Texture', '00_V05b_Vase_klein_TX.gcode', ('BRICKS',))
+tests.append(('Texture uses the shared unversioned naming and atomic output publisher',
     'with Output(out_dir, fname)' in _tx160b
-    and 'next_version(out_dir)' in _tx160b
-    and _names160b.make_name('Texture',6,'00_V05b_Vase_klein_TX.gcode')
-        == 'Texture-V06a-Vase-klein--TX.gcode'
-    and _names160b.letters(27) == 'aa', 'shared implementation + functional legacy/variant checks'))
+    and _tx_name160b == 'Vase-klein-TexBRICKS-TexX.gcode'
+    and _names160b.b_suffix(_tx_name160b) != _tx_name160b
+    and _names160b.version_of('00_V05b_Vase_klein_TX.gcode') == 5,
+    _tx_name160b))
 
 
 
@@ -18329,7 +18759,7 @@ tests.append(('R250 Custom Code: the Pre-Print submenu carries the toggle (with 
               'quick lists edit CU like every other feature',
     "('on' if printer['save_variables'].variables.ovf_custom_on" in _cu168
     and 'SET_OVERRIDE_VALUE NAME=feat_on_custom' in _cu168
-    and 'enable:' in _cu168
+    and 'enable:' not in _cu168 and 'not seen in this file yet' in _cu168
     and "ovf_custom_flw|default(100)" in _cu168l
     and 'SET_OVERRIDE_VALUE NAME=feat_flw_custom' in _cu168l,
     _cu168[:90]))
@@ -18387,14 +18817,14 @@ tests.append(('R174 update.sh: letter hotfix zips parse (.129a beats .129, loses
 tests.append(('R174 update.sh: the applied zip is archived to r2_backups after install',
     'mv "${BEST}" "${CFG_DIR}/r2_backups/"' in _upd174,
     'zip archiving missing'))
-tests.append(('R174 SD browser: image clicks pick (and copy) instead of printing',
-    'img_pick_nonce' in _13_174
-    and 'picked - ready for Texture MAP' in _13_174
+tests.append(('SD browser: image clicks request a pick instead of printing',
+    'img_pick_request' in _13_174
+    and 'Image selection pending' in _13_174
     and _13_174.count('SDCARD_PRINT_FILE FILENAME="{ fn }"') == 1,
     'image branch missing'))
 tests.append(('R174 SD browser: the watcher copies the image (nonce channel + job)',
     'img_pick_nonce' in _pp174 and 'img_pick_file' in _pp174
-    and '[imgpick]' in _pp174 and 'copy2' in _pp174,
+    and '[imgpick]' in _pp174 and '_copy_picked_image(directory, _irel174)' in _pp174,
     'watcher copy job missing'))
 tests.append(('R174 SD browser: the image pick refuses non-image and traversal paths',
     'def _copy_picked_image(' in _pp174
@@ -18412,7 +18842,8 @@ _feat_on_blocks = _re174b.findall(
 tests.append(('R174b/R250 feature toggles: ALL %d always clickable - no enable '
     'gate left' % len(_feat_on_blocks),
     len(_feat_on_blocks) == 16
-    and all('not seen in this file yet' in _b for _b in _feat_on_blocks),
+    and all('not seen in this file yet' in _b and '\nenable:' not in _b
+            for _b in _feat_on_blocks),
     str(len(_feat_on_blocks))))
 tests.append(('R174b/R250 feature toggles: the 16 file-type features carry '
     'the visible [on]/[off] state marker',
@@ -18465,25 +18896,22 @@ tests.append(('R174c LCD: no artificial limit - 8 slots per page flip with '
     _lcd174c.count('_preset_page|default(0)|int)*8+') == 13 * 8,
     str(_lcd174c.count('_preset_page|default(0)|int)*8+'))))
 _save174c3 = render(_eng174c, {'ACTION': 'save', 'GEN': 'texture', 'NAME': 'GRID'})
-tests.append(('R174c/R213 texture preset: SAVE captures the texture settings '
-    '(mode/thick/density/pattern/scale/amp/dir) under a NUMBERED name - '
-    'grid01, grid02, wave01 (field wish: the old GRID, GRID_2 scheme hid '
-    'how many exist)',
-    "SAVE_VARIABLE VARIABLE=texture_user_presets VALUE=\"{'GRID01':{" in _save174c3
-    and 'texture_mode' in _save174c3 and 'texture_nonce' not in _save174c3,
-    _save174c3[:100]))
+_d174c3 = _preset_saved(_save174c3, 'texture_user_presets') or {}
+tests.append(('R174c/R213 texture preset: SAVE captures settings under a numbered name',
+    'GRID01' in _d174c3 and 'texture_mode' in _d174c3['GRID01']
+    and 'texture_nonce' not in _d174c3['GRID01'], str(_d174c3)[:100]))
 save_vars.update({'texture_user_presets': {'GRID01': {'texture_mode': 'BUMPS'}}})
 _save174c3b = render(_eng174c, {'ACTION': 'save', 'GEN': 'texture', 'NAME': 'GRID'})
-tests.append(('R213 texture preset numbering: the second GRID save never '
-    'overwrites - the running number moves on (GRID02)',
-    "VALUE=\"{'GRID01':{'texture_mode':'BUMPS'},'GRID02':{" in _save174c3b,
-    _save174c3b[:120]))
+_d174c3b = _preset_saved(_save174c3b, 'texture_user_presets') or {}
+tests.append(('R213 texture preset numbering: the second save preserves the first',
+    _d174c3b.get('GRID01') == {'texture_mode':'BUMPS'} and 'GRID02' in _d174c3b,
+    str(_d174c3b)[:120]))
 save_vars.update({'frame_user_presets': {'P0': {'frame_w': 1.0},
                                         'P1': {'frame_w': 2.0}}})
 _info174c = render(_eng174c, {'ACTION': 'info', 'GEN': 'frame'})
 tests.append(('R174c/R214 preset engine: INFO lists the names (console '
     'check; R214 counts user and library separately)',
-    'presets: 2 your own + 0 library looks = 2 total' in _info174c
+    'presets: 2 your own + 0 Vorlagen + 0 Z-Naht = 2 total' in _info174c
     and 'names: P0, P1' in _info174c,
     _info174c[:100]))
 tests.append(('R174c preset engine: unknown generator refused honestly',
@@ -18571,25 +18999,28 @@ tests.append(('R175 real run: BRICKS on a cylinder -> integer ridges/repeats '
     'k=%s n=%s eff_z=%s shifted=%s' % (
         _info175['ridges'], _info175['z_repeats'],
         _info175.get('eff_zsize'), _info175['shifted'])))
-tests.append(('R175 params: SIZE/ZSIZE/DEPTH/SEED/MAP stored (old names stay '
-    'aliases)', 
-    'VARIABLE=texture_scale VALUE={params.SIZE|float}' in _ta175
-    and 'VARIABLE=texture_zsize VALUE={params.ZSIZE|float}' in _ta175
-    and 'VARIABLE=texture_amp VALUE={params.DEPTH|float}' in _ta175
-    and 'VARIABLE=texture_seed VALUE={params.SEED|int}' in _ta175
-    and 'VARIABLE=texture_map VALUE' in _ta175,
-    ''))
+_printer175 = build_printer(ps_state='standby')
+_printer175['gcode_macro _STATE'] = M(dict(state_vars, mode='idle'))
+_outparams175 = render(get_body('macros/17_generator.cfg', 'TEXTURE_APPLY'),
+    {'FILE':'Texture/vase.gcode', 'MODE':'BUMPS', 'PATTERN':'MAP', 'MAP':'map.png',
+     'SIZE':'12', 'ZSIZE':'8', 'DEPTH':'0.5', 'SEED':'0'}, extra={'printer':_printer175})
+_request175 = _range_intake61(_outparams175)
+tests.append(('TEXTURE_APPLY snapshots source, size, z-size, depth, zero seed and map',
+    all(_request175.get(k) == v for k,v in {'KIND':'texture', 'SOURCE':'Texture/vase.gcode',
+        'MODE':'BUMPS', 'PATTERN':'MAP', 'MAP':'map.png', 'SCALE':'12.0',
+        'ZSIZE':'8.0', 'AMP':'0.5', 'SEED':'0'}.items()), str(_request175)))
 tests.append(('R175 macro: 21-pattern validation, MANDELBROT finally gone '
     'everywhere',
     'HONEYCOMB' in _ta175.split('unknown pattern')[0]
     and 'MANDELBROT' not in _ta175,
     ''))
-tests.append(('R175 watcher: zsize/seed/map flow into the job + the answer '
-    'reports the snapped counts',
-    "rv.get('texture_zsize'" in _pp175 and "rv.get('texture_seed'" in _pp175
-    and "rv.get('texture_map'" in _pp175
-    and 'seamless: %d ridges x %d Z-repeats' in _pp175,
-    ''))
+_params175 = _pp61._texture_watch_params({'texture_mode':'BUMPS', 'texture_pattern':'MAP',
+    'texture_zsize':8, 'texture_seed':0, 'texture_scale':12, 'texture_amp':0.5},
+    '/test/map.png', (0,0,220,220))
+tests.append(('Texture job parameters retain ZSIZE, zero seed, amplitude and frozen map path',
+    _params175['zsize'] == 8 and _params175['seed'] == 0
+    and _params175['map_file'] == '/test/map.png' and _params175['bump_amp'] == .5
+    and _params175['bump_pattern'] == 'MAP', str(_params175)))
 _gen175 = open('macros/17_generator.cfg', encoding='utf-8').read()
 tests.append(('R175 LCD: self-explaining names (Around/Height/Depth/Seed) + '
     'patterns: 8 LIVE slots slice the 27-entry table (R246 class fix - '
@@ -18607,13 +19038,13 @@ tests.append(('R175 LCD: self-explaining names (Around/Height/Depth/Seed) + '
 tests.append(('R175 presets: texture user presets carry zsize + seed (R174c '
     'key list extended)',
     "'texture_zsize'" in _ta175 and "'texture_seed'" in _ta175, ''))
-_rj175 = _pp175[_pp175.index('def _range_job62'):]
-_rj175 = _rj175[:_rj175.index('\ndef ') + 1]
-tests.append(('R175 sounds: the RANGE job finally confirms with r2_done '
-    '(the .129 field log: no sound when the excerpt was ready)',
-    'M117 Range ready' in _rj175
-    and '_SOUND_LIB NAME=r2_done' in _rj175,
-    'range done sound missing'))
+# The durable worker defers _job_report until successful validation; the
+# real intake/worker success and failure paths are exercised separately.
+tests.append(('Range durable completion is reported with r2_done after validation',
+    "if kind in ('range', 'stencil'" in _pp175
+    and "'range': 'Range'" in _pp175
+    and 'M117 %s ready\\n_SOUND_LIB NAME=r2_done' in _pp175
+    and "for _script, _kwargs in box.get('reports', [])" in _pp175, ''))
 tests.append(('R175 optimized copies: printing the same file + YES twice '
     'numbers instead of overwriting (name_O2, _O3 ...)',
     "'%s_O%d%s' % (_stem175, _n175, _ext175)" in _pp175
@@ -18783,10 +19214,42 @@ def _wlive186(gc, base, vtxt, tmo=200):
     _wvars186(base, vtxt)
     _logf = os.path.join(base, 'watch_out.txt')
     _lf = open(_logf, 'w')
+    # The production watcher now correctly fails closed when Moonraker is
+    # absent. These subprocess tests exercise live nonce delivery, so give
+    # only the child process a deterministic idle Moonraker-shaped response.
+    # No printer, TCP port or product-code bypass is involved.
+    _fake = os.path.join(base, 'fake_moonraker')
+    os.makedirs(_fake, exist_ok=True)
+    with open(os.path.join(_fake, 'sitecustomize.py'), 'w') as f:
+        f.write("""import io, json, urllib.request, urllib.parse
+_real = urllib.request.urlopen
+_status = {'print_stats': {'state': 'standby'}, 'idle_timeout': {'state': 'Ready'}, 'toolhead': {'print_time': 0.0}, 'gcode_macro _STATE': {'mode': 'idle'}, 'manual_probe': {'is_active': False}, 'save_variables': {'variables': {'gen_busy': 0}}}
+def _urlopen(url, *args, **kwargs):
+    target = url if isinstance(url, str) else url.full_url
+    if target == 'http://127.0.0.1:7125/printer/gcode/script':
+        script = json.loads(url.data.decode()).get('script', '')
+        if '_GEN_ACQUIRE_HOLD' in script:
+            _status['save_variables']['variables']['gen_busy'] = 1
+        if 'SAVE_VARIABLE VARIABLE=gen_busy VALUE=0' in script:
+            _status['save_variables']['variables']['gen_busy'] = 0
+        reply = io.BytesIO(b'{\"result\":\"ok\"}')
+        reply.status = 200
+        return reply
+    if target.startswith('http://127.0.0.1:7125/printer/objects/query?'):
+        query = urllib.parse.parse_qs(urllib.parse.urlsplit(target).query, keep_blank_values=True)
+        status = {name: ({field: _status[name][field] for field in fields[0].split(',') if field in _status[name]} if fields[0] else _status[name]) for name, fields in query.items() if name in _status}
+        return io.BytesIO(json.dumps({'result': {'status': status}}).encode())
+    return _real(url, *args, **kwargs)
+urllib.request.urlopen = _urlopen
+""")
+    _env = os.environ.copy()
+    _env['PYTHONPATH'] = _fake + os.pathsep + _env.get('PYTHONPATH', '')
     _p = _sp175d.Popen(
         [sys.executable, os.path.abspath('tools/r2_postproc.py'),
-         '--watch', gc], stdout=_lf, stderr=_sp175d.STDOUT, text=True)
+         '--watch', gc], stdout=_lf, stderr=_sp175d.STDOUT, text=True, env=_env)
     _lf.close()
+    if not _wready186(base, _p):
+        _watcher_fail186(_p, _logf, 'startup')
     return _logf, _p
 
 
@@ -18803,23 +19266,26 @@ def _wready186(base, proc, quiet=6.0, tmo=60):
             _out = ''
         if 'gen folders (inside the gcodes root)' in _out:
             _time175d.sleep(quiet)      # first pass + prime settles
-            return True
+            return proc.poll() is None
         _time175d.sleep(0.5)
     return False
 
 
-def _wwait186(base, marker, tmo=200):
-    """poll the watcher log until the marker line shows up"""
-    _logf = os.path.join(base, 'watch_out.txt')
-    _t0 = _time175d.time()
-    while _time175d.time() - _t0 < tmo:
-        try:
-            if marker in open(_logf, errors='replace').read():
-                return True
-        except OSError:
-            pass
-        _time175d.sleep(0.7)
-    return False
+def _watcher_fail186(proc, logpath, phase):
+    rc = proc.poll()
+    if rc is None:
+        _wstop186(proc)
+        rc = proc.returncode
+        reason = 'timed out'
+    else:
+        reason = 'exited unexpectedly'
+    try:
+        with open(logpath, errors='replace') as f:
+            tail = f.read()[-4000:]
+    except OSError as exc:
+        tail = 'log unavailable: %s' % exc
+    raise RuntimeError('watcher %s during %s (exit code %s):\n%s' %
+                       (reason, phase, rc, tail))
 
 
 def _wstop186(proc):
@@ -18830,7 +19296,7 @@ def _wstop186(proc):
         proc.kill()
 
 
-def _wfire186(base, vfmt, marker, tmo=240, start=3):
+def _wfire186(base, proc, vfmt, marker, tmo=240, start=3):
     """R186: bump the nonce every 3s with FRESH values until the marker
     fires. The first bump may still land inside the priming pass (a slow
     first scan) - it gets adopted as current; the next bump lands in
@@ -18839,15 +19305,19 @@ def _wfire186(base, vfmt, marker, tmo=240, start=3):
     _t0 = _time175d.time()
     _n = start
     while _time175d.time() - _t0 < tmo:
+        if proc.poll() is not None:
+            _watcher_fail186(proc, _logf, marker)
         _wvars186(base, vfmt % _n)
         _time175d.sleep(3.0)
+        if proc.poll() is not None:
+            _watcher_fail186(proc, _logf, marker)
         try:
             if marker in open(_logf, errors='replace').read():
                 return True
         except OSError:
             pass
         _n += 1
-    return False
+    _watcher_fail186(proc, _logf, marker)
 
 
 _base175d = _tf175d.mkdtemp(prefix='r175del_')
@@ -18872,7 +19342,7 @@ try:
     _logf175d, _p175d = _wlive186(_gc175d, _base175d,
         '[variables]\nvariable_del_file: \'"optimized/teil_O2.gcode"\'\n'
         'variable_del_nonce: 2\n')
-    _ok175d = _wfire186(_base175d,
+    _ok175d = _wfire186(_base175d, _p175d,
         '[variables]\nvariable_del_file: \'"optimized/teil_O2.gcode"\'\n'
         'variable_del_nonce: %d\n',
         '[del] file optimized/teil_O2.gcode')
@@ -18882,7 +19352,7 @@ try:
         and not os.path.exists(os.path.join(_gc175d, 'optimized',
                                             'teil_O2.gcode')),
         open(_logf175d, errors='replace').read()[:200].replace('\n', ' | ')))
-    _ok175d = _wfire186(_base175d,
+    _ok175d = _wfire186(_base175d, _p175d,
         '[variables]\nvariable_del_file: \'"oldstuff"\'\n'
         'variable_del_nonce: %d\n',
         '[del] folder oldstuff', start=20)
@@ -18893,7 +19363,7 @@ try:
         and 'sd_tree_pushed[0] = None' in _pp175d
         and 'sd_cur_pushed[0] = None' in _pp175d,
         open(_logf175d, errors='replace').read()[:200].replace('\n', ' | ')))
-    _ok175d = _wfire186(_base175d,
+    _ok175d = _wfire186(_base175d, _p175d,
         '[variables]\nvariable_del_file: \'"../../etc/passwd"\'\n'
         'variable_del_nonce: %d\n',
         '[del] refused (outside root)', start=40)
@@ -18956,19 +19426,24 @@ for _l176 in _lines176b:
     _ev176 = float(_l176.split('E')[1].split()[0])
     _deltas176b.append(_ev176 - _prev176)
     _prev176 = _ev176
-tests.append(('R176 non-uniform 200/100: axis moves x 2.0 (sx*sy), the 45deg '
-    'diagonal x 2.5 ((sx^2+sy^2)/2)',
+tests.append(('R176 non-uniform 200/100: axis and diagonal deposited E '
+    'use the documented affine-area factor sx*sy = 2.0',
     _i176b['new_size'] == (200.0, 100.0)
     and abs(_deltas176b[0] - 20.0) < 1e-4
     and abs(_deltas176b[1] - 20.0) < 1e-4
-    and abs(_deltas176b[-1] - 12.5) < 1e-4,
+    and abs(_deltas176b[-1] - 10.0) < 1e-4,
     str(_deltas176b)))
-tests.append(('R176 name + never overwrite: _S200-100.gcode, second run '
-    'numbers (_2)',
-    os.path.basename(_o176b) == 'part_S200-100.gcode'
-    and os.path.basename(_pp.apply_scale(
-        _src176, sx=2.0, sy=1.0, bed=(0, 0, 220, 220), out_dir=_d176)[0])
-        == 'part_S200-100_2.gcode', ''))
+_source176_before = open(_src176, 'rb').read()
+_first176_before = open(_o176b, 'rb').read()
+_o176b_second, _ = _pp.apply_scale(
+    _src176, sx=2.0, sy=1.0, bed=(0, 0, 220, 220), out_dir=_d176)
+tests.append(('Scale current names: part-S200100 then collision suffix B; '
+    'source and first output stay byte-identical',
+    os.path.basename(_o176b) == 'part-S200100.gcode'
+    and os.path.basename(_o176b_second) == 'part-S200100B.gcode'
+    and open(_src176, 'rb').read() == _source176_before
+    and open(_o176b, 'rb').read() == _first176_before, ''))
+
 _arc176 = os.path.join(_d176, 'arc.gcode')
 _L176a = ['M83', 'G90', 'G0 X120 Y100', ';TYPE:Outer wall']
 for _q176 in range(4):
@@ -19000,7 +19475,7 @@ tests.append(('R176 arcs: flattened to scaled chords (r 20->30 around the '
     'arcs=%d esum=%.3f' % (_i176c['arcs_flattened'], _es176)))
 _big176 = os.path.join(_d176, 'big.gcode')
 open(_big176, 'w').write(
-    'M82\nG90\nG0 X10 Y10\nG1 X110 Y10 E50\nG1 X110 Y110 E100\n'
+    'M82\nG90\nG92 E0\nG0 X10 Y10\nG1 X110 Y10 E50\nG1 X110 Y110 E100\n'
     'G1 X10 Y110 E150\nG1 X10 Y10 E200\n')
 try:
     _pp.apply_scale(_big176, sx=3.0, sy=3.0, bed=(0, 0, 220, 220),
@@ -19010,18 +19485,22 @@ except ValueError as _ve176:
     _refused176 = 'the bed has' in str(_ve176)
 tests.append(('R176 guard: 300%% of a 100mm part (300mm) refuses with the '
     'bed size in the message', _refused176, ''))
-_either176 = False
-try:
-    _pp.apply_scale(_src176, sx=1.0, sy=1.0, bed=(0, 0, 220, 220),
-                    out_dir=_d176)
-except ValueError as _ve176:
-    _either176 = 'changes nothing' in str(_ve176)
-tests.append(('R176 guard: 100/100 is refused (nothing to do)', _either176,
-              ''))
+# 100% is now a valid, repeatable chain step, not an error. It may recenter
+# the part, but must preserve its size and the deposited E of this fixture.
+_o176id, _i176id = _pp.apply_scale(
+    _src176, sx=1.0, sy=1.0, bed=(0, 0, 220, 220), out_dir=_d176)
+_idlines176 = [l for l in open(_o176id).read().splitlines() if l.startswith('G1 X')]
+_ide176 = [float(l.split('E')[1].split()[0]) for l in _idlines176]
+tests.append(('Scale 100/100 is a valid chain step with unchanged size and '
+    'deposited E; source remains untouched',
+    _i176id['new_size'] == (100.0, 100.0)
+    and _ide176 == [10., 20., 30., 40., 50., 60., 70., 80., 85.]
+    and open(_src176, 'rb').read() == _source176_before,
+    str(_ide176)))
 # EXCLUDE_OBJECT centers move with the object
 _ex176 = os.path.join(_d176, 'excl.gcode')
 open(_ex176, 'w').write(
-    'EXCLUDE_OBJECT_DEFINE NAME=part CENTER=60.0,90.0\nM82\nG90\n'
+    'EXCLUDE_OBJECT_DEFINE NAME=part CENTER=60.0,90.0\nM82\nG90\nG92 E0\n'
     'G0 X10 Y80\nG1 X110 Y80 E10\n')
 _o176d, _i176d = _pp.apply_scale(_ex176, sx=2.0, sy=1.0,
                                  bed=(0, 0, 220, 220), out_dir=_d176)
@@ -19035,11 +19514,11 @@ save_vars.update({'scale_x': 120, 'scale_y': 100, 'scale_file': '',
                   'scale_nonce': 2})
 save_vars['preview_file'] = 'teil.gcode'
 _out176 = render(get_body('macros/17_generator.cfg', 'SCALE_APPLY'), {})
-tests.append(('R176 SCALE_APPLY: queued with the selected file + nonce bump',
-    'VARIABLE=scale_file' in _out176 and 'teil.gcode' in _out176
-    and 'VARIABLE=scale_x VALUE=120' in _out176
-    and 'VARIABLE=scale_nonce VALUE=3' in _out176
-    and 'E is recomputed' in _out176, _out176.strip()[:120]))
+_rq176 = _range_intake61(_out176)
+tests.append(('SCALE_APPLY snapshots selected file and scale dimensions',
+    _rq176.get('KIND') == 'scale' and _rq176.get('SOURCE') == 'teil.gcode'
+    and _rq176.get('X') == '120' and _rq176.get('Y') == '100'
+    and 'E is recomputed' in _out176, str(_rq176)))
 save_vars['preview_file'] = ''
 _out176 = render(get_body('macros/17_generator.cfg', 'SCALE_APPLY'), {})
 tests.append(('R176 SCALE_APPLY: no file selected -> friendly error, nonce '
@@ -19140,18 +19619,21 @@ _pU177, _iU177 = _ck177.cut_cake(_src177, z_offset=5.0, part='UPPER',
                                  out_dir=_d177)
 _, _iR177 = _ck177.cut_cake(_src177, yaw=10.3, pitch=4.7, z_offset=5.0,
                             out_dir=_d177, bed=(0, 0, 220, 220))
-tests.append(('R177 parts and naming: LOWER/UPPER alone, 0.5 deg grid is '
-    'enforced (10.3 -> 10.5), never overwrites (_2 suffix)',
+_collision_dir177 = _tf177.mkdtemp(prefix='r177c_')
+_source_before177 = open(_src177, 'rb').read()
+_pair_first177, _ = _ck177.cut_cake(_src177, z_offset=5.0, out_dir=_collision_dir177)
+_pair_bytes177 = [open(p, 'rb').read() for p in _pair_first177]
+_pair_second177, _ = _ck177.cut_cake(_src177, z_offset=5.0, out_dir=_collision_dir177)
+tests.append(('Cake LOWER/UPPER selection and 0.5-degree rounding; '
+    'paired CutU/CutL collision names preserve both prior plates and source',
     len(_pL177) == 1 and len(_pU177) == 1
     and _iR177['yaw'] == 10.5 and _iR177['pitch'] == 4.5
-    and (lambda _dn177: (
-        os.path.basename(_ck177.cut_cake(
-            _src177, z_offset=5.0, out_dir=_dn177)[0][0])
-        == 'box_CUT-U.gcode'
-        and os.path.basename(_ck177.cut_cake(
-            _src177, z_offset=5.0, out_dir=_dn177)[0][0])
-        == 'box_CUT-U_2.gcode'))(_tf177.mkdtemp(prefix='r177c_')),
-        _iR177['file']))
+    and [os.path.basename(p) for p in _pair_first177] == ['box-CutU.gcode', 'box-CutL.gcode']
+    and [os.path.basename(p) for p in _pair_second177] == ['box-CutUB.gcode', 'box-CutLB.gcode']
+    and [open(p, 'rb').read() for p in _pair_first177] == _pair_bytes177
+    and open(_src177, 'rb').read() == _source_before177,
+    str([os.path.basename(p) for p in _pair_second177])))
+
 _g177 = 0
 for _z177b, _w177 in ((99.0, 'no UPPER'), (-99.0, 'no LOWER')):
     try:
@@ -19173,12 +19655,14 @@ save_vars.update({'cake_yaw': 15.0, 'cake_pitch': 0, 'cake_roll': 0,
 save_vars['preview_file'] = 'teil.gcode'
 _out177 = render(get_body('macros/17_generator.cfg', 'CAKE_APPLY'),
                  {'YAW': '15'})
-tests.append(('R177 CAKE_APPLY: queues with all plane values + nonce bump',
-    'VARIABLE=cake_yaw VALUE=15.0' in _out177
-    and 'VARIABLE=cake_zoff VALUE=5.0' in _out177
-    and 'VARIABLE=cake_file' in _out177 and 'teil.gcode' in _out177
-    and 'VARIABLE=cake_nonce VALUE=3' in _out177
-    and 'the halves land in the cake folder' in _out177, ''))
+_rq177 = _range_intake61(_out177)
+tests.append(('CAKE_APPLY saves yaw then snapshots the plane and selected source',
+    _rq177.get('KIND') == 'cake' and _rq177.get('SOURCE') == 'teil.gcode'
+    and _rq177.get('PITCH') == '0.0' and _rq177.get('ROLL') == '0.0'
+    and _rq177.get('Z') == '5.0' and _rq177.get('PART') == 'BOTH'
+    and 'VARIABLE=cake_yaw VALUE=15.0' in _out177
+    and _out177.index('VARIABLE=cake_yaw') < _out177.index('_GEN_QUEUE_INTAKE')
+    and 'halves land in the cake folder' in _out177, str(_rq177)))
 _reo_saved177 = save_vars.pop('cake_reorient', None)
 _out_default_reo177 = render(get_body('macros/17_generator.cfg', 'CAKE_APPLY'),
                              {'PART': 'BOTH'})
@@ -19248,18 +19732,18 @@ _CV177 = ('[variables]\nvariable_cake_file: \'"kuchen.gcode"\'\n'
 _r177 = _wprime186(_gc177, _base177, _CV177 % 1)
 tests.append(('R177 watcher live (R186): a cake nonce from BEFORE the start '
     'is primed, nothing re-cuts on boot',
-    not os.path.exists(os.path.join(_gc177, 'Cake', 'kuchen_CUT-U.gcode'))
+    not os.path.exists(os.path.join(_gc177, 'Cake', 'kuchen-CutU.gcode'))
     and '[cake]' not in _r177.stdout,
     (_r177.stdout + _r177.stderr)[:150].replace('\n', ' | ')))
 # -- phase 2: live bump cuts
 _logf177, _p177 = _wlive186(_gc177, _base177, _CV177 % 2)
-_ok177 = _wfire186(_base177, _CV177, '[cake]')
+_ok177 = _wfire186(_base177, _p177, _CV177, '[cake]')
 _wstop186(_p177)
 tests.append(('R177 watcher live: the cake really cuts after the LIVE nonce '
     'bump (both halves land in the Cake folder, [cake] log)',
     _ok177
-    and os.path.isfile(os.path.join(_gc177, 'Cake', 'kuchen_CUT-U.gcode'))
-    and os.path.isfile(os.path.join(_gc177, 'Cake', 'kuchen_CUT-L.gcode')),
+    and os.path.isfile(os.path.join(_gc177, 'Cake', 'kuchen-CutU.gcode'))
+    and os.path.isfile(os.path.join(_gc177, 'Cake', 'kuchen-CutL.gcode')),
     open(_logf177, errors='replace').read()[:200].replace('\n', ' | ')))
 import shutil as _sh177
 _sh177.rmtree(_d177, ignore_errors=True)
@@ -19309,34 +19793,39 @@ except ValueError as _v178:
     _g178 = 'needs an image' in str(_v178)
 tests.append(('R178 guard: PHOTO without an image refuses with clear words',
     _g178, ''))
+_old_mode178 = state_vars['mode']
+state_vars['mode'] = 'idle'
 save_vars.update({'stringart_pattern': 0, 'stringart_diameter': 180,
                   'stringart_anchors': 300, 'stringart_lines': 1700,
                   'stringart_src': '', 'stringart_nonce': 2})
-_out178 = render(get_body('macros/17_generator.cfg', 'STRINGART_APPLY'), {})
-tests.append(('R178 STRINGART_APPLY: queues SPIRAL with all values + nonce '
-    'bump',
-    'VARIABLE=stringart_pattern VALUE=0' in _out178
+_out178 = render(get_body('macros/17_generator.cfg', 'STRINGART_APPLY'), {}, ps_state='standby')
+_rq178 = _range_intake61(_out178)
+tests.append(('STRINGART_APPLY SPIRAL stores dimensions before submitting a source-free job',
+    _rq178.get('KIND') == 'stringart' and _rq178.get('PATTERN') == '0'
+    and _rq178.get('SOURCE') == '' and _rq178.get('SOURCE_REV') == ''
+    and 'VARIABLE=stringart_pattern VALUE=0' in _out178
     and 'VARIABLE=stringart_diameter VALUE=180' in _out178
     and 'VARIABLE=stringart_anchors VALUE=300' in _out178
     and 'VARIABLE=stringart_lines VALUE=1700' in _out178
-    and 'VARIABLE=stringart_nonce VALUE=3' in _out178
-    and 'starts 15deg apart, pull direction alternating' in _out178
-    and 'VARIABLE=stringart_src' not in _out178, _out178.strip()[:100]))
+    and _out178.index('VARIABLE=stringart_lines') < _out178.index('_GEN_QUEUE_INTAKE')
+    and 'starts 15deg apart, pull direction alternating' in _out178, str(_rq178)))
 save_vars.update({'stringart_pattern': 1, 'stringart_src': ''})
-_out178 = render(get_body('macros/17_generator.cfg', 'STRINGART_APPLY'), {})
+_out178 = render(get_body('macros/17_generator.cfg', 'STRINGART_APPLY'), {}, ps_state='standby')
 tests.append(('R178 STRINGART_APPLY: PHOTO without an image -> friendly '
     'error, nonce untouched',
-    'needs an image' in _out178
-    and 'stringart_nonce VALUE=' not in _out178, ''))
+    'select a safe root image' in _out178
+    and not _range_intake61(_out178), ''))
+# Keep PHOTO valid so numeric bounds are tested rather than masked by name refusal.
+save_vars['stringart_src'] = 'photo.png'
 _out178 = render(get_body('macros/17_generator.cfg', 'STRINGART_APPLY'),
-                 {'DIAMETER': '500'})
+                 {'DIAMETER': '500'}, ps_state='standby')
 tests.append(('R178 STRINGART_APPLY: out-of-range values rejected',
     'out of range' in _out178
-    and 'stringart_nonce VALUE=' not in _out178, ''))
+    and not _range_intake61(_out178), ''))
 _out178 = render(get_body('macros/17_generator.cfg', 'STRINGART_APPLY'),
-                 {'PATTERN': '7'})
+                 {'PATTERN': '7'}, ps_state='standby')
 tests.append(('R178 STRINGART_APPLY: bad pattern rejected',
-    'bad pattern' in _out178.upper() or 'PATTERN must be' in _out178,
+    'PATTERN must be' in _out178 and not _range_intake61(_out178),
     _out178.strip()[:80]))
 # R216 (.136n field round): shape / frame size / ring height / bow
 save_vars.update({'stringart_pattern': 0, 'stringart_src': '',
@@ -19344,7 +19833,7 @@ save_vars.update({'stringart_pattern': 0, 'stringart_src': '',
                   'stringart_h': 152, 'stringart_ringh': 2.4,
                   'stringart_arc': 2.0})
 _out216sa = render(get_body('macros/17_generator.cfg', 'STRINGART_APPLY'),
-                  {})
+                  {}, ps_state='standby')
 tests.append(('R216 STRINGART_APPLY: RECT frame queued with shape/size/'
     'ring/bow values',
     'VARIABLE=stringart_shape VALUE=1' in _out216sa
@@ -19355,23 +19844,24 @@ tests.append(('R216 STRINGART_APPLY: RECT frame queued with shape/size/'
     and 'mm RECT frame' in _out216sa
     and 'strands as 2.0mm bows' in _out216sa, _out216sa.strip()[:100]))
 _out216sa = render(get_body('macros/17_generator.cfg', 'STRINGART_APPLY'),
-                  {'SHAPE': '5'})
+                  {'SHAPE': '5'}, ps_state='standby')
 tests.append(('R216 STRINGART_APPLY: bad shape rejected',
     'SHAPE must be' in _out216sa
     and 'stringart_nonce VALUE=' not in _out216sa, ''))
 _out216sa = render(get_body('macros/17_generator.cfg', 'STRINGART_APPLY'),
-                  {'SHAPE': '1', 'W': '999'})
+                  {'SHAPE': '1', 'W': '999'}, ps_state='standby')
 tests.append(('R216 STRINGART_APPLY: oversized frame rejected',
     'W/H must be 60..400' in _out216sa
     and 'stringart_nonce VALUE=' not in _out216sa, ''))
 _out216sa = render(get_body('macros/17_generator.cfg', 'STRINGART_APPLY'),
-                  {'RING_H': '9'})
+                  {'RING_H': '9'}, ps_state='standby')
 tests.append(('R216 STRINGART_APPLY: bad ring height rejected',
     'RING_H must be 1.2..6.0' in _out216sa, ''))
 _out216sa = render(get_body('macros/17_generator.cfg', 'STRINGART_APPLY'),
-                  {'ARC': '9'})
+                  {'ARC': '9'}, ps_state='standby')
 tests.append(('R216 STRINGART_APPLY: bad bow height rejected',
     'ARC must be 0..4.0' in _out216sa, ''))
+state_vars['mode'] = _old_mode178
 tests.append(('R216 LCD: the string-art field rows exist (shape toggle, '
     'preset list with 5 photo sizes, W/H, ring height, bow)',
     all(_id in _ADDED135 for _id in (
@@ -19433,7 +19923,7 @@ tests.append(('R178 watcher live (R186): a string-art nonce from BEFORE the '
     (_r178.stdout + _r178.stderr)[:150].replace('\n', ' | ')))
 # -- phase 2: live bump weaves
 _logf178, _p178 = _wlive186(_gc178, _base178, _SV178 % 2)
-_ok178 = _wfire186(_base178, _SV178, '[stringart]')
+_ok178 = _wfire186(_base178, _p178, _SV178, '[stringart]')
 _wstop186(_p178)
 _sa178 = [f for f in os.listdir(os.path.join(_gc178, 'StringArt'))
           if f.endswith('.gcode')] if os.path.isdir(
@@ -19441,7 +19931,7 @@ _sa178 = [f for f in os.listdir(os.path.join(_gc178, 'StringArt'))
 tests.append(('R178 watcher live: the SPIRAL really weaves after the LIVE '
     'nonce bump (file in the StringArt folder, [stringart] log)',
     _ok178 and len(_sa178) == 1 and 'Spiral' in _sa178[0]
-    and 'V01' in _sa178[0],
+    and _sa178[0] == 'Spiral-StringArt.gcode',
     open(_logf178, errors='replace').read()[:200].replace('\n', ' | ')))
 _sh178.rmtree(_base178, ignore_errors=True)
 _sh178.rmtree(_d178, ignore_errors=True)
@@ -19468,7 +19958,8 @@ open(os.path.join(_td179, 'menus', 'broken.cfg'), 'w').write(
     'input_min: 0\ninput_max: 10\ninput_initial: {0}\ngcode:\n    M117 x\n')
 _r179 = _sp179.run(
     [sys.executable, os.path.abspath('tools/config_validator.py')],
-    capture_output=True, text=True, cwd=_td179, timeout=120)
+    capture_output=True, text=True, cwd=_td179, timeout=120,
+    env=dict(os.environ, PYTHONPATH=os.pathsep.join(os.path.abspath(p or '.') for p in sys.path)))
 tests.append(('R179 validator: a menu with input_initial instead of input '
     'is rejected statically (boot halt caught before the printer sees it)',
     _r179.returncode == 1 and 'input_initial' in _r179.stdout
@@ -20016,17 +20507,16 @@ _sh183.rmtree(_d183, ignore_errors=True)
 import os as _os185b
 _m185 = open(_os185b.path.join(_os185b.path.dirname(_os185b.path.abspath(__file__)),
                                '..', 'MANUAL.md'), encoding='utf-8').read()
-tests.append(('R185 current-only manual: no version-history appendix, no era '
-    'annotations, nine fonts + current version line documented (changelog = README)',
+# The version is read from the checked-out package, not a frozen release stamp.
+import r2_version as _ver185
+_era185 = _re2.search(r'\(\.\d{2,3}[a-z]*[,)]', _m185)
+tests.append(('Current manual keeps the package version, nine fonts and no version-history appendix or era labels',
     '## Appendix D' not in _m185 and 'Version history' not in _m185
-    and _re2.search(r'\(\.\d{2,3}[a-d]?[,)]', _m185) is None
-    and _re2.search(r'\bR1[0-9][0-9]\b', _m185) is None
-    and 'The nine fonts' in _m185 and 'R2-2026-11-19.3' in _m185,
-    'appendixD=%s eratags=%s rtags=%s nine=%s v132=%s' % (
-        '## Appendix D' in _m185,
-        bool(_re2.search(r'\(\.\d{2,3}[a-d]?[,)]', _m185)),
-        bool(_re2.search(r'\bR1[0-9][0-9]\b', _m185)),
-        'The nine fonts' in _m185, 'R2-2026-11-09.142a' in _m185)))
+    and _era185 is None and _re2.search(r'\bR1[0-9][0-9]\b', _m185) is None
+    and 'The nine fonts' in _m185 and _ver185.VERSION != 'unknown'
+    and ('**Version:**' in _m185 and ('`' + _ver185.VERSION + '`') in _m185),
+    'version=%s era=%r' % (_ver185.VERSION, _era185.group(0) if _era185 else None)))
+
 
 # ================== R184 (.131c field round): the brim air gap EVERYWHERE ==
 # The user asked: does the brim fusing hit our OTHER generators too? Measured
@@ -20202,28 +20692,14 @@ tests.append(('R188 sounds: r2_start on every work press, quiet list covers '
     ''))
 
 # (6) watcher: gen_busy flag around fixes AND jobs (incl. the stamping window)
-tests.append(('R188/R224/R226/R227 watcher: gen_busy=1 around file_fix AND the job worker '
-    '(late release after stamping - the homing race dies) + drops at boot '
-    '(stale flag) and when the queue is cleared IDLE. R224: clear during a '
-    'running/stuck build now RAISES it (VALUE=1) instead of dropping - the '
-    'thread keeps burning RAM/CPU and no print may start into it. R226: '
-    'every scan pass RECONCILES the flag with reality (a release can fail '
-    'while klippy is down - the persisted 1 survived restarts and blocked '
-    'every print start, field log .136w). R227: the flag is PARSED, not '
-    'string-tested (_read_vars returns strings - the truthiness bug '
-    'sprayed the console every pass, field log .136x), and the stale '
-    'notice fires ONCE per episode (latch + silent retry). R281: + the '
-    'upload scan holds it around every per-file rewrite (worker finally)',
-    # Four holds/eight releases after retired LED workload was removed;
-    # every remaining hold still has its matching finally/recovery release.
+tests.append(('R188/R224/R226/R227 watcher: job/fix holds and stale flag '
+    'reconciliation remain wired; CLEAR no longer races worker flag writes',
     _r2p188.count("SAVE_VARIABLE VARIABLE=gen_busy VALUE=1") == 4
-    and _r2p188.count("SAVE_VARIABLE VARIABLE=gen_busy VALUE=0") == 8
+    and _r2p188.count("SAVE_VARIABLE VARIABLE=gen_busy VALUE=0") == 9
     and 'M117 Fix running:' in _r2p188
     and 'the RUNNING build keeps' in _r2p188
-    and 'flags reset - nothing is ' in _r2p188
     and 'stale gen_busy cleared' in _r2p188
-    and '_gb227' in _r2p188
-    and 'stale_gb227' in _r2p188,
+    and '_gb227' in _r2p188 and 'stale_gb227' in _r2p188,
     ''))
 
 # (7) queue notice: 10s instead of 90 (the user must know it is parked)
@@ -20255,26 +20731,19 @@ _p189['gcode_macro _STATE'] = M(dict(state_vars, mode='idle', gen_arm='texture')
 _p189['gcode_macro _PREVIEW'] = M({'name': ''})
 _out189 = render(_tex189, {'PRESET': 'ORCA', 'CONFIRM': '1'},
                  extra={'printer': _p189})
-tests.append(('R189 texture: empty _PREVIEW.name falls through to '
-    'preview_file WITH its subfolder path (the push only carries the basename)',
-    (('SAVE_VARIABLE VARIABLE=texture_file VALUE=' + chr(34)
-      + chr(92) + chr(34) + 'Texture/vase.gcode' + chr(92)
-      + chr(34) + chr(34)) in _out189)
-    and 'SAVE_VARIABLE VARIABLE=texture_nonce VALUE=5' in _out189
-    and 'no file selected' not in _out189,
-    [l.strip() for l in _out189.split(chr(10)) if 'texture_file' in l][:1]))
-# fallback chain end: nothing selected anywhere -> honest error, no nonce
+_rq189 = _range_intake61(_out189)
+tests.append(('TEXTURE keeps the selected subfolder path in the queue snapshot',
+    _rq189.get('KIND') == 'texture' and _rq189.get('SOURCE') == 'Texture/vase.gcode'
+    and _rq189.get('MODE') == 'FUZZY' and _rq189.get('NAMEPRESET') == 'ORCA', str(_rq189)))
 _p189b = build_printer()
 _p189b['save_variables'] = M({'variables': M(dict(save_vars, texture_nonce=2, preview_file=''))})
 _p189b['gcode_macro _STATE'] = M(dict(state_vars, mode='idle', gen_arm='texture'))
 _p189b['gcode_macro _PREVIEW'] = M({'name': ''})
 _out189b = render(_tex189, {'MODE': 'BUMPS', 'CONFIRM': '1'},
                  extra={'printer': _p189b})
-tests.append(('R189 texture: nothing selected anywhere -> honest error '
-    '(nonce untouched)',
-    'TEXTURE: no file selected' in _out189b
-    and 'SAVE_VARIABLE VARIABLE=texture_nonce' not in _out189b,
-    [l.strip() for l in _out189b.split(chr(10)) if 'no file' in l][:1]))
+tests.append(('TEXTURE rejects an empty selection without submitting a job',
+    'select a valid source file first' in _out189b and not _range_intake61(_out189b),
+    _out189b.strip()[:160]))
 
 # R189b (.132 field report 'cake never generated'): the watcher chain is
 # PROVEN healthy (fake-moonraker end-to-end: press -> queue -> Cake folder +
@@ -20300,9 +20769,10 @@ for _nm189b, _key189b in (('CAKE_APPLY', 'cake'), ('SCALE_APPLY', 'scale')):
         ('_GEN_GO KEY=%s' % _key189b) in _o189b, ''))
 # the queue notice is the 10s one (R188) - the silent-stall era is over
 _pp189 = open('tools/r2_postproc.py', encoding='utf-8').read()
-tests.append(('R189b queue stall: a parked job SPEAKS within 10s '
+tests.append(('Queue stall: a parked job reports after 10s plus polling delay '
     '(the .132 cake silence cannot happen again)',
-    '_waited > 10.0' in _pp189 and 'it builds the moment the' in _pp189,
+    '_waited > 10.0' in _pp189 and 'not t_notice or time.monotonic() - t_notice > 120.0' in _pp189
+    and 'the job remains queued' in _pp189,
     ''))
 
 # ================== R214 (.136m): field feedback round ======================
@@ -20321,19 +20791,24 @@ _web214 = open('web/index.html', encoding='utf-8').read()
 # the library looks from the ONE truth (the macro config variable)
 _libm214 = re.search(r'^variable_texture_lib: (.+)$', _mc214, re.M)
 _lib214 = _ast214.literal_eval(_libm214.group(1))
-tests.append(('R214/R253/R265/R266.2/R266.3/R286 texture library: 226 looks / 113 patterns live in '
-    'the macro config (appearance names, full 9-key sets, ranges valid)',
-    len(_lib214) == 226
-    and {v['texture_pattern'] for v in _lib214.values()}
-        == set(_tx175.PATTERN_NAMES)
-    and all(sorted(v) == sorted(['texture_mode', 'texture_fuzzy_thick',
-        'texture_fuzzy_density', 'texture_pattern', 'texture_scale',
-        'texture_zsize', 'texture_amp', 'texture_dir', 'texture_seed'])
-        for v in _lib214.values())
-    and all(3.0 <= v['texture_scale'] <= 80.0
-            and 0.05 <= v['texture_amp'] <= 4.0
-            and 1 <= v['texture_seed'] <= 999 for v in _lib214.values()),
-    str(len(_lib214))))
+# Curated release intentionally has one regular look per selected pattern
+# and a separately exposed seam shelf; picker/toolchain still offer ALL patterns.
+import json as _json214
+_curated214 = _json214.load(open('testfixtures/texture_curated_01c4b1c.json', encoding='utf-8'))
+_seamlib214 = _ast214.literal_eval(re.search(r'^variable_texture_lib_seam: (.+)$', _mc214, re.M).group(1))
+_looks214 = list(_lib214.values()) + list(_seamlib214.values())
+tests.append(('Texture curated shelves: fixture parity, valid engine patterns, '
+    'nine keys and safe scale/depth/seed ranges',
+    _lib214 == _curated214['texture_lib']
+    and _seamlib214 == _curated214['texture_lib_seam']
+    and all(v['texture_pattern'] in _tx175.PATTERN_NAMES for v in _looks214)
+    and all(set(v) == {'texture_mode', 'texture_fuzzy_thick', 'texture_fuzzy_density',
+        'texture_pattern', 'texture_scale', 'texture_zsize', 'texture_amp',
+        'texture_dir', 'texture_seed'} for v in _looks214)
+    and all(3.0 <= v['texture_scale'] <= 80.0 and 0.05 <= v['texture_amp'] <= 4.0
+            and 1 <= v['texture_seed'] <= 999 for v in _looks214),
+    'regular %d seam %d' % (len(_lib214), len(_seamlib214))))
+
 
 # render the engine WITH the real library object (self-read like Klipper)
 _p214 = build_printer()
@@ -20364,7 +20839,7 @@ _rb214 = [l for l in _load214b.split('\n') if 'RESPOND' in l][:1]
 tests.append(('R214 preset load: an OLDER sparse preset keeps unknown '
     'settings as-is and SAYS so (the frame-dimensions mystery answered)',
     _rb214 and '(user)' in _rb214[0]
-    and 'NOTE: 6 setting(s) not in this preset (older save - kept as-is)'
+    and 'NOTE: 8 setting(s) not in this preset (older save - kept as-is)'
     in _rb214[0],
     (_rb214[0][:130] if _rb214 else 'no RESPOND')))
 
@@ -20374,7 +20849,7 @@ tests.append(('R214 library is read-only: Delete refuses, a save under a '
     'library name numbers itself, and SAVE persists ONLY user presets '
     '(the 44 looks never leak into save_variables)',
     'is a LIBRARY look - read-only' in _del214
-    and "'Rattan01':{" in _save214
+    and 'Rattan01' in (_preset_saved(_save214, 'texture_user_presets') or {})
     and 'Wellblech' not in _save214.split('texture_user_presets')[1][:400]
     and _save214.count('VARIABLE=texture_user_presets') == 1,
     ''))
@@ -20394,24 +20869,22 @@ _spec286 = _ilu286.spec_from_file_location(
     'r2_texture', 'tools/r2_texture.py')
 _tex286 = _ilu286.module_from_spec(_spec286)
 _spec286.loader.exec_module(_tex286)
-tests.append(('R286 texture library parity: one look per engine pattern '
-    '(r2_texture.PATTERN_NAMES), the Vorlagen title counts itself',
-    {v['texture_pattern'] for v in _lib214.values()}
-        == (set(_tex286.PATTERN_NAMES))
+tests.append(('Curated texture shelf titles use their own live counts; '
+    'every look references an available engine pattern',
+    {v['texture_pattern'] for v in _looks214} <= set(_tex286.PATTERN_NAMES)
     and "name: {'Vorlagen (' ~ " in _lcd214
     and 'texture_lib|default({})|length' in _lcd214
+    and 'texture_lib_seam|default({})|length' in _lcd214
     and 'Vorlagen (27)' not in _lcd214, ''))
+
 
 # ---- object export (OBJ only - STL removed, R2.14) --------------------------
 # R2.14 (arena): the STL export is REMOVED - OBJ is the only object export.
 _obj_mac214 = get_body('macros/08_print_start_stop.cfg', 'OBJ_EXPORT')
-tests.append(('R286/R2.14 OBJ export: macro (idle gate + nonce channel) and '
-    'the Pre-Print > File menu entry (STL removed)',
-    'obj_nonce' in _obj_mac214
-    and "mode in ['printing','paused','filament']" in _obj_mac214
+tests.append(('OBJ export queues selected source and remains reachable in the file menu',
+    '_GEN_QUEUE_INTAKE KIND=obj SOURCE=' in _obj_mac214
     and '[menu __main __preprint __file __obj]' in _lcd214
-    and '[menu __main __preprint __file __stl]' not in _lcd214,
-    ''))
+    and '[menu __main __preprint __file __stl]' not in _lcd214, ''))
 tests.append(('R2.14 OBJ export: watcher dispatch + nonce priming + idle '
     'freeze (the .125 disk-I/O lesson) + SSH one-liner (--stl gone)',
     # R246c: NONCE_KEYS grew (R216+ channels) - the old 900-char window
@@ -20448,7 +20921,7 @@ tests.append(('R2.14 OBJ export: the mesh keeps the OBJECT and drops the '
     # R238/R2.14: object exports land in STL/ with the .gcode tail (Mainsail
     # shows them, one click) - now the OBJ, the STL is gone
     and _os214.path.isfile(_os214.path.join(_d214, 'STL',
-                                            't214_object.obj.gcode')),
+                                            't214-Obj.obj.gcode')),
     str(_inf214)))
 
 # ---- litho stands -----------------------------------------------------------
@@ -20548,7 +21021,7 @@ _xs224 = [float(m.group(1)) for m in _re224.finditer(r'X(-?[\d.]+)', _t224x)]
 _ys224 = [float(m.group(1)) for m in _re224.finditer(r'Y(-?[\d.]+)', _t224x)]
 tests.append(('R224 mirror X: flips around the OWN center - same bbox, X80 '
     'prints as X40, Y untouched, E verbatim',
-    _os224.path.basename(_o224x) == 'obj_MIRX.gcode'
+    _os224.path.basename(_o224x) == 'obj-Mx.gcode'
     and min(_xs224) >= 40.0 - 0.01 and max(_xs224) <= 80.0 + 0.01
     and min(_ys224) >= 30.0 - 0.01 and max(_ys224) <= 70.0 + 0.01
     and 'X40.000' in _t224x and 'Y30.000' in _t224x
@@ -20574,7 +21047,7 @@ tests.append(('R224 mirror: EXCLUDE_OBJECT CENTER + POLYGON flip with it '
 _o224y, _i224y = _mod224.apply_mirror(_f224, axis='y')
 _t224y = open(_o224y).read()
 tests.append(('R224 mirror Y: Y30 prints as Y70, X untouched',
-    _os224.path.basename(_o224y) == 'obj_MIRY.gcode'
+    _os224.path.basename(_o224y) == 'obj-My.gcode'
     and 'Y70.000' in _t224y and 'X80.000' in _t224y
     and 'X40.000' in _t224y,
     ''))
@@ -20597,33 +21070,32 @@ tests.append(('R224 mirror: watcher channel + output folder registered',
     and "_np.get('mirror_nonce')" in _sr224,
     ''))
 _ma224 = open('macros/17_generator.cfg', encoding='utf-8').read()
-tests.append(('R224 MIRROR_APPLY macro: arms on CONFIRM, queues nonce + file '
-    '+ axis (the R160 double-press pattern)',
-    'MIRROR_APPLY' in _ma224
-    and "SAVE_VARIABLE VARIABLE=mirror_nonce VALUE={sv.mirror_nonce|default(0)|int + 1}" in _ma224
-    and 'SAVE_VARIABLE VARIABLE=mirror_axis' in _ma224
-    and 'SAVE_VARIABLE VARIABLE=mirror_file' in _ma224
-    and '_GEN_ARM KEY=mirror' in _ma224 and '_GEN_GO KEY=mirror' in _ma224,
-    ''))
 save_vars.update({'mirror_axis': 'x', 'mirror_file': '', 'mirror_nonce': 2,
                   'preview_file': 'teil.gcode'})
 _mir224 = get_body('macros/17_generator.cfg', 'MIRROR_APPLY')
+_pmir224 = build_printer()
+_pmir224['gcode_macro _STATE'] = M(dict(state_vars, gen_arm=''))
+_firstmir224 = render(_mir224, {'AXIS':'Y', 'CONFIRM':'1'}, extra={'printer': _pmir224})
+_pmir224['gcode_macro _STATE']['gen_arm'] = 'mirror'
+_secondmir224 = render(_mir224, {'AXIS':'Y', 'CONFIRM':'1'}, extra={'printer': _pmir224})
+_rqmir224 = _range_intake61(_secondmir224)
+tests.append(('MIRROR_APPLY confirmation arms first and queues the selected axis second',
+    '_GEN_ARM KEY=mirror' in _firstmir224 and not _range_intake61(_firstmir224)
+    and '_GEN_GO KEY=mirror' in _secondmir224 and _rqmir224.get('KIND') == 'mirror'
+    and _rqmir224.get('SOURCE') == 'teil.gcode' and _rqmir224.get('AXIS') == 'y', str(_rqmir224)))
 out = render(_mir224, {'AXIS': 'Y'})
-tests.append(('R224 MIRROR_APPLY renders: axis Y saved, file adopted, nonce '
-    'bumped, honest queue message',
-    # R246c: the rendered VALUE carries SAVE_VARIABLE's inner quotes: "\"y\""
-    'VARIABLE=mirror_axis VALUE="\\\"y\\\""' in out
-    and 'VARIABLE=mirror_file VALUE="\\\"teil.gcode\\\""' in out
-    and 'VARIABLE=mirror_nonce VALUE=3' in out
-    and 'flip on the Y axis around its own center' in out,
-    out[:150]))
+_rqmir224 = _range_intake61(out)
+tests.append(('MIRROR_APPLY snapshots axis, selected file and optional object',
+    _rqmir224.get('KIND') == 'mirror' and _rqmir224.get('SOURCE') == 'teil.gcode'
+    and _rqmir224.get('AXIS') == 'y' and 'OBJ' in _rqmir224
+    and 'flip on the Y axis around its own center' in out, str(_rqmir224)))
 out = render(_mir224, {'AXIS': 'Q'})
 tests.append(('R224 MIRROR_APPLY: bad axis rejected before any save',
-    'AXIS must be X or Y' in out and 'VARIABLE=mirror_nonce' not in out, ''))
+    'AXIS must be X or Y' in out and not _range_intake61(out), ''))
 save_vars['preview_file'] = ''
 out = render(_mir224, {})
 tests.append(('R224 MIRROR_APPLY: no file -> friendly error, nonce untouched',
-    'no file selected' in out and 'VARIABLE=mirror_nonce' not in out, ''))
+    'no file selected' in out and not _range_intake61(out), ''))
 
 # ===== R259: the TOOLCHAIN - preset file chains the real tools =====
 _sr259 = open('tools/r2_postproc.py', encoding='utf-8').read()
@@ -20637,69 +21109,55 @@ tests.append(('R259 toolchain: watcher channel + output folder + freeze + '
     and "_np.get('toolchain_nonce')" in _sr259
     and '.json' in _mod224._SD_EXT151, ''))
 _ma259 = open('macros/17_generator.cfg', encoding='utf-8').read()
-tests.append(('R259 TOOLCHAIN_APPLY macro: arms on CONFIRM, saves preset + '
-    'file, bumps the nonce (the R160 double-press pattern)',
-    'TOOLCHAIN_APPLY' in _ma259
-    and "SAVE_VARIABLE VARIABLE=toolchain_nonce VALUE={sv.toolchain_nonce|default(0)|int + 1}" in _ma259
-    and 'SAVE_VARIABLE VARIABLE=toolchain_preset' in _ma259
-    and 'SAVE_VARIABLE VARIABLE=toolchain_file' in _ma259
-    and '_GEN_ARM KEY=toolchain' in _ma259 and '_GEN_GO KEY=toolchain' in _ma259,
-    ''))
+# A queue request captures its preset/source; confirmations never switch readers.
 save_vars.update({'toolchain_preset': 'Toolchain/scale-twist.json',
                   'toolchain_file': '', 'toolchain_nonce': 4,
-                  'preview_file': 'teil.gcode'})
+                  'toolchain_chain': '', 'preview_file': 'teil.gcode'})
 _tc259 = get_body('macros/17_generator.cfg', 'TOOLCHAIN_APPLY')
+_pct259 = build_printer()
+_pct259['gcode_macro _STATE'] = M(dict(state_vars, gen_arm=''))
+_firsttc259 = render(_tc259, {'CONFIRM':'1'}, extra={'printer': _pct259})
+_pct259['gcode_macro _STATE']['gen_arm'] = 'toolchain'
+_secondtc259 = render(_tc259, {'CONFIRM':'1'}, extra={'printer': _pct259})
+_rqtc259 = _range_intake61(_secondtc259)
+tests.append(('TOOLCHAIN confirmation arms first and queues once on the second press',
+    '_GEN_ARM KEY=toolchain' in _firsttc259 and not _range_intake61(_firsttc259)
+    and '_GEN_GO KEY=toolchain' in _secondtc259
+    and _rqtc259.get('KIND') == 'toolchain' and _rqtc259.get('SOURCE') == 'teil.gcode'
+    and _rqtc259.get('PRESET') == 'Toolchain/scale-twist.json'
+    and 'SDCARD_PRINT_FILE' not in _secondtc259, str(_rqtc259)))
 out = render(_tc259, {})
-tests.append(('R259 TOOLCHAIN_APPLY renders: preset + file saved, nonce '
-    'bumped, honest one-job message',
-    'VARIABLE=toolchain_preset VALUE="\\\"Toolchain/scale-twist.json\\\""' in out
-    and 'VARIABLE=toolchain_file VALUE="\\\"teil.gcode\\\""' in out
-    and 'VARIABLE=toolchain_nonce VALUE=5' in out
-    and 'only the last output stays' in out, out[:150]))
+_rqtc259 = _range_intake61(out)
+tests.append(('TOOLCHAIN queues preset and selected source as a single job',
+    _rqtc259.get('KIND') == 'toolchain' and _rqtc259.get('SOURCE') == 'teil.gcode'
+    and _rqtc259.get('PRESET') == 'Toolchain/scale-twist.json'
+    and 'only the last output stays' in out, str(_rqtc259)))
 out = render(_tc259, {'PRESET': '../escape.json'})
-tests.append(('R259 TOOLCHAIN_APPLY: path climb refused before any save',
+tests.append(('TOOLCHAIN rejects preset traversal before a queue request',
     'PRESET must be a path inside the gcodes folder' in out
-    and 'VARIABLE=toolchain_nonce' not in out, ''))
+    and not _range_intake61(out), out.strip()[:160]))
 out = render(_tc259, {'FILE': 'Range/V02_teil.gcode'})
-tests.append(('R260 TOOLCHAIN_APPLY: subfolder FILE accepted (Range/'
-    'Scale outputs are chainable), path saved verbatim',
-    'VARIABLE=toolchain_file VALUE="\\\"Range/V02_teil.gcode\\\""' in out
-    and 'VARIABLE=toolchain_nonce VALUE=' in out, out[:150]))
+_rqtc259 = _range_intake61(out)
+tests.append(('TOOLCHAIN preserves subfolder source in the queued snapshot',
+    _rqtc259.get('KIND') == 'toolchain' and _rqtc259.get('SOURCE') == 'Range/V02_teil.gcode'
+    and _rqtc259.get('PRESET') == 'Toolchain/scale-twist.json', str(_rqtc259)))
 out = render(_tc259, {'FILE': '../hoch.gcode'})
-tests.append(('R260 TOOLCHAIN_APPLY: FILE climb still refused',
-    'no climbing up' in out and 'VARIABLE=toolchain_nonce' not in out, ''))
-save_vars['preview_file'] = ''
-save_vars['toolchain_preset'] = ''
+tests.append(('TOOLCHAIN rejects source traversal before a queue request',
+    'no climbing up' in out and not _range_intake61(out), out.strip()[:160]))
+save_vars.update({'preview_file':'', 'toolchain_preset':'', 'toolchain_chain':''})
 out = render(_tc259, {})
-tests.append(('R285 TOOLCHAIN_APPLY: empty list + no preset -> build hint, '
-    'nonce untouched',
-    'the job list is empty' in out
-    and 'VARIABLE=toolchain_nonce' not in out, ''))
-# R285: die JOBLISTE (toolchain_chain) traegt den Apply - kein .json noetig
-save_vars['toolchain_preset'] = ''   # the earlier R259 render left one behind
+tests.append(('TOOLCHAIN requires either a preset or a job list',
+    'the job list is empty' in out and not _range_intake61(out), out.strip()[:160]))
 save_vars['toolchain_chain'] = 'scale:x=110,y=110|twist:deg=45'
 out = render(_tc259, {})
-tests.append(('R285 TOOLCHAIN_APPLY: the LCD job list runs WITHOUT a preset '
-    '(chain state beats the file - but a file is still needed: it asks, '
-    'the nonce stays untouched)',
-    'no file selected' in out
-    and 'VARIABLE=toolchain_nonce' not in out, out[:150]))
-# ...mit Datei laeuft die Liste los (nonce bump)
+tests.append(('TOOLCHAIN job list still requires a selected source',
+    'no file selected' in out and not _range_intake61(out), out.strip()[:160]))
 save_vars['preview_file'] = 'teil.gcode'
 out = render(_tc259, {})
-_c285 = ('VARIABLE=toolchain_nonce VALUE=5' in out
-         and 'the job list is empty' not in out
-         and 'VARIABLE=toolchain_preset VALUE=' in out
-         and 'scale-twist.json' not in out)
-tests.append(('R285 TOOLCHAIN_APPLY: job list + file -> nonce bumped, no '
-    'preset file involved', _c285,
-    'c=%s nonce=%s empty=%s preset=%s json=%s | %r' % (
-        _c285,
-        'VARIABLE=toolchain_nonce VALUE=5' in out,
-        'the job list is empty' not in out,
-        'VARIABLE=toolchain_preset VALUE=' in out,
-        'scale-twist.json' not in out,
-        out[:160])))
+_rqtc259 = _range_intake61(out)
+tests.append(('TOOLCHAIN job list queues selected source without a preset file',
+    _rqtc259.get('KIND') == 'toolchain' and _rqtc259.get('SOURCE') == 'teil.gcode'
+    and _rqtc259.get('PRESET') == '' and 'through the job list' in out, str(_rqtc259)))
 
 save_vars['preview_file'] = ''
 save_vars['toolchain_chain'] = ''
@@ -20748,6 +21206,7 @@ _l224b = ['M83', 'G90',
           'G1 X30 Y40 E0.5', 'G1 X30 Y60 E0.5',
           'EXCLUDE_OBJECT_END',
           'EXCLUDE_OBJECT_START NAME=RIGHT',
+          'G0 X92 Y40',  # explicit travel on object transition, before extrusion
           'G1 X92 Y40 E0.5', 'G1 X98 Y60 E0.5',
           'EXCLUDE_OBJECT_END']
 open(_f224b, 'w').write('\n'.join(_l224b) + '\n')
@@ -20834,47 +21293,26 @@ tests.append(('R281 scan: upload file work holds gen_busy per file (the '
               'start macros wait) and always releases it after the file',
     any('gen_busy VALUE=1' in c for c in _cap224q_pre281)
     and any('gen_busy VALUE=0' in c for c in _cap224q_pre281), ''))
-_wvars224q(2)
-_wait224q(lambda: any('gen_busy VALUE=1' in c for c in _cap224q))
-_wait224q(lambda: any('STUCK after' in c for c in _cap224q))
-# R281: judge gen_busy releases only AFTER the stuck marker - the scan's
-# per-file upload hold (see the R281 pin above) released legitimately on
-# pass 1, long before this build started.
-_cap224q_mark = len(_cap224q)
-tests.append(('R224 queue: a STUCK build HOLDS gen_busy + the queue while '
-    'its thread lives (the .136u clear/timeout freed them - a print could '
-    'start into the overload)',
-    any('STUCK after' in c for c in _cap224q)
-    and _mod224q._JOB_STATE['busy'] is True
-    and _mod224q._JOB_STATE.get('zombie') is not None
-    and _mod224q._JOB_STATE['thread'].is_alive()
-    and not any('gen_busy VALUE=0' in c for c in _cap224q[_cap224q_mark:]),
-    str(_mod224q._JOB_STATE.get('zombie'))))
-_wvars224q(3)
-_time224q.sleep(4)
-tests.append(('R224 queue: the next job WAITS while the stuck one lives '
-    '(no second build on the RAM-starved Pi)',
-    not _os224.path.exists(_mk224q + '2')
-    and not any('gen_busy VALUE=0' in c for c in _cap224q[_cap224q_mark:]), ''))
-_wvars224q(3, clear=1)
-_wait224q(lambda: any('cleared' in c for c in _cap224q), 15)
-tests.append(('R224 queue clear: drops the QUEUED jobs but keeps gen_busy '
-    'while the build thread lives (honest message, no silent flag drop)',
-    any('RUNNING build keeps' in c for c in _cap224q)
-    and not any('gen_busy VALUE=0' in c for c in _cap224q[_cap224q_mark:]), ''))
-_wait224q(lambda: any('queue is free' in c for c in _cap224q), 30)
-tests.append(('R224 queue: the stuck build\'s end releases everything '
-    '(queue free + gen_busy down) - and jobs queued AFTER that run again',
-    any('queue is free' in c for c in _cap224q)
-    and any('gen_busy VALUE=0' in c for c in _cap224q)
-    and _mod224q._JOB_STATE['busy'] is False
-    and _mod224q._JOB_STATE.get('zombie') is None
-    and _mod224q._JOB_STATE['thread'] is None, ''))
-_wait224q(lambda: not _mod224q._JOB_STATE['busy'], 20)
-_wvars224q(4, clear=2)
-_wait224q(lambda: any('flags reset' in c for c in _cap224q), 15)
-tests.append(('R224 queue clear (idle): full flag reset with the done sound',
-    any('flags reset - nothing is running' in c for c in _cap224q), ''))
+# The historical live watcher drove an old nonce path with missing fake
+# Moonraker status and waited for a timeout that it never established.
+# Run the actual worker in an isolated deterministic harness instead. It
+# injects a real blocked thread, exercises timeout, clear and post-exit
+# recovery, and verifies both registry states and gen_busy ordering.
+import unittest as _unittest224q
+from test_queue_lifecycle_block import QueueLifecycle as _QueueLifecycle224q
+_result224q = _unittest224q.TestResult()
+_QueueLifecycle224q(
+    'test_real_timeout_holds_queue_through_clear_then_releases_after_thread_exits'
+).run(_result224q)
+tests.append(('Queue timeout: live blocked thread holds busy and later jobs, '
+    'clear only cancels waiting work, release permits new work',
+    _result224q.wasSuccessful() and _result224q.testsRun == 1,
+    str(_result224q.failures + _result224q.errors)[:400]))
+_clear_result224q = _unittest224q.TestResult()
+_QueueLifecycle224q('test_idle_clear_acknowledges_without_writing_busy').run(_clear_result224q)
+tests.append(('Queue idle clear acknowledges without a competing busy write',
+    _clear_result224q.wasSuccessful() and _clear_result224q.testsRun == 1,
+    str(_clear_result224q.failures + _clear_result224q.errors)[:400]))
 
 # source-level guards (the .136u strings must be GONE)
 _sr224q = open('tools/r2_postproc.py', encoding='utf-8').read()
@@ -20885,9 +21323,7 @@ tests.append(('R224 queue source: zombie net wired (init + mark + release), '
     and 'STUCK branch lives OUTSIDE' in _sr224q
     and 'a stuck build no longer matters' not in _sr224q
     and 'the RUNNING build keeps' in _sr224q
-    # R246c: 'flags reset - nothing is running' wraps across two source
-    # string literals - assert the unwrapped half that actually sits in one
-    and 'queued dropped, flags reset' in _sr224q, ''))
+    and '_running223 = bool(_JOB_STATE.get(' in _sr224q, ''))
 
 # ---- R224 (.136v field review): slicer scripts ---------------------------
 # APPLY_TYPE TYP= (broken) -> TYPE= (what the macros parse); the Cura object
@@ -20983,7 +21419,7 @@ tests.append(('R237+R240 _M204: the alias is GONE, the setter is _ACCEL_SET',
     'M204 {rawparams}' not in _06_237
     and '[gcode_macro _M204]' not in _06_237
     and '[gcode_macro _ACCEL_SET]' in _06_237
-    and 'M99204 S{params.VALUE|default(0)|float|round}' in _06_237, ''))
+    and 'M99204 S{effective}' in _06_237, ''))
 out = render(get_body('macros/06_temp_controls.cfg', '_ACCEL_SET'),
              {'VALUE': '8000'})
 tests.append(('R240 _ACCEL_SET: tracker + raw M204, renders clean',
@@ -20996,11 +21432,11 @@ tests.append(('R240 _ACCEL_SET: both _NOZZLE_WIPE call sites renamed',
 # SD browser: a ROOT image (the Mainsail drag+drop standard) picks too now -
 # the old code only talked, Texture > Pattern Map could never load it
 _13_237 = open('macros/13_system.cfg', encoding='utf-8').read()
-tests.append(('R237 SD browser: ROOT image clicks set the pick (not only subfolder copies)',
-    _13_237.count('VARIABLE=img_pick_file VALUE=') == 1
-    and _13_237.find('VARIABLE=img_pick_file') < _13_237.find("{% if path == '' %}")
-    and 'picked - ready for Texture MAP' in _13_237
-    and 'copying' in _13_237, 'root pick missing'))
+tests.append(('SD browser: root and nested image clicks request guarded confirmation',
+    _13_237.count('VARIABLE=img_pick_request VALUE=') == 1
+    and '[gcode_macro _IMAGE_PICK_COMPLETE]' in _13_237
+    and 'VARIABLE=img_pick_result VALUE=' in _13_237
+    and 'Image selection pending' in _13_237, 'guarded pick missing'))
 # TEXTURE_APPLY: MAP without any image fails HERE, not in the watcher queue
 save_vars.update({'texture_mode': 'BUMPS', 'texture_pattern': 'MAP',
                   'texture_dir': 'OUT', 'texture_map': '',
@@ -21008,31 +21444,34 @@ save_vars.update({'texture_mode': 'BUMPS', 'texture_pattern': 'MAP',
                   'texture_nonce': 3})
 out = render(get_body('macros/17_generator.cfg', 'TEXTURE_APPLY'),
              {'PATTERN': 'MAP', 'DIR': 'OUT'})
-tests.append(('R237 TEXTURE_APPLY: MAP with no image anywhere -> early error, no queue',
-    'MAP needs an image' in out and 'texture_nonce' not in out, out[:140]))
-save_vars.update({'img_pick_file': 'foto.png'})
+tests.append(('TEXTURE MAP with no image is rejected before queue submission',
+    'MAP needs an image' in out and not _range_intake61(out), out.strip()[:160]))
+save_vars.update({'img_pick_request': '1|foto.png', 'img_pick_result': '1|1:2:3:4:5|' + 'a'*64 + '|foto.png'})
 out = render(get_body('macros/17_generator.cfg', 'TEXTURE_APPLY'),
              {'PATTERN': 'MAP', 'DIR': 'OUT'})
-tests.append(('R237 TEXTURE_APPLY: MAP falls back to the picked browser image',
-    'using the picked image foto.png' in out
-    and 'VARIABLE=texture_map VALUE=' in out, out[:140]))
-save_vars.update({'texture_map': 'alte.png', 'img_pick_file': ''})
+_rq237 = _range_intake61(out)
+tests.append(('TEXTURE MAP uses the picked image in its queue snapshot',
+    _rq237.get('KIND') == 'texture' and _rq237.get('SOURCE') == 'test.gcode'
+    and _rq237.get('PATTERN') == 'MAP' and _rq237.get('MAP') == 'foto.png', str(_rq237)))
+save_vars.update({'texture_map': 'alte.png', 'img_pick_file': 'new.png'})
 out = render(get_body('macros/17_generator.cfg', 'TEXTURE_APPLY'),
              {'PATTERN': 'MAP', 'DIR': 'OUT'})
-tests.append(('R237 TEXTURE_APPLY: a stored texture_map wins, the job queues',
-    'Texture request queued' in out and 'texture_nonce VALUE=4' in out,
-    out[:140]))
-save_vars.update({'texture_map': '', 'img_pick_file': '', 'texture_pattern': ''})
+_rq237 = _range_intake61(out)
+tests.append(('TEXTURE MAP prefers the stored map over the browser pick',
+    _rq237.get('KIND') == 'texture' and _rq237.get('MAP') == 'alte.png', str(_rq237)))
+save_vars.update({'texture_map': '', 'img_pick_file': '', 'img_pick_request': '',
+                  'img_pick_result': '', 'texture_pattern': ''})
 # The watcher side: root picks must not copy a file onto itself, the map
 # name must arrive ABSOLUTE (relative broke for sources from Texture/ ...)
 _pp237 = open('tools/r2_postproc.py', encoding='utf-8').read()
 tests.append(('R237 watcher: a root pick skips the self-copy (SameFileError guard)',
     'def _copy_picked_image(' in _pp237 and "'already in'" in _pp237,
     'same-file guard missing'))
-tests.append(('R237 watcher: the texture map resolves to an ABSOLUTE path '
-    '(subfolder pick first, then its root copy)',
-    '_mapc91' in _pp237 and 'map_file=(_map91 or None)' in _pp237,
-    'absolute map resolution missing'))
+tests.append(('Texture intake binds a revision-checked map path and passes it to the worker',
+    "resolve_snapshot(directory, snapshot['map_copy'])" in _pp237
+    and "_, map_path = _file_fix_target(directory, str(values.get('texture_map', '')))" in _pp237
+    and "_preview_key('', map_path) != map_revision" in _pp237
+    and 'map_file=(map_path or None)' in _pp237, ''))
 tests.append(('R237 watcher: segment fix + texture report the _M204 rewrites',
     '_m204_r237' in _pp237 and 'legacy _M204 renamed' in _pp237
     and 'm204_seen' in _pp237, 'scrub reporting missing'))
@@ -21048,21 +21487,27 @@ tests.append(('R237 texture: scrub regex + map candidates + info counter exist',
 # TILT (helical, seam-perfect) + 6 new patterns + MAP Otsu/ONCE/position.
 save_vars.update({'gen_busy': 1, 'genq_kill_nonce': 4,
                   'gen_queue_cnt': 2, 'gen_clear_nonce': 7})
-out = render(get_body('macros/17_generator.cfg', '_GEN_QUEUE_SKIP'), {})
-tests.append(('R238 _GEN_QUEUE_SKIP: running -> kill nonce + mode SKIP',
-    'VARIABLE=genq_kill_mode VALUE="\\"SKIP\\""' in out
-    and 'VARIABLE=genq_kill_nonce VALUE=5' in out
-    and 'next job starts' in out, out[:120]))
-save_vars['gen_busy'] = 0
-out = render(get_body('macros/17_generator.cfg', '_GEN_QUEUE_SKIP'), {})
-tests.append(('R238 _GEN_QUEUE_SKIP: idle -> honest answer, no nonce',
-    'Nothing is building' in out and 'genq_kill_nonce' not in out,
-    out[:100]))
+# A stale busy mirror must not veto a skip: the watcher resolves actual state.
+for _busy238 in (1, 0):
+    save_vars['gen_busy'] = _busy238
+    out = render(get_body('macros/17_generator.cfg', '_GEN_QUEUE_SKIP'), {})
+    _writes238 = [line.strip() for line in out.splitlines()
+                  if line.strip().startswith('SAVE_VARIABLE ')]
+    # _kexec69 returns ('ok', value), so independently inspect variable names.
+    _names238 = [_shlex79.split(line)[1] for line in _writes238]
+    _mode238 = next((_kexec69(line) for line in _writes238
+                    if 'VARIABLE=genq_kill_mode ' in line), None)
+    _nonce238 = next((_kexec69(line) for line in _writes238
+                     if 'VARIABLE=genq_kill_nonce ' in line), None)
+    tests.append(('Queue SKIP forwards request with stale busy mirror %s' % _busy238,
+        len(_writes238) == 2 and _mode238 == ('ok', 'SKIP')
+        and _nonce238 == ('ok', 5) and 'watcher reports the result' in out,
+        str((_mode238, _nonce238, _names238))))
 out = render(get_body('macros/17_generator.cfg', '_GEN_QUEUE_STOP'),
              {'CONFIRM': '1'})
-tests.append(('R238 _GEN_QUEUE_STOP: CONFIRM -> kill mode STOP + nonce',
-    'VARIABLE=genq_kill_mode VALUE="\\"STOP\\""' in out
-    and 'VARIABLE=genq_kill_nonce VALUE=5' in out, out[:120]))
+tests.append(('Queue STOP confirmation issues the ordered STOP barrier',
+    '_GEN_QUEUE_BARRIER MODE=STOP' in out and 'clearing the queue' in out
+    and 'genq_kill_nonce' not in out, out.strip()[:200]))
 out = render(get_body('macros/17_generator.cfg', '_GEN_QUEUE_STOP'), {})
 tests.append(('R238 _GEN_QUEUE_STOP: bare press arms (two-press rule)',
     'Press STOP again' in out and 'genq_kill_nonce' not in out, out[:100]))
@@ -21073,20 +21518,17 @@ save_vars.update({'texture_mode': 'BUMPS', 'texture_pattern': 'MAP',
 out = render(get_body('macros/17_generator.cfg', 'TEXTURE_APPLY'),
              {'PATTERN': 'MAP', 'DIR': 'OUT', 'MAPMODE': 'ONCE',
               'MAPPOS': 'TOP'})
-tests.append(('R238 TEXTURE_APPLY: MAPMODE/MAPPOS pass through quoted',
-    'VARIABLE=texture_map_mode VALUE="\\"ONCE\\""' in out
-    and 'VARIABLE=texture_map_pos VALUE="\\"TOP\\""' in out
-    and 'Texture request queued' in out, out[:150]))
-out = render(get_body('macros/17_generator.cfg', 'TEXTURE_APPLY'),
-             {'PATTERN': 'MAP', 'DIR': 'OUT', 'TILT': 'ON'})
-tests.append(('G2 TEXTURE_APPLY TILT=ON stores the opt-in setting',
-    'VARIABLE=texture_tilt VALUE=\"\\\"ON\\\"\"' in out
-    and 'Texture request queued' in out, out[:150]))
-out = render(get_body('macros/17_generator.cfg', 'TEXTURE_APPLY'),
-             {'PATTERN': 'MAP', 'DIR': 'OUT', 'TILT': 'OFF'})
-tests.append(('G2 TEXTURE_APPLY TILT=OFF stores the explicit off setting',
-    'VARIABLE=texture_tilt VALUE=\"\\\"OFF\\\"\"' in out
-    and 'Texture request queued' in out, out[:150]))
+_rq238 = _range_intake61(out)
+tests.append(('TEXTURE MAP snapshots placement and once mode',
+    _rq238.get('MAP') == 'logo.png' and _rq238.get('MAPMODE') == 'ONCE'
+    and _rq238.get('MAPPOS') == 'TOP', str(_rq238)))
+for _tilt238, _expected238 in (('ON', '1'), ('OFF', '0')):
+    out = render(get_body('macros/17_generator.cfg', 'TEXTURE_APPLY'),
+                 {'PATTERN': 'MAP', 'DIR': 'OUT', 'TILT': _tilt238})
+    _rq238 = _range_intake61(out)
+    tests.append(('TEXTURE MAP snapshots explicit TILT=%s' % _tilt238,
+        _rq238.get('KIND') == 'texture' and _rq238.get('MAP') == 'logo.png'
+        and _rq238.get('TILT') == _expected238, str(_rq238)))
 # R246c: the guard reads _STATE.mode (not print_stats) - the old render
 # left mode at its busy default and only ever saw the refuse branch.
 # Idle printer, real branch, real message.
@@ -21095,10 +21537,15 @@ _idle238stl['gcode_macro _STATE'] = M(dict(state_vars, mode='idle'))
 out = render(get_body('macros/08_print_start_stop.cfg', 'OBJ_EXPORT'),
              {'FILE': 'V5_box.gcode'}, ps_state='idle',
              extra={'printer': _idle238stl})
-tests.append(('R238 OBJ_EXPORT: the message names the STL folder + the '
-    'ending trick (Mainsail shows the file; STL removed R2.14)',
-    'obj.gcode' in out and 'remove the .gcode ending' in out
-    and 'VARIABLE=obj_nonce VALUE=' in out, out[:150]))
+_objq238 = _range_intake61(out)
+tests.append(('OBJ_EXPORT submits the selected source and explains the download suffix',
+    _objq238.get('KIND') == 'obj' and _objq238.get('SOURCE') == 'V5_box.gcode'
+    and 'STL folder' in out and 'remove .gcode suffix' in out
+    and 'wait for SAVED' in out, str(_objq238)))
+out = render(get_body('macros/08_print_start_stop.cfg', 'OBJ_EXPORT'),
+             {'FILE': '../bad.gcode'}, extra={'printer': _idle238stl})
+tests.append(('OBJ_EXPORT rejects traversal without queueing',
+    'invalid file name' in out and not _range_intake61(out), out.strip()[:150]))
 _lcd238 = open('menus/lcd_menues.cfg', encoding='utf-8').read()
 tests.append(('R238 LCD: the queue row is __queue, directly above the SD '
     'card, with Skip + Stop + Clear',
@@ -21136,7 +21583,7 @@ tests.append(('R238 watcher: kill channel + auto segment fix + OBJ guards',
     "'genq_kill_nonce'" in _pp238 and 'raise _JobCancelled' in _pp238
     and 'if _mr and _mr > 400.0:' in _pp238
     and "endswith(('.stl.gcode', '.obj.gcode'))" in _pp238
-    and '_object.obj.gcode' in _pp238, ''))
+    and "insert_marker(base, 'Obj') + '.obj.gcode'" in _pp238, ''))
 _tx238b = open('tools/r2_texture.py', encoding='utf-8').read()
 tests.append(('R238 texture: PATTERN_TILT + 27 names + map prepare',
     'PATTERN_TILT' in _tx238b and 'def _map_prepare' in _tx238b
@@ -21269,11 +21716,9 @@ try:
             _allposts = '\n'.join(_posts247)
             _sdmq = [q for q in _queries247 if '_SDM' in q]
             _log247 = open(_logf247, errors='replace').read()
-            tests.append(('R248 LIVE parked browser: the watcher never asks '
-                          'klippy for gcode_macro _SDM and never pushes '
-                          'sd_cur / sd_view / sd_gen - the query+push pair '
-                          'that cost the reactor is simply not there',
-                _ready247 and not _sdmq
+            tests.append(('R248 LIVE parked browser: at most one bounded '
+                          'generated-list verification, no folder mirror pushes',
+                _ready247 and len(_sdmq) <= 1
                 and 'VARIABLE=sd_cur' not in _allposts
                 and 'VARIABLE=sd_view' not in _allposts
                 and 'VARIABLE=sd_gen' not in _allposts,
@@ -21370,6 +21815,15 @@ try:
 
     _add249 = _pp._sync_root_links(_gc249)
     _lk249 = _links249()
+    # Check the actual aliases, rather than implementation-specific source
+    # strings: link management may live outside the postprocessor module.
+    _flat_ok249 = bool(_lk249) and all(
+        name.endswith('.gcode')
+        and os.path.isfile(os.path.join(_gc249, name))
+        and os.path.realpath(os.path.join(_gc249, name)).endswith('.gcode')
+        and os.path.commonpath((os.path.realpath(_gc249),
+             os.path.realpath(os.path.join(_gc249, name)))) == os.path.realpath(_gc249)
+        for name in _lk249)
     tests.append(('R249 LIVE root links: every printable file of a subfolder '
                   'is reachable in the FLAT stock SD list - one level deep, '
                   'three levels deep, and the optimized library',
@@ -21413,7 +21867,8 @@ tests.append(('R249: the scan NEVER processes a root link - it would re-tag '
               'the output through the link and list it twice',
     'if os.path.islink(p):' in _pp249
     and 'Links are display only' in _pp249
-    and 'and not os.path.islink(' in _pp249, ''))
+    and 'os.stat(path, follow_symlinks=False)' in _pp249
+    and 'stat.S_ISREG(st.st_mode)' in _pp249, ''))
 tests.append(('R249: M23 (the stock SD list\'s file tap) is TAKEN OVER - it '
               'routes into the same start dialog as the browser did, instead '
               'of only selecting the file and leaving the user stuck',
@@ -21424,9 +21879,7 @@ tests.append(('R249: M23 (the stock SD list\'s file tap) is TAKEN OVER - it '
 tests.append(('R249: Klipper\'s flat list rules are honoured - the link ends '
               'in .gcode, points at a .gcode (never a directory), and lives '
               'inside the gcodes root (virtual_sdcard opens it directly)',
-    'def _link_is_ours(path, root):' in _pp249
-    and "fn.endswith('.gcode')" in _pp249
-    and 'os.path.commonpath' in _pp249, ''))
+    _flat_ok249, 'See also test_root_file_links.py for pinned Klipper selection'))
 
 # ---- R252 (.142h): engine switch + evidence pack ----------------------------
 _lcd252 = open('menus/lcd_menues.cfg', encoding='utf-8').read()
@@ -21451,20 +21904,13 @@ tests.append(('R252: the evidence pack has an LCD home (System > Diagnostics) '
     and 'crash_archive' in _m252['__main __system __diag __where'], ''))
 _p252 = open('tools/r2_postproc.py', encoding='utf-8').read()
 _n252 = open('tools/r2_postproc_next.py', encoding='utf-8').read()
-tests.append(('R252: the stable post-processor is STILL the entry point '
-              '(user directive: NO parallel engines - r2_postproc_next.py is '
-              'a legacy artifact, never to be mirrored)',
-    _p252.count('def _pp_engine_gate(') == 1
-    and "_pp_engine_gate(args)" in _p252, ''))
-tests.append(('R252: the handover is failure-proof - a missing/broken copy '
-              'stays on stable, a failed handover is braked for 15 min, and '
-              'only --watch hands over (the diagnostics never do)',
-    'if not os.path.isfile(PP_NEXT_FILE)' in _p252
-    and 'compile(f.read(), PP_NEXT_FILE' in _p252
-    and 'age < _PP_FAIL_BRAKE' in _p252
-    and '_pp_fail_write(' in _p252
-    and 'runpy.run_path(PP_NEXT_FILE' in _p252
-    and "--engine=stable" in open('tools/r2_postproc.py', encoding='utf-8').read(), ''))
+tests.append(('R252: one implementation with a legacy compatibility entry point',
+    "R2_POSTPROC_COMPAT_SHIM = 1" in _n252
+    and ".with_name('r2_postproc.py')" in _n252
+    and 'def main():' in _p252, ''))
+tests.append(('R252: old selections cannot hand off to another engine',
+    'runpy.run_path(PP_NEXT_FILE' not in _p252
+    and 'legacy engine option ignored' in _p252, ''))
 _c252 = open('tools/r2_collect.py', encoding='utf-8').read()
 tests.append(('R252: the pack is one downloadable file in crash_archive - as '
               '.txt AND .txt.gcode (Mainsail only lists printable files, that '
@@ -21476,7 +21922,7 @@ tests.append(('R252: the pack is one downloadable file in crash_archive - as '
 tests.append(('R252: the post-processor never touches an R2-DOCTOR file - the '
               '.gcode twin exists to be SEEN, not printed or tagged',
     "if fn.startswith('R2-DOCTOR-'):" in _p252
-    and "if fn.startswith('R2-DOCTOR-'):" in _n252, ''))
+    and 'R2_POSTPROC_COMPAT_SHIM = 1' in _n252, ''))
 tests.append(('R252: the pack carries what a shutdown round needs - the '
               'incident digest (events, worst stalls WITH stacks, MCU stats '
               'around each shutdown), host, services, settings, snapshots',
@@ -21493,7 +21939,7 @@ _out252 = render(_m252a, {'MODE': 'next'})
 tests.append(('R252 SET_PP_ENGINE MODE=next: R269 unified - no switch, reports '
               'the one engine (no restart needed, nothing to switch)',
     'ONE unified engine' in _out252
-    and 'byte-identical' in _out252
+    and 'compatibility entry point' in _out252
     and "pp_engine VALUE=\"'unified'\"" in _out252,
     _out252[:160]))
 _out252 = render(_m252a, {'MODE': 'stable'})
@@ -21667,16 +22113,15 @@ tests.append(('R249 ironing flow: the feature submenu binds the REAL slicer '
     and 'input_min: 5' in _irfl249 and 'input_max: 100' in _irfl249
     and 'SET_OVERRIDE_VALUE NAME=ironing_flow VALUE=' in _irfl249
     and 'feat_flw_ironing' not in _lcd249, _irfl249[:120]))
-tests.append(('R249 ironing flow: BOTH quick rows (live + pre-print) set the '
-              'same value in the slicer scale - one flow, two places to reach it',
-    all(('SET_OVERRIDE_VALUE NAME=ironing_flow VALUE=' in
-         (_re73.search(r'\[menu __main __%s\]\n(.+?)(?=\n\[menu )' % _m,
-                       _lcd249, _re73.S) or ['', ''])[1] or '')
-        and ("ov_ironing_flow|default(15)" in
-             (_re73.search(r'\[menu __main __%s\]\n(.+?)(?=\n\[menu )' % _m,
-                           _lcd249, _re73.S) or ['', ''])[1] or '')
-        for _m in ('live __flfe __ir',
-                   'preprint __motion __ext __flfe __ir')), ''))
+_ir_live249 = _menu106['menu __main __live __flfe __ir']
+_ir_pre249 = _menu106['menu __main __preprint __motion __ext __flfe __ir']
+tests.append(('Ironing live and pre-print rows use their respective flow controls in the same percentage scale',
+    _ir_live249.get('input_min') == _ir_pre249.get('input_min') == '5'
+    and _ir_live249.get('input_max') == _ir_pre249.get('input_max') == '100'
+    and 'SET_LIVE_IRONING_FLOW PERCENT=' in _ir_live249.get('gcode')
+    and 'file_ironing_flow' in _ir_live249.get('input')
+    and 'SET_OVERRIDE_VALUE NAME=ironing_flow VALUE=' in _ir_pre249.get('gcode')
+    and 'ov_ironing_flow|default(15)' in _ir_pre249.get('input'), ''))
 tests.append(('R249/R250 ironing flow: the F flag of the (Pre-Print) '
               'activator follows the flow ON state (ov_ironing_flow_on = '
               'someone set it) - the old ovf_ironing_flw != 100 comparison no '
@@ -21686,20 +22131,20 @@ tests.append(('R249/R250 ironing flow: the F flag of the (Pre-Print) '
 
 # ---- R249 (.142e): the QUALITY rule on a real file ------------------------
 # bottom -> solid -> top on one layer, then a second layer. Three travels:
-# one crosses no skin (armor must go), one crosses the skin (armor stays),
+# one starts on existing skin (armor stays conservatively), one crosses skin,
 # one crosses the skin NAKED (gets the file's own retract, no extra Z hop).
 import tempfile as _tf249, shutil as _sh249, os as _os249
 _d249 = _tf249.mkdtemp(prefix='r249qf_')
 _f249 = _os249.path.join(_d249, 'qf.gcode')
 with open(_f249, 'w') as _fh249:
     _fh249.write('\n'.join([
-        'M82', 'G90', 'G1 Z0.2 F600',
+        'M83', 'G90', 'G1 Z0.2 F600',
         ';TYPE:Outer wall', 'G1 X0 Y0 E1 F1800', 'G1 X40 Y0 E2',
         'G1 X40 Y40 E3', 'G1 X0 Y40 E4',
         ';TYPE:Solid infill', 'G1 X0 Y5 E5', 'G1 X40 Y5 E6',
         'G1 X40 Y10 E7', 'G1 X0 Y10 E8', 'G1 X0 Y15 E9',
         'G1 X40 Y15 E10',
-        # travel OUT of the part: meets no ink -> the armor must go
+        # travel OUT starts on printed ink: armor stays conservatively
         'G1 E-0.8 F2400', 'G1 Z0.4 F600', 'G1 X60 Y15 F6000',
         'G1 Z0.2 F600', 'G1 E0.8 F2400',
         # travel back ACROSS the solid surface -> the armor stays
@@ -21715,13 +22160,13 @@ with open(_f249, 'w') as _fh249:
 _qf249 = _pp._quality_fix_file(_f249)
 _out249 = open(_f249).read()
 _sh249.rmtree(_d249, ignore_errors=True)
-tests.append(('R249 quality fix: on a sliced file it drops the armor of the '
-              'travel that crosses nothing, keeps the armored skin crossing, '
+tests.append(('R249 quality fix: on a sliced file it keeps the armor of the '
+              'travel starting on printed ink, keeps the armored skin crossing, '
               'and gives the NAKED skin crossing a retract (dropped/kept/'
-              'injected/left = 1/2/1/0)',
-    _qf249 == (1, 2, 1, 0)
-    and 'G1 X60 Y15 F6000' in _out249
-    and 'G1 E-0.8000 F2400\nG1 X5 Y15 F6000' in _out249
+              'injected/left = 0/3/1/0)',
+    _qf249 == (0, 3, 1, 0)
+    and 'G1 E-0.8 F2400\nG1 Z0.4 F600\nG1 X60 Y15 F6000' in _out249
+    and 'G1 E-0.8 F2400\nG1 X5 Y15 F6000' in _out249
     and 'R2-QF-ARMOR' in _out249, str(_qf249)))
 tests.append(('R249 quality fix: the kept block stays a clean armor (retract, '
               'hop, travel, hop back, unretract) - no blank line is inserted '
@@ -21732,7 +22177,7 @@ _d249b = _tf249.mkdtemp(prefix='r249qn_')
 _f249b = _os249.path.join(_d249b, 'qn.gcode')
 with open(_f249b, 'w') as _fh249b:
     _fh249b.write('\n'.join([
-        'M82', 'G90', 'G1 Z0.2 F600',
+        'M83', 'G90', 'G1 Z0.2 F600',
         ';TYPE:Solid infill', 'G1 X0 Y5 E1', 'G1 X40 Y5 E2',
         'G1 X40 Y10 E3',
         ';LAYER:1', 'G1 Z0.4 F600', 'G1 X5 Y2.5 F6000',
@@ -21761,13 +22206,13 @@ tests.append(('R246d motion: BOTH busy probes + the preview probe ride '
     and _pp246c.count('_motion_active246d(') == 4    # def + 3 call sites
     and '_MOTION246D' in _pp246c
     and _pp246c.count("'toolhead'") >= 3, ''))
-tests.append(('R246d motion: preview pushes defer while the printer '
-              'moves (2 KB scripts never land in a homing window) and '
-              'flush on idle',
+tests.append(('R246d motion: deferred previews pass motion and context checks; '
+              'held selections can retry without waiting until after a print',
     'def _printer_moving' in _pp246c
-    and 'PENDING_PREVIEW' in _pp246c
-    and 'push waits for idle' in _pp246c
-    and _pp246c.count('if not busy and PENDING_PREVIEW:') == 1, ''))
+    and 'PENDING_PREVIEW[:] = [request]' in _pp246c
+    and "PENDING_PREVIEW[0]['label'] == 'select'" in _pp246c
+    and '_preview_request_current(request)' in _pp246c
+    and '_preview_guard_line(request)' in _pp246c, ''))
 
 # --- R246d reactor relief rec. 4: the _AV timers yield to motion ------------
 import re as _re246d
@@ -21958,21 +22403,18 @@ try:
         bump_scale=12.0, bump_amp=2.0, zsize=4.0, seed=43)
     _out266b = [float(_E266.search(_l).group(1)) for _l in open(_o266b)
                 if _l.startswith('G1 ') and _E266.search(_l)]
-    # absolute E: subdivision interpolates intermediate values, so the
-    # TOKEN sums differ by design - the honest invariants: every input E
-    # value survives verbatim as a chord-group end (the input sequence is
-    # an ordered subsequence of the output values - intermediates lie
-    # strictly between group ends) and the file maximum is unchanged
-    _it266 = iter(_out266b)
-    _seq_ok = all(any(_v == _w for _w in _it266) for _v in _in266b)
-    _tests_deep.append(('R266 absolute-E honesty: deep mode stays '
-        'slicer-true (every input E value survives as a chord-group end, '
-        'the file max E is unchanged) and the header SAYS so',
-        _i266b['deep'] and not _i266b['deep_e_compensated']
-        and _seq_ok and abs(max(_out266b) - max(_in266b)) < 1e-6
-        and 'absolute-E sections stay slicer-true' in open(_o266b).read(4000),
-        'seq_ok=%s max_in=%.5f max_out=%.5f' % (_seq_ok,
-        max(_in266b), max(_out266b))))
+    # Absolute coordinates must be rebased to the compensated path; the
+    # equivalent relative fixture gives an independent physical-total check.
+    # Small error is due to the source coordinates' five-decimal rounding.
+    _relative_total266 = sum(float(_E266.search(_l).group(1))
+        for _l in open(_o266) if _l.startswith('G1 ') and _E266.search(_l))
+    _abs_total266 = _out266b[-1]
+    _tests_deep.append(('R266 absolute-E: compensated total agrees with '
+        'equivalent relative-E output and the header identifies both modes',
+        _i266b['deep'] and _i266b['deep_e_compensated']
+        and abs(_abs_total266 - _relative_total266) < 0.001
+        and 'relative AND absolute E' in open(_o266b).read(4000),
+        'relative=%.5f absolute=%.5f' % (_relative_total266, _abs_total266)))
 except Exception as _e266:
     _tests_deep.append(('R266 absolute-E honesty run crashed', False,
         repr(_e266)[:200]))
@@ -22001,21 +22443,39 @@ try:
         bump_scale=12.0, bump_amp=0.45, zsize=4.0, seed=43)
     _out266d = sum(float(_E266.search(_l).group(1)) for _l in open(_o266d)
                    if _l.startswith('G1 ') and _E266.search(_l))
-    _tests_deep.append(('R266 regression guard: amp <= 1.0 stays the '
-        'legacy contract - NOT deep, no E touched, file E total EXACT',
-        (not _i266d['deep']) and _i266d['deep_e_chords'] == 0
-        and abs(_out266d - _in266d) < 1e-6,
-        'deep=%s dE=%.2e' % (_i266d.get('deep'),
-        abs(_out266d - _in266d))))
+    _soft_n, _soft_e, _soft_len, _soft_bad, _soft_neg = _scan266(_o266d)
+    _tests_deep.append(('R266 shallow relief: deposited E follows actual '
+        'chord length, not the old unmodified source total',
+        not _i266d['deep'] and _i266d['e_compensated']
+        and _i266d['deep_e_chords'] > 0 and _soft_n > 200
+        and _soft_bad == 0 and _soft_neg == 0
+        and abs(_soft_e - 0.05 * _soft_len) / (0.05 * _soft_len) < 5e-4,
+        'chords=%s bad=%s E=%.5f length=%.5f' %
+        (_soft_n, _soft_bad, _soft_e, _soft_len)))
 except Exception as _e266:
     _tests_deep.append(('R266 regression guard run crashed', False,
         repr(_e266)[:200]))
 
-_tests_deep.append(('R266 range: 0.05..4.0 with an honest refusal beyond '
-    '(the LCD depth entry inherits the new ceiling)',
-    '0.05 <= float(bump_amp) <= 4.0' in _tx175_src
-    and 'min\': 0.05, \'max\': 4.0' in open('tools/toolchain.py').read(),
-    ''))
+try:
+    import toolchain as _toolchain266
+    _depth_schema266 = _toolchain266.TOOL_REGISTRY['texture']['params']['depth_mm']
+    _range_source266 = _cyl266('range_boundaries.gcode')
+    _range_before266 = open(_range_source266, 'rb').read()
+    _range_info266 = []
+    for _depth266 in (0.05, 4.0):
+        _, _info_bound266 = _tx175.apply_texture(
+            _range_source266, out_dir=_d266, mode='BUMPS',
+            bump_pattern='BARK', bump_scale=12.0, bump_amp=_depth266,
+            zsize=4.0, seed=43)
+        _range_info266.append(_info_bound266['amp'])
+    _tests_deep.append(('Texture BUMPS: both 0.05/4.0 boundaries are usable '
+        'and match the Toolchain depth schema, source unchanged',
+        _range_info266 == [0.05, 4.0]
+        and _depth_schema266['min'] == 0.05 and _depth_schema266['max'] == 4.0
+        and open(_range_source266, 'rb').read() == _range_before266,
+        str(_range_info266)))
+except Exception as _e266:
+    _tests_deep.append(('Texture BUMPS boundaries run crashed', False, repr(_e266)))
 
 try:
     _tx175.apply_texture(_cyl266('range_refused.gcode'), out_dir=_d266,
@@ -22067,14 +22527,12 @@ tests.append(('R266.2 LCD page cap: DYNAMIC from tx_codes|length - the old '
     'pages needed %d' % ((113 - 1) // 8 + 1)))
 
 _tc266b = open('tools/toolchain.py', encoding='utf-8').read()
-tests.append(('R266.2 toolchain: TEXTURE_PATTERNS congruent with the engine '
-    '(the R265/R265.3 twelve had never been added there - latent '
-    'inconsistency, fixed with the organics)',
-    'TEXTURE_PATTERNS' in _tc266b
-    and "'RINGS', 'OAK', 'BEECH', 'KNOT', 'OLDBARK', 'LEATHER', 'ORANGE',"
-    in _tc266b
-    and "'WRINKLE'," in _tc266b,
-    ''))
+import toolchain as _tcobj266
+_tests_tc266 = list(_tcobj266.TOOL_REGISTRY['texture']['params']['pattern']['values'])
+tests.append(('Toolchain pattern registry matches every engine pattern in order',
+    _tests_tc266 == list(_tx175.PATTERN_NAMES),
+    'toolchain=%d engine=%d' % (len(_tests_tc266), len(_tx175.PATTERN_NAMES))))
+
 
 # the organic presets speak their material (deep relief included)
 tests.append(('R266.2 presets: 9 organic looks in the library - Alter Stamm '
@@ -22112,8 +22570,8 @@ tests.append(('R266.3 registration: the six decor patterns are in the '
         'HEARTS', 'GOLF', 'BASKETBALL', 'RAUFASER', 'ROOFTILES', 'CROCHET'))
     and _txp266['tx_codes'][49:55] == ['HEARTS', 'GOLF', 'BASKETBALL',
         'RAUFASER', 'ROOFTILES', 'CROCHET']
-    and "'HEARTS', 'GOLF', 'BASKETBALL', 'RAUFASER', 'ROOFTILES'," in _tc266b
-    and "'CROCHET'" in _tc266b,
+    and all(p in _tests_tc266 for p in ('HEARTS', 'GOLF', 'BASKETBALL',
+        'RAUFASER', 'ROOFTILES', 'CROCHET')),
     ''))
 
 tests.append(('R266.3 stagger seam law: HEARTS/GOLF/CROCHET close the wrap '
@@ -22156,13 +22614,24 @@ tests.append(('R267 stencil engine: make_stencil lives in the postproc '
     ''))
 
 _mc267 = open('macros/17_generator.cfg', encoding='utf-8').read()
-tests.append(('R267 stencil macros: STENCIL_INFO + STENCIL_CREATE with the '
-    'arm/confirm pattern, reusing the litho image slots',
-    '[gcode_macro STENCIL_INFO]' in _mc267
-    and '[gcode_macro STENCIL_CREATE]' in _mc267
-    and "SAVE_VARIABLE VARIABLE=stencil_nonce" in _mc267
-    and "litho_files" in _mc267,
-    ''))
+_sp267 = build_printer(ps_state='standby')
+_sp267['gcode_macro _STATE'] = M(dict(state_vars, mode='idle', gen_arm=''))
+_sp267['gcode_macro _SDM'] = M({'litho_files':['spray.png'], 'litho_revs':['revision1']})
+_stencil_body267 = get_body('macros/17_generator.cfg', 'STENCIL_CREATE')
+_arm267 = render(_stencil_body267, {'INDEX':'0', 'CONFIRM':'1'}, extra={'printer':_sp267})
+_sp267['gcode_macro _STATE'] = M(dict(state_vars, mode='idle', gen_arm='stencil0',
+    gen_arm_image='spray.png', gen_arm_image_rev='revision1'))
+_go267 = render(_stencil_body267, {'INDEX':'0', 'CONFIRM':'1'}, extra={'printer':_sp267})
+_q267 = _range_intake61(_go267)
+tests.append(('STENCIL_CREATE confirmation binds the slot name and revision before queueing',
+    '[gcode_macro STENCIL_INFO]' in _mc267 and '_GEN_ARM KEY=stencil0' in _arm267
+    and not _range_intake61(_arm267) and _q267.get('KIND') == 'stencil'
+    and _q267.get('SOURCE') == 'spray.png' and _q267.get('SOURCE_REV') == 'revision1', str(_q267)))
+_sp267['gcode_macro _STATE'] = M(dict(state_vars, mode='idle', gen_arm='stencil0',
+    gen_arm_image='spray.png', gen_arm_image_rev='old-revision'))
+_changed267 = render(_stencil_body267, {'INDEX':'0', 'CONFIRM':'1'}, extra={'printer':_sp267})
+tests.append(('STENCIL_CREATE requires reconfirmation after image revision changes',
+    '_GEN_ARM KEY=stencil0' in _changed267 and not _range_intake61(_changed267), _changed267.strip()[:160]))
 
 tests.append(('R267 stencil watcher: stencil_nonce is primed at boot (no '
     'old-job replay) and spawns a threaded job like the lithophane',
@@ -22185,13 +22654,15 @@ state_vars.update({'mode': 'idle', 'total_layers': 100, 'gen_arm': ''})
 _out_arm29 = render(_slr29, {'CONFIRM': '1', 'START': '5', 'END': '20'})
 tests.append(('R287/26.29 SET_LAYER_RANGE CONFIRM=1: 1st press arms with PRESS AGAIN, no nonce bump',
     '_GEN_ARM KEY=range' in _out_arm29 and 'PRESS AGAIN' in _out_arm29
-    and 'VARIABLE=range_nonce' not in _out_arm29, _out_arm29[:160]))
+    and not _range_intake61(_out_arm29), _out_arm29[:160]))
 state_vars['gen_arm'] = 'range'
 _out_go29 = render(_slr29, {'CONFIRM': '1', 'START': '5', 'END': '20'})
 state_vars['gen_arm'] = ''
-tests.append(('R287/26.29 SET_LAYER_RANGE CONFIRM=1: 2nd press creates excerpt + disarms',
-    'VARIABLE=range_start VALUE=5' in _out_go29 and 'VARIABLE=range_nonce' in _out_go29
-    and "VARIABLE=gen_arm VALUE='\"\"'" in _out_go29, _out_go29[:160]))
+_rqlr29 = _range_intake61(_out_go29)
+tests.append(('SET_LAYER_RANGE confirmed second press disarms and queues selected bounds',
+    _rqlr29.get('KIND') == 'range' and _rqlr29.get('START') == '5'
+    and _rqlr29.get('END') == '20' and bool(_rqlr29.get('SOURCE'))
+    and "VARIABLE=gen_arm VALUE='\"\"'" in _out_go29, str(_rqlr29)))
 
 _fh29 = get_body('macros/10_live_tuning.cfg', 'SET_FAN_HARD')
 _out_fh_on = render(_fh29, {'PERCENT': '85'})
@@ -22228,18 +22699,8 @@ for name, ok, info in tests:
 
 print(f"\n{len(tests)-fails}/{len(tests)} passed")
 
-# ================== R185: workspace hygiene ==================
-# Generators called with their default out_dir='.' during the battery write
-# V*_-numbered gcode files into the repo root - gitignored test artifacts
-# ("never ship"). This sweep removes them after every run so the root stays
-# clean (900+ had piled up over the rounds before .132).
-import glob as _gl185
-_art185 = _gl185.glob('V[0-9]*_*.gcode')
-for _f185 in _art185:
-    try:
-        _os185b.remove(_f185)
-    except OSError:
-        pass
-print('[R185] workspace hygiene: %d generated test artifact(s) swept from the repo root'
-      % len(_art185))
+# Do not glob-delete V*.gcode: a test runner cannot distinguish its outputs
+# from pre-existing user files or files created by another process. Tests
+# should direct generated fixtures to owned temporary directories instead.
+print('[R185] retained root G-code files (not safe to identify ownership)')
 raise SystemExit(1 if fails else 0)

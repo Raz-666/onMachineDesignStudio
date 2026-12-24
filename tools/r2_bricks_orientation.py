@@ -97,7 +97,7 @@ def choose(mesh,layer_h,nozzle,bed,max_z,material,mode,tick=lambda:None,max_move
         transformed=mesh if name=='ORIGINAL' else rotate(mesh,matrix,tick)
         bb=bounds(transformed);low,high=bb
         record=dict(pose=name,matrix=[list(row) for row in matrix],eligible=False)
-        attempts.append(record)
+        attempts.append(record);extra_charged=False
         try:
             if high[2]-low[2]+.4>max_z:
                 raise CatalogError('Bricks: Quelle samt Z-Hop ueber Z-Grenze')
@@ -108,7 +108,11 @@ def choose(mesh,layer_h,nozzle,bed,max_z,material,mode,tick=lambda:None,max_move
             used+=work
             options={'support_mode':support_mode} if support_mode!='OFF' else {}
             if seam_surfaces:options['seam_surfaces']=seam_surfaces if name=='ORIGINAL' else rotate(seam_surfaces,matrix,tick)
+            if mode=='AUTO':options['source_retry_work_budget']=MAX_SEARCH_WORK-used
             p=plan(transformed,layer_h,nozzle,tick,**options)
+            extra=p.get('source_seams',{}).get('local_material_cells',{}).get('retry_source_work',0)
+            used+=extra;extra_charged=True
+            if extra:record['extra_source_work']=extra
             pack_rectangles([footprint_size(p['bounds'],nozzle)],bed)
             if p['height']+.4>max_z:
                 raise CatalogError('Bricks: Quelle samt Startstuetze und Z-Hop ueber Z-Grenze')
@@ -127,6 +131,9 @@ def choose(mesh,layer_h,nozzle,bed,max_z,material,mode,tick=lambda:None,max_move
                   (high[0]-low[0])*(high[1]-low[1]),index)
             if score is None or rank<score:best=(p,name,matrix);score=rank
         except (CatalogError,ValueError,ShapelyError) as error:
+            if not extra_charged:
+                extra=getattr(error,'bricks_extra_source_work',0);used+=extra
+                if extra:record['extra_source_work']=extra
             if isinstance(error,ShapelyError):
                 error=CatalogError('Bricks: GEOS konnte diesen Geometriekandidaten nicht verlaesslich auswerten')
             if mode!='AUTO':raise error

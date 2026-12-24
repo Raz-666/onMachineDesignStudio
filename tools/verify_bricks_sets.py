@@ -100,7 +100,9 @@ def verify(set_nums,inventories,colors,part_files,library,output,settings,revisi
         if not basket:result.update(status='MISSING_INVENTORY',actual_gcode=False)
         else:
             try:
-                files=g.build(http,basket,out/s,**settings)
+                # This developer verifier certifies complete original inventory,
+                # not ordinary user-requested partial or empty printing jobs.
+                files=g.build(http,basket,out/s,allow_partial=False,**settings)
                 result.update(status='GENERATED',actual_gcode=True,manifest=json.loads(Path(files[-1]).read_text()))
             except BricksJobError as error:
                 result.update(status='BLOCKED',actual_gcode=False,report=json.loads(Path(error.report).read_text()))

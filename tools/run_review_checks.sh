@@ -28,13 +28,25 @@ sha256sum -c backups/SHA256SUMS
     tools/make_calibration_pdf.py \
     tools/make_cakesplit_pdf.py \
     tools/build_review_bundle.py
-echo '==== engine parity (lines 4+ byte-identical)'
-"$PYTHON" -c "
-p1 = open('tools/r2_postproc.py', 'rb').read().splitlines(True)
-p2 = open('tools/r2_postproc_next.py', 'rb').read().splitlines(True)
-assert p1[3:] == p2[3:], 'r2_postproc.py and r2_postproc_next.py diverged!'
-print('OK:', len(p1), 'lines in strict parity')
-"
+echo '==== unified engine and legacy entry point'
+"$PYTHON" tools/test_unified_postproc.py
+echo '==== generated-file selection safety (requires shapely)'
+"$PYTHON" tools/test_generator_selection_safety.py
+"$PYTHON" tools/test_preview_lifecycle.py
+"$PYTHON" tools/test_live_priority_archive.py
+"$PYTHON" tools/test_thermal_archive_block.py
+"$PYTHON" tools/test_live_accel_atomic.py
+"$PYTHON" tools/test_accel_priority.py
+"$PYTHON" tools/test_image_selection_block.py
+"$PYTHON" tools/test_image_decode_safety.py
+"$PYTHON" tools/test_shutdown_watchdog_safety.py
+"$PYTHON" tools/test_crash_archive_genfiles.py
+"$PYTHON" tools/test_sd_file_guard.py
+"$PYTHON" tools/test_queue_lifecycle_block.py
+"$PYTHON" tools/test_update_transaction.py
+"$PYTHON" tools/test_file_fix_paths.py
+"$PYTHON" tools/test_release_preflight.py
+# PDF text checks are in CI; they additionally require pypdf.
 for engine in active next; do
     for test in \
         test_image_pick_next.py \

@@ -1,0 +1,170 @@
+[
+  {
+    "file": "ANGLES.pdf",
+    "bytes": 269563,
+    "sha256": "bf92db77a6a3c8bac1f82c3c84a8c24dae22955c1c46ec91633904c6b6b08717",
+    "pages": 6
+  },
+  {
+    "file": "BRICKS.pdf",
+    "bytes": 226952,
+    "sha256": "b7c3917e7d5739ad2d1661ee8e54581613600c09521670cc92cd06d381cec019",
+    "pages": 14
+  },
+  {
+    "file": "CABLETIES.pdf",
+    "bytes": 249880,
+    "sha256": "63f56c4fb58848af5a94fb94588efb7b937c7232a7c01a02e6294358c2338b72",
+    "pages": 6
+  },
+  {
+    "file": "COLORPIC.pdf",
+    "bytes": 240929,
+    "sha256": "9cefc9f52aded31f615086efaa6eb29123a55ca4a722eb5ad3fdfa10f1525824",
+    "pages": 5
+  },
+  {
+    "file": "CREATIVE_POSSIBILITIES.pdf",
+    "bytes": 75414,
+    "sha256": "80d1bbaec948a1bfd312ba37f27a87591252bca76215cc0cadb003e9ac86a8a3",
+    "pages": 11
+  },
+  {
+    "file": "CUTSPLIT.pdf",
+    "bytes": 83375,
+    "sha256": "0366cf24af1ba39e483d765c2eaa81e7a54e2e6d0195868850f792f532f2ab7e",
+    "pages": 7
+  },
+  {
+    "file": "DISPLAYS_WEB_UI.pdf",
+    "bytes": 78924,
+    "sha256": "b85394c8f05b38e957a62bd4ab2857777259e3d7a925673c5e0a84b23f30ae3e",
+    "pages": 12
+  },
+  {
+    "file": "FEATURE_TAGGING.pdf",
+    "bytes": 84727,
+    "sha256": "243457e13ea6e7718aee6b096542f9fed058d1b48ece07513d9bb5d3f2a6e70c",
+    "pages": 14
+  },
+  {
+    "file": "FRAMES.pdf",
+    "bytes": 191325,
+    "sha256": "a9388b65cfd0ba3d440a72081f2bd92306c2a347b4229d44a53c65ab95da9ede",
+    "pages": 6
+  },
+  {
+    "file": "GASKETS.pdf",
+    "bytes": 344119,
+    "sha256": "32e85da3cf8b8651228f6f9d2ce43c25a5c44e0c3198b8d5a21647e2872bef38",
+    "pages": 5
+  },
+  {
+    "file": "GENERATORS_TOOLS.pdf",
+    "bytes": 83996,
+    "sha256": "22b9f354b37f0cd2195dbba834583aaafa850af89817823a19bd585f69dfcf97",
+    "pages": 15
+  },
+  {
+    "file": "GEOMETRY.pdf",
+    "bytes": 252253,
+    "sha256": "df8e1a0320b6e5e7d40d619c2ca03106ba1a7df82e0f6ab2ed23f75225873d2a",
+    "pages": 5
+  },
+  {
+    "file": "KALIBRIERUNG.pdf",
+    "bytes": 178664,
+    "sha256": "a0e44f3ef08be154290ce537be1f3500653732c21e027808576dc6492187d405",
+    "pages": 25
+  },
+  {
+    "file": "LABELS.pdf",
+    "bytes": 235301,
+    "sha256": "bb8bcee6b87a6c178dc9015500b98eacc0cacd4e012b984f2ee66c2717897e8c",
+    "pages": 6
+  },
+  {
+    "file": "LITHOPHANE.pdf",
+    "bytes": 218718,
+    "sha256": "3cd5d8f2a07f5d7c916f10e3522304eebfca06937f9dc5c56400fd699cc18097",
+    "pages": 7
+  },
+  {
+    "file": "MANUAL.pdf",
+    "bytes": 429545,
+    "sha256": "deb44afc5a4ee33f162818d299fe301232a7766e697e96073aa65e65f864858f",
+    "pages": 144
+  },
+  {
+    "file": "MIRROR.pdf",
+    "bytes": 153915,
+    "sha256": "f0f7607fbf5512d847655b5c333ada1fd5f4b3c537ecc230895a5bd44617e07c",
+    "pages": 5
+  },
+  {
+    "file": "MOLDS.pdf",
+    "bytes": 233261,
+    "sha256": "c9821bbd10dbbdb931dd3c4273cff74c7ff26d59feed14ad8b3a4e9723f165c9",
+    "pages": 11
+  },
+  {
+    "file": "PLOTTER.pdf",
+    "bytes": 199540,
+    "sha256": "cbd3fbfa1ed003dc445f8a468a3c022b258d5a9319f6f77e8cea09237ccbb605",
+    "pages": 5
+  },
+  {
+    "file": "POSTPROCESSING.pdf",
+    "bytes": 171039,
+    "sha256": "cb4087285617f9e1a1a04d16284103c83bf9793cdf7d2623a7019e3666a9faa7",
+    "pages": 16
+  },
+  {
+    "file": "PREPRINT_LIVETUNING.pdf",
+    "bytes": 251590,
+    "sha256": "24252447d9998b969bd7238c3a48ffb7b09d000f2f8ee926f56c99d61d894a67",
+    "pages": 22
+  },
+  {
+    "file": "RANGE.pdf",
+    "bytes": 180475,
+    "sha256": "187d5d710e62a89ad5b8968fc90ff1f6777b47ce0ac0b4cc7975be86a7885c68",
+    "pages": 6
+  },
+  {
+    "file": "SCALE.pdf",
+    "bytes": 185716,
+    "sha256": "12b0bba29c673b84e27c6655871906e1bbe685b2080b41192d5cd7c4ae17aa8a",
+    "pages": 7
+  },
+  {
+    "file": "STENCIL.pdf",
+    "bytes": 288731,
+    "sha256": "dd0f9e52ccc2e06db918de2ffbdf54f20d5f6ec7b7c41616c9053f706de5f783",
+    "pages": 7
+  },
+  {
+    "file": "STRINGART.pdf",
+    "bytes": 364825,
+    "sha256": "3d31d0d8602797869b36af5b4186d1a70d83bc09bdf92b1f311b2c512dab64d7",
+    "pages": 6
+  },
+  {
+    "file": "TEXTURING.pdf",
+    "bytes": 5709523,
+    "sha256": "0babf636d95c6f6a30b9df6fefd652b237e53a6f4e30a39f1b75e6bc8dd9482b",
+    "pages": 127
+  },
+  {
+    "file": "TOOLCHAIN.pdf",
+    "bytes": 192025,
+    "sha256": "78174f1131029ea0e584a295a2314fef9e02dff4d90c72ab0b604a012448e990",
+    "pages": 9
+  },
+  {
+    "file": "TWIST.pdf",
+    "bytes": 206940,
+    "sha256": "8fc6789eeeb75ddb21a2f8680e91215fff57ea9d95230140ad7f0988d0b201e0",
+    "pages": 6
+  }
+]

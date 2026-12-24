@@ -1,0 +1,16 @@
+{
+  "source_ref": "8cef1eda182a652228c550543b3f816e7286b15f",
+  "zip": "klipper-e3-r2d2-UPDATE-R2-2026-11-30.74.zip",
+  "bytes": 72287084,
+  "files": 3003,
+  "crc": true,
+  "git_blobs_exact": true,
+  "git_modes_exact": true,
+  "no_duplicate_paths": true,
+  "sidecar_matches": true,
+  "sha256": "a35b149d8e2bcb164b6b346105e0b5dabb3f5e90e1cead436afd6aba4a11b8ae",
+  "historical_69_70_71_72_73_archives_unchanged": true,
+  "historical_lily_inventory_gcode_proof_not_rerun_here": true,
+  "physical_assembled_sets_verified": 0,
+  "all_botanicals_complete": false
+}

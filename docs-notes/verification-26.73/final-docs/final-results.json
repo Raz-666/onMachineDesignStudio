@@ -1,0 +1,30 @@
+[
+  {
+    "suite": "config_validator.py",
+    "exit_code": 0
+  },
+  {
+    "suite": "r165_doc_check.py",
+    "exit_code": 0
+  },
+  {
+    "suite": "r166_template_check.py",
+    "exit_code": 0
+  },
+  {
+    "suite": "r142_spell_lint.py (dictionary installed)",
+    "exit_code": 0
+  },
+  {
+    "suite": "test_release74_review_capacity.py",
+    "exit_code": 0
+  },
+  {
+    "suite": "test_release64_package.py",
+    "exit_code": 0
+  },
+  {
+    "suite": "test_release73_bricks_support_offsets.py",
+    "exit_code": 0
+  }
+]

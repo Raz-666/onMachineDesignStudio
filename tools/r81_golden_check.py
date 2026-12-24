@@ -10,6 +10,182 @@ keeps that guarantee alive: it rebuilds the 23 fixture cases, runs them
 through the CURRENT module and compares MD5s + change summaries against the
 frozen references.
 
+RE-FREEZE HISTORY (R2-2026-12-12.110): with the .109 stamp restored in
+memory all 23 old references matched. Across both runs, 27 output/input files
+were byte-identical after normalizing the version and the derived generated
+calendar timestamp and R2-META signature; all 23 .110 references then passed.
+
+RE-FREEZE HISTORY (R2-2026-11-30.107q): the old .107p 23/23 fixtures
+matched before the stamp change. Dedicated tests additionally cover unmarked
+single/short windows, preserving travel after a generated floor, nonzero
+floor/top counts above 10, and top holes without changing the requested count.
+RE-FREEZE HISTORY (R2-2026-11-30.107p): mr05 cap replacement previously
+reopened the skipped body at the second cap marker. The corrected skip keeps
+both replaced layers out, changing body motion and thumbnail (not stamp-only).
+The 700-layer range tests exercise zero and nonzero floor/cap combinations.
+All other old .107o golden cases reproduced before the version bump.
+RE-FREEZE HISTORY (R2-2026-11-30.107o): version stamp and an intentional
+mr10 change: nonzero G92 E resets in M82 range output are rebased to E0,
+matching the following E values. Other .107n outputs matched before bump.
+
+RE-FREEZE HISTORY (R2-2026-11-30.107n): recovered spiral-range marks.
+With the .107l stamp restored in memory all 23 fixtures matched the old
+references; these cases do not exercise the new sparse-marker reconstruction.
+The latter has dedicated extrusion and floor/cap assertions. The references
+were re-frozen only for the .107n output stamp.
+
+RE-FREEZE HISTORY (R2-2026-11-30.107l): Live menu presentation only.
+All 23 .107k outputs and reference summaries reproduced with the previous
+stamp in memory; 23/23 after stamp-only re-freeze.
+
+RE-FREEZE HISTORY (R2-2026-11-30.107k): machine-limit macro changes.
+All 23 .107j outputs and reference summaries reproduced with the previous
+stamp in memory; 23/23 after stamp-only re-freeze.
+
+RE-FREEZE HISTORY (R2-2026-11-30.107j): Watcher object query fix.
+All 23 .107i fixtures pass with the old release stamp restored in memory;
+23/23 after stamp-only re-freeze. No geometry/summary relaxation.
+
+RE-FREEZE HISTORY (R2-2026-11-30.104): Profile-writer SD boundary is macro-only.
+All 23 .103 fixtures passed before bump and with in-memory old stamp; 23/23
+after intentional stamp-only re-freeze. No geometry/summary relaxation.
+
+RE-FREEZE HISTORY (R2-2026-11-30.103): Profile-load SD boundary is macro-only.
+All 23 .102 fixtures passed before bump and with in-memory old stamp; 23/23
+after intentional stamp-only re-freeze. No geometry/summary relaxation.
+
+RE-FREEZE HISTORY (R2-2026-11-30.102): Iron report-only result context is macro-only.
+All 23 .101 fixtures passed before bump and with in-memory old stamp; 23/23
+after intentional stamp-only re-freeze. No geometry/summary relaxation.
+
+RE-FREEZE HISTORY (R2-2026-11-30.101): Temp stored-result context is macro-only.
+All 23 .100 fixtures passed before bump and with in-memory old stamp; 23/23
+after intentional stamp-only re-freeze. No geometry/summary relaxation.
+
+RE-FREEZE HISTORY (R2-2026-11-30.100): Manual Flow calculation context is macro-only.
+All 23 .99 fixtures passed before bump and with in-memory old stamp; 23/23
+after intentional stamp-only re-freeze. No geometry/summary relaxation.
+
+RE-FREEZE HISTORY (R2-2026-11-30.99): Retract stored-result context is macro-only.
+All 23 .98 fixtures passed before bump and with in-memory old stamp; 23/23
+after intentional stamp-only re-freeze. No geometry/summary relaxation.
+
+RE-FREEZE HISTORY (R2-2026-11-30.98): PA stored-result context is macro-only.
+All 23 .97 fixtures passed before bump and with in-memory old stamp; 23/23
+after intentional stamp-only re-freeze. No geometry/summary relaxation.
+
+RE-FREEZE HISTORY (R2-2026-11-30.97): Smooth stored-result context is macro-only.
+All 23 .96 fixtures passed before bump and with in-memory old stamp; 23/23
+after intentional stamp-only re-freeze. No geometry/summary relaxation.
+
+RE-FREEZE HISTORY (R2-2026-11-30.96): Per-key LIVE retraction priority is macro-only.
+All 23 .95 fixtures passed before bump and with in-memory old stamp; 23/23
+after intentional stamp-only re-freeze. No geometry/summary relaxation.
+
+RE-FREEZE HISTORY (R2-2026-11-30.95): SD guards for material selection/capture are macro-only.
+All 23 .94 fixtures passed before bump and with in-memory old stamp; 23/23
+after intentional stamp-only re-freeze. No geometry/summary relaxation.
+
+RE-FREEZE HISTORY (R2-2026-11-30.94): SD guard for saved clear is macro-only.
+All 23 .93 fixtures passed before bump and with in-memory old stamp; 23/23
+after intentional stamp-only re-freeze. No geometry/summary relaxation.
+
+RE-FREEZE HISTORY (R2-2026-11-30.93): retract preference toggles are macro-only.
+All 23 .92 fixtures passed before bump and with in-memory old stamp; 23/23
+after intentional stamp-only re-freeze. No geometry/summary relaxation.
+
+RE-FREEZE HISTORY (R2-2026-11-30.92): generic retract preference validation is macro-only.
+All 23 .91 fixtures passed before bump and with in-memory old stamp; 23/23
+after intentional stamp-only re-freeze. No geometry/summary relaxation.
+
+RE-FREEZE HISTORY (R2-2026-11-30.91): decided retraction start routing is macro-only.
+All 23 .90 fixtures passed before bump and with in-memory old stamp; 23/23
+after intentional stamp-only re-freeze. No geometry/summary relaxation.
+
+RE-FREEZE HISTORY (R2-2026-11-30.90): drive preset safety is macro-only; menu export whitespace-only.
+All 23 .89 fixtures passed before bump and with in-memory old stamp; 23/23
+after intentional stamp-only re-freeze. No geometry/summary relaxation.
+
+RE-FREEZE HISTORY (R2-2026-11-30.89): saved retraction apply is macro-only.
+All 23 .88 fixtures passed before bump and with in-memory old stamp; 23/23
+after intentional stamp-only re-freeze. No geometry/summary relaxation.
+
+RE-FREEZE HISTORY (R2-2026-11-30.88): retraction interceptor is macro-only.
+All 23 .87 fixtures passed before bump and with in-memory old stamp; 23/23
+after intentional stamp-only re-freeze. No geometry/summary relaxation.
+
+RE-FREEZE HISTORY (R2-2026-11-30.87): live retraction setter is macro-only.
+All 23 .86 fixtures passed before bump and with in-memory old stamp; 23/23
+after intentional stamp-only re-freeze. No geometry/summary relaxation.
+
+RE-FREEZE HISTORY (R2-2026-11-30.86): extra-unretract setter is macro-only.
+All 23 .85 fixtures passed before bump and with in-memory old stamp; 23/23
+after intentional stamp-only re-freeze. No geometry/summary relaxation.
+
+RE-FREEZE HISTORY (R2-2026-11-30.85): legacy layer plan guards are macro-only.
+All 23 .84 fixtures passed before bump and with in-memory old stamp; 23/23
+after intentional stamp-only re-freeze. No geometry/summary relaxation.
+
+RE-FREEZE HISTORY (R2-2026-11-30.84): legacy tower/layer guards are macro-only.
+All 23 .83 fixtures passed before stamp bump and with in-memory old stamp;
+23/23 after intentional stamp-only re-freeze. No geometry/summary relaxation.
+
+RE-FREEZE HISTORY (R2-2026-11-30.83): motionless belt calculator is macro-only.
+All 23 .82 fixtures passed before stamp bump and with in-memory old stamp;
+23/23 after intentional stamp-only re-freeze. No geometry/summary relaxation.
+
+RE-FREEZE HISTORY (R2-2026-11-30.82): shared LCD Z gating is macro-only.
+All 23 .81 fixtures passed before stamp bump and with in-memory old stamp;
+23/23 after intentional stamp-only re-freeze. No geometry/summary relaxation.
+
+RE-FREEZE HISTORY (R2-2026-11-30.81): public motion/flow setter guards are
+macro-only. All 23 .80 fixtures passed before stamp bump, then 23/23 after
+intentional stamp-only re-freeze. No geometry/summary oracle relaxed.
+
+RE-FREEZE HISTORY (R2-2026-11-30.80): transactional cleanup is macro-only.
+All 23 .79 fixtures passed before release stamp bump, then 23/23 after
+intentional stamp-only re-freeze. No geometry/summary oracle relaxed.
+
+RE-FREEZE HISTORY (R2-2026-11-30.79): stop-latch changes are macro-only.
+All 23 previous .78 fixtures passed before the release stamp bump; 23/23
+after intentional stamp-only re-freeze. No geometry/summary oracle relaxed.
+
+RE-FREEZE HISTORY (R2-2026-11-30.78): shared thermal guards are macro-only,
+not generator geometry. All 23 previous .77 fixtures passed before the stamp
+bump and 23/23 after intentional stamp re-freeze. No oracle relaxed.
+
+RE-FREEZE HISTORY (R2-2026-11-30.77): Iron SD is a separate sealed stream,
+recognized by the existing calibration bypass in both engines. All 23 previous
+.76 fixtures reproduced with only release stamp reset in memory; 23/23 after
+the intentional stamp re-freeze. No geometry or summary oracle relaxed.
+
+RE-FREEZE HISTORY (R2-2026-11-30.74): PA SD is a separate sealed stream,
+recognized by the existing calibration bypass in both engines. All 23 normal
+.73 generator fixtures passed unchanged before the version bump and 23/23
+after the intentional stamp re-freeze. No geometry oracle relaxed.
+
+RE-FREEZE HISTORY (R2-2026-11-26.73): review capacity and immutable release
+preflight fixes only. Both legacy engines change release stamps only; all23
+.72 frozen bytes/summaries passed before bump and23/23 after stamp re-freeze.
+
+RE-FREEZE HISTORY (R2-2026-11-26.72): invalid support-mask native inset fix
+is isolated in Bricks modules. Both legacy engines only change release stamps;
+all23 .71 frozen bytes/summaries reproduced with only POSTPROC_RELEASE reset
+in memory before the intentional stamp-only re-freeze. Initial stale-stamp
+failure and both before/after logs preserved in verification-26.72.
+
+RE-FREEZE HISTORY (R2-2026-11-26.71): exact mesh-seam certificate fix is
+in separate Bricks modules. Both legacy engines only change release stamps;
+all 23 .70 references reproduced before re-freeze.
+
+RE-FREEZE HISTORY (R2-2026-11-26.70): bounded Bricks material-cell and
+corner/source audit changes are separate modules. Both legacy engines only
+change release stamps; all 23 .69 references reproduced before re-freeze.
+
+RE-FREEZE HISTORY (R2-2026-11-26.69): independent Bricks source-field and
+actual staged centerline audit are separate modules. Legacy engines only
+change release stamps; all 23 previous cases reproduced before re-freeze.
+
 RE-FREEZE HISTORY (R2-2026-11-26.68): exact embedded primitive interfaces
 and factored support-hole intersections live in separate Bricks modules.
 23/23 old references reproduced before the version-only re-freeze.
@@ -624,23 +800,37 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 # Re-frozen from the CURRENT module (26.11); r81 now 23/23 byte-identical
 # (md5 AND summaries). A stamp bump must ALWAYS be followed by a re-freeze
 # here - the goldens are version-stamp-sensitive by design.
+# .107g: .107f reference reproduced 23/23; A/B confirms only version-derived
+# range metadata changed; 10 process outputs and all summaries unchanged.
+# .107f: .107 reference reproduced 23/23 with that stamp in memory.
+# Separate A/B: 13 ranges differ only in core/version, derived identify date
+# and metadata signature; 10 process outputs identical, nl unchanged.
+# No motion, geometry or other summary bytes changed.
+# 26.76: stamp-only re-freeze after reproducing all 23 old-version outputs.
+# 26.75: stamp-only re-freeze after 23/23 unchanged old-version outputs.
 # 26.48: stamp-only re-freeze; unchanged 23-case output proved before bump.
 # Proof: verification-26.48/golden-before-stamp.json; no engine logic changes.
 # 26.47: stamp-only re-freeze; all 23 old hashes AND summaries reproduced
 # with POSTPROC_RELEASE reset in memory. Proof: verification-26.47/golden-stamp-proof.json.
-REF_MD5 = {'mr01': '26c0928294413c0f90ec2fcb802360f7',
- 'mr02': 'c9561fe3f41ac8e87215a8b1852569c2',
- 'mr03': '6913f86a7f9dfc9e02385a0e0f9893d6',
- 'mr04': '7bdbcfe49bb290f3efe2791474b468ee',
- 'mr05': '96c1cffeef7ceb79554eb3df4ccf9550',
- 'mr06': '9a8b7de87925281fd40487a0c293e82f',
- 'mr07': 'dc8ebe1fb984239570d83cdd35473c51',
- 'mr08': '90303634eee1506bde1b9f29d515082b',
- 'mr09': '3d85613458c7e77efb53111fcd3981de',
- 'mr10': '0633136d54eaf079125589f5f17556ec',
- 'mr11': 'b914073659830fbe32b8cd9e3aa01b2c',
- 'mr12': '7a8aed1b7c1ac45afdd043abe981d9d9',
- 'mr13': 'e89ee4215569e1cd101fec8f10ae9cff',
+# 2026-12-12 .109: b17affc's complete archived tree reproduced the old
+# 23/23 references. A per-case output comparison found version/selection
+# comments and retained-feature restoration; mr09 additionally fixes the
+# replaced-floor M82 transition and window alignment. The dedicated held
+# workflow regression checks the first/last E values and retained window.
+# All 10 process references remain unchanged. See AKTUELLE-AUFGABEN.md.
+REF_MD5 = {'mr01': '482978aaeb819228725f12b6080b9f59',
+ 'mr02': '7c2ffdf276c6550395f648b1a7bd8cb5',
+ 'mr03': '60331f558274cc268f59a6fd3c328a24',
+ 'mr04': '008d3c64632d82237b896af0149cc5ca',
+ 'mr05': '0558dc7e11737d5ac6ca4d0854d8fc14',
+ 'mr06': '9f096f7bc936215521ad488ed8ce5f79',
+ 'mr07': '089dc310ec70e8fe879d84fde9998bd6',
+ 'mr08': '47116164f7ca99d0e6e6483bc9d9d2e9',
+ 'mr09': '8b569463c0f2bd644c06a129103abd07',
+ 'mr10': '35a80edaba45438c2a2c11d0e51dfc17',
+ 'mr11': '9c902614eb3d12282b1a2ebb42010fbf',
+ 'mr12': '5955931c23c48167730787b65cb0d392',
+ 'mr13': 'cf0e6a22dc34cbf7da806ee8f1e760fc',
  'pr01': 'aa5a6f27d5a7e6576f57eeea93af63a5',
  'pr02': '61457e9bcbd98996b6e7dc26efda23d8',
  'pr03': '09e3fd7c58a6491fd66b3c5585ec1d1f',
@@ -651,19 +841,19 @@ REF_MD5 = {'mr01': '26c0928294413c0f90ec2fcb802360f7',
  'pr08': '09e3fd7c58a6491fd66b3c5585ec1d1f',
  'pr09': '5e90a1d42296412a0ea53e9d6ada0157',
  'pr10': '159ea58bb74bbf9adb377f1e733d152b'}
-REF_SUMMARY = {'mr01': {'nl': 8, 'size': 5271},
- 'mr02': {'nl': 8, 'size': 14354},
- 'mr03': {'nl': 8, 'size': 13258},
- 'mr04': {'nl': 8, 'size': 13170},
- 'mr05': {'nl': 8, 'size': 21994},
- 'mr06': {'nl': 8, 'size': 17235},
- 'mr07': {'nl': 8, 'size': 5073},
- 'mr08': {'nl': 6, 'size': 4548},
- 'mr09': {'nl': 7, 'size': 9644},
- 'mr10': {'nl': 7, 'size': 13226},
- 'mr11': {'nl': 7, 'size': 9021},
- 'mr12': {'nl': 2, 'size': 3075},
- 'mr13': {'nl': 29, 'size': 20721},
+REF_SUMMARY = {'mr01': {'nl': 8, 'size': 5257},
+ 'mr02': {'nl': 8, 'size': 14291},
+ 'mr03': {'nl': 8, 'size': 13195},
+ 'mr04': {'nl': 8, 'size': 13107},
+ 'mr05': {'nl': 8, 'size': 21460},
+ 'mr06': {'nl': 8, 'size': 17172},
+ 'mr07': {'nl': 8, 'size': 5059},
+ 'mr08': {'nl': 6, 'size': 4534},
+ 'mr09': {'nl': 7, 'size': 9576},
+ 'mr10': {'nl': 7, 'size': 13182},
+ 'mr11': {'nl': 7, 'size': 8958},
+ 'mr12': {'nl': 2, 'size': 3061},
+ 'mr13': {'nl': 29, 'size': 20707},
  'pr01': {'by_object': False,
           'fw': '',
           'info_added': True,
@@ -847,7 +1037,7 @@ CASES = [
     ('mr05', dict(src='vase_m83.gcode', start=5, end=12, top=2, top_shape='hull', top_fill='solid')),
     ('mr06', dict(src='vase_m83.gcode', start=5, end=12, floor=1, top=1, brim=2, floor_shape='outline', top_shape='outline')),
     ('mr07', dict(src='vase_m83.gcode', start=1, end=8)),                      # start clamps to 2
-    ('mr08', dict(src='vase_m83.gcode', start=25, end=999)),                   # end clamps to total
+    ('mr08', dict(src='vase_m83.gcode', start=25, end=30)),                    # known last layer; excess is rejected
     ('mr09', dict(src='vase_m82_exc.gcode', start=3, end=9, floor=1, brim=1)),
     ('mr10', dict(src='vase_m82_g92.gcode', start=3, end=9, top=1)),
     ('mr11', dict(src='vase_nonl.gcode', start=4, end=10, floor=1)),           # no trailing newline

@@ -399,6 +399,22 @@ def _read_mold_lcd_rows():
 
 
 # --------------------------------------------------------------- PDF-Aufbau
+def _plate_with_header(directory, info, marker):
+    """Select by generated role, not by publication names or plate order."""
+    matches = []
+    for name in info['files']:
+        if not isinstance(name, str) or os.path.basename(name) != name:
+            raise ValueError('invalid mold output name')
+        path = os.path.join(directory, name)
+        with open(path, encoding='utf-8') as stream:
+            header = stream.read(8192)
+        if marker in header:
+            matches.append(path)
+    if len(matches) != 1:
+        raise ValueError('expected exactly one mold plate with header %r' % marker)
+    return matches[0]
+
+
 def build(out_pdf):
     with tempfile.TemporaryDirectory() as td:
         def _sub(nm):
@@ -412,10 +428,8 @@ def build(out_pdf):
             bipy_src, wall=5.0, gap=0.15, pour_d=8.0, funnel='CONICAL',
             vent_d=2.5, pin_d=3.0, draft=0.0, surface='FINE',
             part='BOTH', plane='AUTO', master=True, out_dir=td)
-        bot_gc = [os.path.join(td, f) for f in info_2p['files']
-                  if 'FormUnten' in f][0]
-        top_gc = [os.path.join(td, f) for f in info_2p['files']
-                  if 'FormOben' in f][0]
+        bot_gc = _plate_with_header(td, info_2p, '; R270 BOTTOM HALF:')
+        top_gc = _plate_with_header(td, info_2p, '; R270 TOP HALF:')
 
         # 2) Echter Draft-Sweep (0, 1, 2, 3 Grad) an einem 28-mm-Zylinder D30
         cyl_src = _write_bipyramid_gcode(
@@ -442,8 +456,8 @@ def build(out_pdf):
             anvil_src, wall=5.0, part='BOTH', plane='OFF', z_off=1.0,
             sectors=2, sec_half='TOP', surface='STANDARD',
             out_dir=_sub('sp_4p'))
-        sec_gc = [os.path.join(td, 'sp_4p', f) for f in info_4p['files']
-                  if '_S1' in f][0]
+        sec_gc = _plate_with_header(os.path.join(td, 'sp_4p'), info_4p,
+                                    '; R271 SECTOR PIECE _S1 of the top half:')
 
         # 4) Echte Läufe aller drei Rohlinge (MEDALLION, PLAQUE, BAR) mit Relief-Sitz
         med_gc, info_med = pp.make_mold_blank(

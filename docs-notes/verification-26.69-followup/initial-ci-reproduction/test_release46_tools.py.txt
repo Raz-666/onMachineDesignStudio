@@ -1,0 +1,20 @@
+test_blocks_cake_and_plot_adapters_execute_actual_engines (__main__.AdaptersTests.test_blocks_cake_and_plot_adapters_execute_actual_engines) ... ok
+test_blocks_macro_rejects_output_injection (__main__.AdaptersTests.test_blocks_macro_rejects_output_injection) ... ok
+test_blocks_real_output_or_refuses_overhang_never_partial (__main__.AdaptersTests.test_blocks_real_output_or_refuses_overhang_never_partial) ... ok
+test_engines_identical (__main__.AdaptersTests.test_engines_identical) ... ok
+test_frame_macro_confirmation_frozen_count_and_recovery (__main__.AdaptersTests.test_frame_macro_confirmation_frozen_count_and_recovery) ... ok
+test_new_adapters_and_typed_rejections (__main__.AdaptersTests.test_new_adapters_and_typed_rejections) ... ok
+test_normalizer_modal_y_only_sequential_first_and_idempotent (__main__.AdaptersTests.test_normalizer_modal_y_only_sequential_first_and_idempotent) ... ok
+test_cancel_removes_partial_version_and_budget_rejects (__main__.CatalogPlatesTests.test_cancel_removes_partial_version_and_budget_rejects) ... ok
+test_quantities_scale_color_provenance_no_clobber (__main__.CatalogPlatesTests.test_quantities_scale_color_provenance_no_clobber) ... ok
+test_four_jobs_fit_fifth_add_rejected_unchanged (__main__.FrameTests.test_four_jobs_fit_fifth_add_rejected_unchanged) ... ok
+test_plate_layerwise_bed_bounds_brim_and_slow_first_per_object (__main__.FrameTests.test_plate_layerwise_bed_bounds_brim_and_slow_first_per_object) ... ok
+test_poll_frozen_no_replay_and_cancel (__main__.FrameTests.test_poll_frozen_no_replay_and_cancel) ... ok
+test_random_real_footprints_never_overlap_or_escape (__main__.LayoutTests.test_random_real_footprints_never_overlap_or_escape) ... ok
+test_rotation_overflow_invalid (__main__.LayoutTests.test_rotation_overflow_invalid) ... ok
+test_material_fill_equals_mask_and_tones_are_different (__main__.StencilDepositionTests.test_material_fill_equals_mask_and_tones_are_different) ... ok
+
+----------------------------------------------------------------------
+Ran 15 tests in 7.242s
+
+OK

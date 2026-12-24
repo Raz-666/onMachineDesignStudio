@@ -19,7 +19,7 @@
 #                       variables.cfg reset.
 #                       mainboard pin or EBB CAN split chain
 #    3. Klipper stack   klipper / moonraker / mainsail services + API check
-#    4. Python          the watcher is stdlib-only -> compile + smoke check
+#    4. Python          watcher compile + optional image dependency check
 #    5. r2-postproc     systemd unit installed / enabled / running / CURRENT
 #                       (the unit file is templated to YOUR user + paths)
 #    6. KAMP            optional adaptive meshing & purging - detected,
@@ -153,6 +153,21 @@ else
         . "${DIR}/tools/r2_setup_lib.sh"
         r2_lib_init "${CFG_DIR_DEFAULT}" "${DIR}" "${TS}" "${CHECK_ONLY}" "${SUDO}"
         R2_LIB_LOADED=1
+    fi
+fi
+
+# The included state config now requires the SD file-list guard extra.
+# setup --check is read-only; interactive setup only installs with consent.
+_SD_EXTRA="${R2_KLIPPER_DIR:-${HOME_DIR}/klipper}/klippy/extras/r2_sd_file_guard.py"
+if [ -L "${_SD_EXTRA}" ] && [ "$(readlink -f "${_SD_EXTRA}")" = "$(readlink -f "${DIR}/tools/r2_sd_file_guard.py")" ] && [ -L "${R2_KLIPPER_DIR:-${HOME_DIR}/klipper}/klippy/extras/r2_queue_intake.py" ] && [ "$(readlink -f "${R2_KLIPPER_DIR:-${HOME_DIR}/klipper}/klippy/extras/r2_queue_intake.py")" = "$(readlink -f "${DIR}/tools/r2_queue_intake.py")" ]; then
+    ok "R2 SD guard and generator intake are installed"
+else
+    warn "R2 SD guard or generator intake is missing; Klipper will not load this configuration"
+    ask_yn "Install the R2 SD guard and queue intake links now (will not overwrite another extra)?" n
+    if [ "${ASK_ANSWER}" = y ]; then
+        python3 "${DIR}/tools/r2_install_sd_guard.py" || warn "R2 extras install failed; do not restart Klipper"
+    else
+        info "run python3 ${DIR}/tools/r2_install_sd_guard.py before starting Klipper"
     fi
 fi
 
@@ -311,7 +326,7 @@ fi
 #  4) Python for the watcher
 # =====================================================================================
 echo
-echo "--- 4) Python (the watcher is stdlib-only) ---------------------------------------"
+echo "--- 4) Python (watcher and image dependencies) --------------------------------------"
 if command -v python3 >/dev/null 2>&1; then
     PYV="$(python3 -V 2>&1)"
     ok "python3 present (${PYV})"
@@ -319,6 +334,22 @@ if command -v python3 >/dev/null 2>&1; then
         ok "r2_postproc.py compiles clean"
     else
         warn "r2_postproc.py does NOT compile - package broken?"
+    fi
+    # The daemon's core uses stdlib, but image-based texture maps import
+    # Pillow lazily in this SAME system Python, not the Klipper venv.
+    if /usr/bin/python3 -c 'from PIL import Image, ImageFilter' >/dev/null 2>&1; then
+        ok "Pillow available to watcher Python (image texture maps)"
+    else
+        warn "Pillow missing from watcher Python: image-based texture maps will fail"
+        info "   Debian/Raspberry Pi OS: sudo apt install python3-pil (or install Pillow for /usr/bin/python3)"
+    fi
+    # Blocks PRINT and original-part workflows use Shapely in the same system
+    # interpreter as the watcher. An installed Klipper-venv copy is not enough.
+    if /usr/bin/python3 -c 'from shapely.geometry import Polygon; from shapely.ops import unary_union' >/dev/null 2>&1; then
+        ok "Shapely available to watcher Python (Blocks and part geometry)"
+    else
+        warn "Shapely missing from watcher Python: Blocks PRINT and part geometry cannot run yet"
+        info "   Debian/Raspberry Pi OS: sudo apt install python3-shapely"
     fi
 else
     warn "python3 missing!  sudo apt install python3"
@@ -354,9 +385,12 @@ else
     # byte-identical there is NOTHING to do (the old flow asked for sudo and
     # rewrote an unchanged file - field log .81)
     _tmpl_unit="$(mktemp)"
-    sed -e "s|^User=.*|User=${USER_NAME}|" \
-        -e "s|/home/pi/|${HOME_DIR}/|g" \
-        "${DIR}/tools/r2-postproc.service" > "${_tmpl_unit}"
+    if ! python3 "${DIR}/tools/r2_service_unit.py" \
+        "${DIR}/tools/r2-postproc.service" "${USER_NAME}" "${DIR}" "${GC_DIR}" > "${_tmpl_unit}"; then
+        warn "cannot render watcher unit for this package - installation skipped"
+        rm -f "${_tmpl_unit}"
+        exit 1
+    fi
     _unit_current=0
     if [ "${INSTALLED}" -eq 1 ] && cmp -s "${_tmpl_unit}" /etc/systemd/system/r2-postproc.service 2>/dev/null; then
         _unit_current=1
@@ -382,8 +416,8 @@ else
                     || warn "service installation failed - manual steps in INSTALL.md 3d"
             else
                 info "no sudo - manual install:"
-                info "   sed -i 's|^User=.*|User=${USER_NAME}|; s|/home/pi/|${HOME_DIR}/|g' ${DIR}/tools/r2-postproc.service"
-                info "   sudo cp ${DIR}/tools/r2-postproc.service /etc/systemd/system/"
+                info "   python3 '${DIR}/tools/r2_service_unit.py' '${DIR}/tools/r2-postproc.service' '${USER_NAME}' '${DIR}' '${GC_DIR}' > /tmp/r2-postproc.service"
+                info "   sudo install -m 644 /tmp/r2-postproc.service /etc/systemd/system/r2-postproc.service"
                 info "   sudo systemctl daemon-reload && sudo systemctl enable --now r2-postproc"
             fi
         else
@@ -743,12 +777,39 @@ if [ "${SWAPPINESS}" != "?" ] && [ "${SWAPPINESS}" -gt 10 ] 2>/dev/null; then
     fi
 fi
 
-# .40 optional source key wizard; never prompt during unattended/check runs.
+# Catalogue credentials must belong to the running watcher, not the invoking
+# root/admin account. Never transfer an API key via argv, logs or sudo env.
 if [ -f "${DIR}/tools/r2_catalog_cli.py" ]; then
-    if [ "${CHECK_ONLY:-0}" -eq 1 ] || [ ! -t 0 ] || [ ! -t 1 ]; then
-        python3 "${DIR}/tools/r2_catalog_cli.py" setup --check || echo "[!] catalogue setup check failed"
+    _r2_user="$(systemctl show r2-postproc.service -p User --value 2>/dev/null || true)"
+    if [ -z "${_r2_user}" ]; then
+        # systemd runs a loaded unit without User= as root. Do not configure
+        # the invoking sudo user and claim it belongs to that service.
+        _r2_load="$(systemctl show r2-postproc.service -p LoadState --value 2>/dev/null || true)"
+        if [ "${_r2_load}" = loaded ]; then _r2_user=root
+        else _r2_user="${SUDO_USER:-$(id -un)}"; fi
+    fi
+    _r2_check=""
+    if [ "${CHECK_ONLY:-0}" -eq 1 ] || [ ! -t 0 ] || [ ! -t 1 ]; then _r2_check="--check"; fi
+    echo "[i] Rebrickable-Einstellungen fuer r2-postproc-Benutzer: ${_r2_user}"
+    if [ "${_r2_user}" = "$(id -un)" ]; then
+        python3 "${DIR}/tools/r2_catalog_cli.py" setup ${_r2_check} || echo "[!] Katalogeinrichtung fehlgeschlagen; bisherige Daten bleiben erhalten"
+    elif command -v sudo >/dev/null 2>&1; then
+        if [ -n "${_r2_check}" ]; then
+            sudo -n -H -u "${_r2_user}" python3 "${DIR}/tools/r2_catalog_cli.py" setup --check || echo "[!] Katalogstatus fuer Dienstbenutzer nicht lesbar"
+        else
+            sudo -H -u "${_r2_user}" python3 "${DIR}/tools/r2_catalog_cli.py" setup || echo "[!] Katalogeinrichtung fuer Dienstbenutzer fehlgeschlagen; bisherige Daten bleiben erhalten"
+        fi
     else
-        python3 "${DIR}/tools/r2_catalog_cli.py" setup || echo "[!] catalogue setup skipped/failed; old local data retained"
+        echo "[!] Katalogeinrichtung nicht ausgefuehrt: kein Wechsel zu ${_r2_user} moeglich."
+    fi
+fi
+
+# Prepare the Bricks production slicer during normal setup, not in --check.
+if [ -f "${DIR}/tools/setup_practical.sh" ]; then
+    if [ "${CHECK_ONLY:-0}" -eq 1 ]; then
+        bash "${DIR}/tools/setup_practical.sh" --check && ok "Praxis-Slicer ready for service user" || info "Praxis-Slicer unavailable for service user (--check does not modify anything)"
+    else
+        bash "${DIR}/tools/setup_practical.sh" && fix "Praxis-Slicer ready" || warn "Praxis-Slicer setup incomplete; rerun setup when online"
     fi
 fi
 

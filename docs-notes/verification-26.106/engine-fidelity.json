@@ -1,0 +1,18 @@
+{
+  "previous_ref": "ad32fb61c54165119163ad205e62bc996acd32d8",
+  "engines": [
+    {
+      "file": "tools/r2_postproc.py",
+      "previous_sha256": "90f73fe46d8916dc3bf8c4deff12cf35691f55265cfeeab580a127a9f8ecd73d",
+      "current_sha256": "0a05c4936cae0dc29f60f4239eb7dfd35a00da2cc36b131544374ceacbb14541",
+      "only_release_stamp_changed": true
+    },
+    {
+      "file": "tools/r2_postproc_next.py",
+      "previous_sha256": "90f73fe46d8916dc3bf8c4deff12cf35691f55265cfeeab580a127a9f8ecd73d",
+      "current_sha256": "0a05c4936cae0dc29f60f4239eb7dfd35a00da2cc36b131544374ceacbb14541",
+      "only_release_stamp_changed": true
+    }
+  ],
+  "new_slicer_is_separate_module": true
+}

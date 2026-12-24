@@ -1,0 +1,26 @@
+{
+  "source": "User attachment bytes, not independently downloaded",
+  "author_page": "https://www.printables.com/@thall72/models",
+  "models": [
+    {
+      "part": "32607",
+      "page": "https://www.printables.com/model/452260-lego-compatible-32607dat-plate-1-x-1-round-with-3-",
+      "license_on_page": "CC0-1.0"
+    },
+    {
+      "part": "93061",
+      "page": "https://www.printables.com/model/982872-lego-compatible-93061dat-arm-skeleton-with-vertica",
+      "license_on_page": "CC0-1.0"
+    }
+  ],
+  "minifig": {
+    "page": "https://www.printables.com/model/457913-lego-compatible-classic-minifig-complete",
+    "license_on_page_and_supplied_pdf": "CC-BY-NC-SA-4.0",
+    "bundled_in_software": false,
+    "retained_locally": "uploads_ref/nozzle105/minifig.zip",
+    "stl_files": 15,
+    "variants": true
+  },
+  "uploaded_source_equals_published_stl_not_claimed": true,
+  "production_source_substitution": false
+}

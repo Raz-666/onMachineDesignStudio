@@ -71,6 +71,35 @@ class Release31Regressions(unittest.TestCase):
         self.assertFalse(any(line.startswith('M99106 ') for line in lines))
         self.assertIn('VARIABLE=f_fan_scale VALUE=1.5', '\n'.join(lines))
 
+    def test_hard_overrides_file_m106_zero_without_changing_scale_or_end(self):
+        body = load_macro('macros/06_temp_controls.cfg', 'gcode_macro M106')
+        for layer in (1, 3):
+            for live, percent, expected in ((True, 80, 204), (True, 0, 0), (False, 80, 0)):
+                with self.subTest(layer=layer, live=live, percent=percent):
+                    printer = self.printer(layer=layer, f_fan_live_on=live, f_fan_live=percent)
+                    lines = render_gcode(body, printer, {'S': 0})
+                    self.assertIn('SET_GCODE_VARIABLE MACRO=_STATE VARIABLE=file_fan VALUE=0', lines)
+                    self.assertEqual(['M99106 S%d' % expected], [x for x in lines if x.startswith('M99106 ')])
+        # Print end's delayed fan-off uses the native command, not M106.
+        end = load_macro('macros/08_print_start_stop.cfg', 'gcode_macro PRINT_END')
+        timer = load_macro('macros/08_print_start_stop.cfg', 'delayed_gcode _END_FAN_OFF')
+        self.assertIn('_END_FAN_OFF', end)
+        self.assertIn('M99106 S0', timer)
+        for cfg in (ROOT / 'macros').glob('*.cfg'):
+            self.assertNotIn('[gcode_macro M107]', cfg.read_text())
+
+    def test_scale_uses_file_value_and_never_invents_255_baseline(self):
+        body = load_macro('macros/10_live_tuning.cfg', 'gcode_macro SET_FAN_SCALE')
+        paused = self.printer(mode='paused', file_fan=128)
+        paused['print_stats']['state'] = 'paused'
+        self.assertFalse(any(x.startswith('M99106 ') for x in render_gcode(body, paused, {'PERCENT': 50})))
+        self.assertIn('M99106 S0', render_gcode(body, self.printer(file_fan=0), {'PERCENT': 50}))
+        self.assertIn('M99106 S142', render_gcode(body, self.printer(file_fan=178), {'PERCENT': 80}))
+        for printer in (self.printer(layer=1, file_fan=0),
+                        self.printer(f_fan_live_on=True, f_fan_live=0),
+                        self.printer(f_fan_live_on=True, f_fan_live=80)):
+            self.assertFalse(any(x.startswith('M99106 ') for x in render_gcode(body, printer, {'PERCENT': 50})))
+
     def test_file_fan_tracks_curves_and_hard_off_respects_first_layer(self):
         body = load_macro('macros/06_temp_controls.cfg', 'gcode_macro M106')
         for value in (0, 100, 255):
@@ -83,16 +112,28 @@ class Release31Regressions(unittest.TestCase):
     def test_stencil_all_plates_finalized_before_ready(self):
         import os
         events = []
-        namespace = dict(directory='/jobs', os=os, rv={'gen_out': 0}, POSTPROC_BUILD='test',
+        namespace = dict(directory='/jobs', os=os, POSTPROC_BUILD='test',
                          make_stencil=lambda p, **kw: ('/jobs/a.gcode', dict(
-                             files=['a.gcode', 'b.gcode'], width=30, height=20,
+                             mode='SPRAY', files=['a.gcode', 'b.gcode'], width=30, height=20,
                              thickness=1, steps=2, bridges=1, hole_d=4)),
                          _finalize_before_ready=lambda paths, **kw: events.extend(('meta', p) for p in paths),
-                         _moonraker_gcode=lambda script: events.append(('ready', script)),
+                         _job_report=lambda script: events.append(('ready', script)),
+                         _moonraker_gcode=lambda script: events.append(('error', script)),
+                         _JobCancelled=pp._JobCancelled, _sel_note=pp._sel_note,
                          _sel_line=pp._sel_line)
         callback = nested_function('_stl_job267', namespace)
-        self.assertEqual(['/jobs/a.gcode', '/jobs/b.gcode'], callback('image.png', {}, 'image.png'))
+        self.assertEqual(['/jobs/a.gcode', '/jobs/b.gcode'], callback('image.png', {'out_dir':'/jobs'}, 'image.png', {'gen_out': 1}))
         self.assertEqual(['meta', 'meta', 'ready'], [e[0] for e in events])
+        self.assertIn('Stencil ready', events[-1][1])
+        self.assertIn('_SELECT_FILE', events[-1][1])
+        events.clear()
+        namespace['_finalize_before_ready'] = lambda *a, **kw: (_ for _ in ()).throw(OSError('disk full'))
+        with self.assertRaises(OSError):
+            callback('image.png', {'out_dir':'/jobs'}, 'image.png', {'gen_out': 1})
+        self.assertEqual(['error'], [event[0] for event in events])
+        self.assertIn('Stencil error', events[0][1])
+        self.assertNotIn('Stencil ready', events[0][1])
+        self.assertNotIn('_SELECT_FILE', events[0][1])
 
     def test_toolchain_metadata_precedes_ready_and_selection(self):
         import os
@@ -100,12 +141,14 @@ class Release31Regressions(unittest.TestCase):
         namespace = dict(directory='/jobs', os=os, rel='src.gcode',
                          rvq={'gen_out': 1}, preset_path=None, tools=['scale'],
                          _plan259={'steps': ['scale']},
-                         _finalize_before_ready=lambda paths, **kw: events.append(('meta', paths)),
-                         _moonraker_gcode=lambda script: events.append(('ready', script)),
+                         _finalize_before_ready=lambda paths, **kw: events.append(('meta', paths, kw)),
+                         _job_report=lambda script: events.append(('ready', script)),
                          _sel_line=pp._sel_line)
         callback = nested_function('_tc_output259', namespace)
         callback('queue', '/jobs/final.gcode')
         self.assertEqual(['meta', 'ready'], [e[0] for e in events])
+        self.assertEqual(('/jobs/final.gcode', '/jobs/src.gcode'), (events[0][1][0], events[0][2]['src']))
+        self.assertIn('Chain ready', events[-1][1])
         self.assertIn('_SELECT_FILE', events[-1][1])
         events.clear()
         namespace['_finalize_before_ready'] = lambda *a, **kw: (_ for _ in ()).throw(OSError('disk full'))
@@ -152,6 +195,18 @@ class Release31Regressions(unittest.TestCase):
             value = cfg.get('menu __main __live __temp __' + key, 'enable')
             self.assertEqual('{False}', value)
 
+    def test_index_sanitizer_preserves_decimal_motion_values(self):
+        from r266_manual_index import saeubere
+        self.assertEqual('Z offset -0.04mm (full step)', saeubere('Z offset -0.04mm (full step)'))
+        self.assertEqual('Z offset +0.12mm (3 steps)', saeubere('Z offset +0.12mm (3 steps)'))
+        self.assertEqual('old here', saeubere('old (.135) here'))
+        self.assertEqual('old text', saeubere('old .142d text'))
+        manual = (ROOT / 'MANUAL.md').read_text()
+        self.assertIn('Z offset -0.04 mm', manual)
+        self.assertIn('Z offset -0.12 mm', manual)
+        self.assertIn('Z offset +0.12 mm', manual)
+        self.assertNotIn('start dialog: cancel (nothing is hot yet)', manual)
+
     def test_pdf_index_has_every_macro(self):
         from r266_manual_index import zellen_aus_handbuch
         text = (ROOT / 'MANUAL.md').read_text().split('## 25. Complete macro index', 1)[1].split('## 26.', 1)[0]
@@ -164,6 +219,12 @@ class Release31Regressions(unittest.TestCase):
         self.assertIn('SET_CONSOLE_VERBOSE', rows)
         self.assertNotIn('STL_EXPORT', rows)
         self.assertIn('SET_FAN_HARD', rows)
+        # Also inspect the shipped PDF's index, not just its Markdown source.
+        from pypdf import PdfReader
+        pdf = '\n'.join(page.extract_text() or '' for page in PdfReader(ROOT / 'MANUAL.pdf').pages)
+        index = pdf.split('25 · Complete macro index', 1)[1].split('26 ·', 1)[0]
+        compact = ''.join(index.split())  # PDF line wraps may split macro names
+        self.assertEqual([], sorted(name for name in makros() if name not in compact))
 
 
 if __name__ == '__main__':

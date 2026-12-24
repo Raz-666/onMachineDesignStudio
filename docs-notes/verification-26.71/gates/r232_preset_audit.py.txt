@@ -1,0 +1,60 @@
+PASS  S7 the engine knows exactly the audited generators
+PASS  S1 TEXTURE save: store value survives shlex+literal_eval (dict)
+PASS  S2 TEXTURE snapshot carries the headline keys (9 values)
+PASS  S3 TEXTURE load: every key re-saved, values round-trip exactly
+PASS  S4 TEXTURE delete: store without the entry
+PASS  S1 LITHO save: store value survives shlex+literal_eval (dict)
+PASS  S2 LITHO snapshot carries the headline keys (20 values)
+PASS  S3 LITHO load: every key re-saved, values round-trip exactly
+PASS  S4 LITHO delete: store without the entry
+PASS  S1 LABEL save: store value survives shlex+literal_eval (dict)
+PASS  S2 LABEL snapshot carries the headline keys (26 values)
+PASS  S3 LABEL load: every key re-saved, values round-trip exactly
+PASS  S4 LABEL delete: store without the entry
+PASS  S1 PLOT save: store value survives shlex+literal_eval (dict)
+PASS  S2 PLOT snapshot carries the headline keys (15 values)
+PASS  S3 PLOT load: every key re-saved, values round-trip exactly
+PASS  S4 PLOT delete: store without the entry
+PASS  S1 TIE save: store value survives shlex+literal_eval (dict)
+PASS  S2 TIE snapshot carries the headline keys (5 values)
+PASS  S3 TIE load: every key re-saved, values round-trip exactly
+PASS  S4 TIE delete: store without the entry
+PASS  S1 ANGLE save: store value survives shlex+literal_eval (dict)
+PASS  S2 ANGLE snapshot carries the headline keys (15 values)
+PASS  S3 ANGLE load: every key re-saved, values round-trip exactly
+PASS  S4 ANGLE delete: store without the entry
+PASS  S1 SEAL save: store value survives shlex+literal_eval (dict)
+PASS  S2 SEAL snapshot carries the headline keys (6 values)
+PASS  S3 SEAL load: every key re-saved, values round-trip exactly
+PASS  S4 SEAL delete: store without the entry
+PASS  S1 FRAME save: store value survives shlex+literal_eval (dict)
+PASS  S2 FRAME snapshot carries the headline keys (26 values)
+PASS  S3 FRAME load: every key re-saved, values round-trip exactly
+PASS  S4 FRAME delete: store without the entry
+PASS  S1 BRICKS save: store value survives shlex+literal_eval (dict)
+PASS  S2 BRICKS snapshot carries the headline keys (5 values)
+PASS  S3 BRICKS load: every key re-saved, values round-trip exactly
+PASS  S4 BRICKS delete: store without the entry
+PASS  S1 BRICKKIT save: store value survives shlex+literal_eval (dict)
+PASS  S2 BRICKKIT snapshot carries the headline keys (4 values)
+PASS  S3 BRICKKIT load: every key re-saved, values round-trip exactly
+PASS  S4 BRICKKIT delete: store without the entry
+PASS  S1 FIGURES save: store value survives shlex+literal_eval (dict)
+PASS  S2 FIGURES snapshot carries the headline keys (6 values)
+PASS  S3 FIGURES load: every key re-saved, values round-trip exactly
+PASS  S4 FIGURES delete: store without the entry
+PASS  S1 COLORPIC save: store value survives shlex+literal_eval (dict)
+PASS  S2 COLORPIC snapshot carries the headline keys (9 values)
+PASS  S3 COLORPIC load: every key re-saved, values round-trip exactly
+PASS  S4 COLORPIC delete: store without the entry
+PASS  S1 STRINGART save: store value survives shlex+literal_eval (dict)
+PASS  S2 STRINGART snapshot carries the headline keys (4 values)
+PASS  S3 STRINGART load: every key re-saved, values round-trip exactly
+PASS  S4 STRINGART delete: store without the entry
+PASS  S5 texture LIBRARY load works (read-only looks apply)
+PASS  S5 texture LIBRARY delete refuses honestly
+PASS  S6 CORRUPT store: engine survives, save starts fresh + says why
+PASS  S6b healthy store: no false corrupt warning
+PASS  S8 pre-fix pollution: 5 library copies heal + persist, own preset stays
+
+R232 PRESET AUDIT: 58 checks, 0 FAIL - save/load/delete green for every generator

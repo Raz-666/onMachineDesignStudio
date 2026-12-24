@@ -1,0 +1,56 @@
+{
+  "previous_ref": "64da047",
+  "comparison": "parsed gcode, outer calibration guard removed and boundary whitespace stripped",
+  "setters": [
+    {
+      "macro": "SET_GLOBAL_SPEED",
+      "parsed_normal_branch_equal_80": true,
+      "sha256": "5b40e8df564d723fb266be92ce7461b6d8dac1a37a031eddc5e2b000e44e3c17"
+    },
+    {
+      "macro": "SET_GLOBAL_ACCEL",
+      "parsed_normal_branch_equal_80": true,
+      "sha256": "1609c63ec4eefe0455255c5a31f22ffff79918eb5743d218cec9c8584f378d57"
+    },
+    {
+      "macro": "SET_GLOBAL_ACCEL_PERCENT",
+      "parsed_normal_branch_equal_80": true,
+      "sha256": "ac6e0a1b91b394e0e1acce64047a21b0c52904f3e8fb25b54d8c2c1b4e5e0c70"
+    },
+    {
+      "macro": "SET_LIVE_ACCEL",
+      "parsed_normal_branch_equal_80": true,
+      "sha256": "bcd13ca7bec00fe3c536472f185910e42aab5513200b8ab2a88a922912606aeb"
+    },
+    {
+      "macro": "SET_LIVE_VELOCITY",
+      "parsed_normal_branch_equal_80": true,
+      "sha256": "39fad08537e601e520b7c5250c251d17e42ab40921885f9c69029035b5ec88e6"
+    },
+    {
+      "macro": "SET_LIVE_MINIMUM_CRUISE_RATIO",
+      "parsed_normal_branch_equal_80": true,
+      "sha256": "53ff0151799daca8142e8a035d96c41c3ceba1f296e91221a89dcc00e5944d3d"
+    },
+    {
+      "macro": "SET_LIVE_SQUARE_CORNER",
+      "parsed_normal_branch_equal_80": true,
+      "sha256": "0d78aa1c082580f6ae43fd3b7ecd25f4157c08b628945f5e05608deb96daa728"
+    },
+    {
+      "macro": "SET_FLOW_RATE",
+      "parsed_normal_branch_equal_80": true,
+      "sha256": "31b4357534da571251bf24b3b2b8d340fc1559ab099c4cb13007a29433a81bb3"
+    },
+    {
+      "macro": "SET_INFILL_SPEED",
+      "parsed_normal_branch_equal_80": true,
+      "sha256": "7eaa05632e3c8a468d1e70b81ce86f062099542275ab76cdeb3dd8ccc93bf7f1"
+    },
+    {
+      "macro": "SET_INFILL_ACCEL",
+      "parsed_normal_branch_equal_80": true,
+      "sha256": "10d0bbd0a333b552a396a8a8f50506053df3ab4fe9f859b89afe53c2f3513a8a"
+    }
+  ]
+}

@@ -37,16 +37,13 @@
 #   Menü    — web/menu_structure.json, Baum __main __preprint __mods mit
 #             input_min/input_max/input_step und SAVE_VARIABLE-Namen
 #
-# GRENZEN (bewusst, Phase 2a):
-#   - run_chain arbeitet mit EINSETZBAREN Schritt-Funktionen (step_runner);
-#     die ANBINDUNG der echten System-Werkzeuge (Watcher/_spawn_job/Makros)
-#     ist Phase 2b — hier wird NICHTS am Produkt r2_postproc.py geändert
-#   - Multi-Output-Werkzeuge (Cake PART=BOTH -> U+L) bleiben in Ketten
-#     abgelehnt (outputs != 1), bis die Verzweigungssemantik geklärt ist
-#   - Ausgabe-Namenskonvention Vnn_<stem>.gcode im Ordner Toolchain/ ist
-#     SEIT R259 (Phase 2b/2) Systemverhalten: der Watcher hebt die Nummer
-#     mit _next_gen_version an (plan_chain, first_version) — kein zweiter
-#     Lauf kollidiert mit der Endausgabe des ersten.
+# GRENZEN UND VERZWEIGUNG:
+#   - run_chain ist der lineare Einzelausgabe-Runner. Die aktuelle Queue
+#     behandelt mehrteilige Cake-/Mold-Ausgaben als getrennte Zweigjobs;
+#     nachfolgende Schritte laufen je Zweig. Jobs können unabhängig enden,
+#     bereits veröffentlichte Ergebnisse werden bei späterem Fehler behalten.
+#   - Unbekannte Mehrfachausgabe-Werkzeuge werden weiterhin abgelehnt.
+#   - Namens- und Kollisionsregeln stehen in docs-notes/NAMENSKONVENTION.md.
 # ============================================================================
 
 import argparse
@@ -60,7 +57,7 @@ SCHEMA = 'r2-toolchain/1'
 PLAN_SCHEMA = 'r2-toolchain-plan/1'
 RUN_SCHEMA = 'r2-toolchain-run/1'
 MAX_STEPS = 16
-MAX_PARAMS_PER_STEP = 16
+MAX_PARAMS_PER_STEP = 32
 MAX_DESCRIPTION = 200
 OUTPUT_MODES = ('save', 'preview', 'queue')   # §21
 JOB_STATES = ('queued', 'running', 'success', 'failed', 'cancelled')  # §22.1
@@ -122,27 +119,14 @@ def _chain_tag(preset, limit=24):
     return ''.join(parts)[:limit]
 
 # macros/17_generator.cfg:1179 — die 27 Muster-Codes (Reihenfolge dort).
-TEXTURE_PATTERNS = (
-    'RIDGES', 'WAVES', 'GRID', 'HATCH', 'CHECKER', 'HEX', 'HONEYCOMB',
-    'BASKET', 'ROPE', 'PLANKS', 'BRICKS', 'SANDSTONE', 'CONCRETE', 'CLAY',
-    'CREPE', 'FABRIC', 'PLUSH', 'HILBERT', 'SCRATCH', 'GLITCH', 'KNIT',
-    'FLUTED', 'BARK', 'SCALES', 'FACETS', 'MACRAME', 'MAP',
-    # R265/R265.3 (was never extended there - latent inconsistency):
-    'STONEWALL', 'RUBBLE', 'TILES', 'PARQUET', 'LAMINATE', 'MAZE',
-    'PERFORATION', 'VENT', 'CARBON', 'PINDOTS', 'OCTAGONS', 'CHAINLINK',
-    'NETGRID',
-    # R266.2 bite 3: organics
-    'RINGS', 'OAK', 'BEECH', 'KNOT', 'OLDBARK', 'LEATHER', 'ORANGE',
-    'CRACKS', 'WRINKLE',
-    # R266.3 bite 4: decor & haptics
-    'HEARTS', 'GOLF', 'BASKETBALL', 'RAUFASER', 'ROOFTILES', 'CROCHET',
-)
+# The chain uses exactly the patterns supported by the active texture engine.
+from r2_texture import PATTERN_NAMES as TEXTURE_PATTERNS
 
 # ---------------------------------------------------------------------------
 # Menü-Zuordnung: LCD-Gruppe (letztes Segment der Menü-ID) -> Werkzeugname.
 # Quelle: web/menu_structure.json, Baum __main __preprint __mods
 # (Gruppen: __poff __tex __rng __scale __twist __mirror __cake __plot).
-# cake: PART=BOTH erzeugt ZWEI Dateien (H3) -> outputs=2, in Ketten gesperrt.
+# cake: PART=BOTH erzeugt zwei Zweige, beide laufen durch Folgeschritte.
 # ---------------------------------------------------------------------------
 MENU_TOOL_MAP = {
     '__rng':    {'name': 'range',   'title': 'Range — Schichtfenster (make_range:1937)'},
@@ -183,7 +167,8 @@ _ANCHOR_MENU_ALIASES = {
               'mid_pos': 'scale_xy_mid_pos',
               'mid_curve': 'scale_xy_mid_curve'},
     'texture': {'scale_mm': 'texture_scale', 'zsize_mm': 'texture_zsize',
-                'depth_mm': 'texture_amp', 'seed': 'texture_seed'},
+                'depth_mm': 'texture_amp', 'delta_mm': 'texture_delta',
+                'seed': 'texture_seed'},
     'twist': {'deg': 'twist_deg'},
     'mirror': {},   # Achse ist Enum (x/y) vs. LCD-Index 0/1: keine
                     # Bereichs-Alteste vergleichbar; Zuordnung im Adapter
@@ -201,13 +186,13 @@ TOOL_REGISTRY = {
         'params': {
             # R286: Range-Start ab Schicht 1 erlaubt (war min=2, machte
             # start=1 zu einem Schema-Verstoß - die Engine clampft nicht).
-            'start': {'type': 'int', 'min': 1, 'max': 9999, 'required': True,
-                      'note': 'Menü-Maximum dynamisch (total_layers)'},
-            'end': {'type': 'int', 'min': 2, 'max': 9999, 'required': True,
-                    'note': 'Menü-Maximum dynamisch (total_layers)'},
-            'floor': {'type': 'int', 'min': 0, 'max': 10,
+            'start': {'type': 'int', 'min': 1, 'max': 999999, 'required': True,
+                      'note': 'Menü-Maximum; Dateianzahl wird beim Generieren ermittelt'},
+            'end': {'type': 'int', 'min': 1, 'max': 999999, 'required': True,
+                    'note': 'Menü-Maximum; Dateianzahl wird beim Generieren ermittelt'},
+            'floor': {'type': 'int', 'min': 0, 'max': 999999,
                       'required': False, 'default': 0},
-            'top': {'type': 'int', 'min': 0, 'max': 10,
+            'top': {'type': 'int', 'min': 0, 'max': 999999,
                     'required': False, 'default': 0},
             'brim': {'type': 'int', 'min': 0, 'max': 10,
                      'required': False, 'default': 0},
@@ -254,12 +239,25 @@ TOOL_REGISTRY = {
                          'required': True},
             'depth_mm': {'type': 'number', 'min': 0.05, 'max': 4.0,
                          'required': True},   # R266: >1.0 = DEEP RELIEF
+            # 26.37 DISPLACE: Delta-Tiefe (0 = aus; >0 = Displacement-Modus,
+            # Flow-Konvention: E reitet die verschobene Sehnenlaenge)
+            'delta_mm': {'type': 'number', 'min': 0.0, 'max': 25.0,
+                         'required': False, 'default': 0.0},
             # lcd_menues.cfg:3458: LCD-Index 1 = OUT, 0 = IN;
             # Engine-Default 'OUT' (r2_postproc.py:28286).
             'direction': {'type': 'enum', 'values': ('IN', 'OUT'),
                           'required': False, 'default': 'OUT'},
-            'seed': {'type': 'int', 'min': 1, 'max': 999,
+            'seed': {'type': 'int', 'min': 0, 'max': 999,
                      'required': False, 'default': 1},
+            'mode': {'type': 'enum', 'values': ('AUTO', 'FUZZY', 'BUMPS', 'DISPLACE'), 'required': False, 'default': 'AUTO'},
+            'fuzzy_thick': {'type': 'number', 'min': 0.05, 'max': 1.5, 'required': False, 'default': 0.3},
+            'fuzzy_density': {'type': 'number', 'min': 10, 'max': 100, 'required': False, 'default': 100},
+            'tilt': {'type': 'enum', 'values': ('OFF', 'ON'), 'required': False, 'default': 'OFF'},
+            'blur': {'type': 'number', 'min': 0, 'max': 2, 'required': False, 'default': 0},
+            'top_surface': {'type': 'int', 'min': 0, 'max': 1, 'required': False, 'default': 0},
+            'map_mode': {'type': 'enum', 'values': ('TILE', 'ONCE'), 'required': False, 'default': 'TILE'},
+            'map_pos': {'type': 'enum', 'values': ('TOP', 'CENTER', 'BOTTOM'), 'required': False, 'default': 'CENTER'},
+            'preset_tag': {'type': 'tag', 'required': False},
         },
         'rules': [],
     },
@@ -309,13 +307,14 @@ TOOL_REGISTRY = {
             'surface': {'type': 'enum', 'values': ('STANDARD', 'FINE',
                                                    'FUZZY'),
                         'required': False, 'default': 'STANDARD'},
-            # BOTH (2 Dateien) hat in Ketten keine Semantik (die Cake-
-            # Regel) - der Enum lehnt es schon bei der Preset-Validierung
-            # ab, der Adapter zur Laufzeit gleich mit
-            'part': {'type': 'enum', 'values': ('TOP', 'BOTTOM'),
+            # BOTH is branch-capable; the linear single-output adapter
+            # still rejects it if called without the branching runner.
+            'part': {'type': 'enum', 'values': ('TOP', 'BOTTOM', 'BOTH'),
                      'required': False, 'default': 'TOP'},
             'plane': {'type': 'enum', 'values': ('AUTO', 'MID', 'OFF'),
                       'required': False, 'default': 'AUTO'},
+            'layout': {'type': 'enum', 'values': ('AUTO', 'VSPLIT', 'FLAT'),
+                       'required': False, 'default': 'AUTO'},
             'zoff': {'type': 'number', 'min': -50.0, 'max': 250.0,
                      'required': False, 'default': 0.0},
             # R271: sector stage - in Ketten immer 0 gepinnt (die Regel
@@ -325,20 +324,16 @@ TOOL_REGISTRY = {
             # Meldung statt "unbekannt" kriegen.
             'sectors': {'type': 'int', 'min': 0, 'max': 2,
                         'required': False, 'default': 0,
-                        'note': 'Ketten: nur 0 - 3/4-part = LCD-only'},
+                        'note': 'Mehrteilige Ausgabe wird verzweigt weiterverarbeitet'},
         },
-        'rules': [{'a': 'sectors', 'op': 'is', 'value': 0,
-                   'msg': '3/4-part schreibt ein Stueck-Set (mehrere '
-                          'Dateien) - im Generator-Menue __preprint __mods __mold '
-                          'bauen, nicht in der Kette'}],
+        'rules': [],
     },
 
     # R273 (J2 bite 2): parametric BLANK mold - no input file needed
     # (the blank IS the source; the chain input is ignored). 16 params
     # = the cap: the rest (gap, pour, funnel, vent, pin, draft, zoff,
     # pocket dims) stays on the engine defaults - the LCD menu carries
-    # the full set. part=BOTH (2 Dateien) und Sektoren (Stueck-Set)
-    # bleiben wie beim mold in Ketten gesperrt.
+    # the full set. BOTH and sector outputs branch into separate jobs.
     'mold_blank': {
         'title': 'Blank-Mold — parametrischer Grundkoerper (make_mold_'
                  'blank R273/J2; LCD-UI im Generator-Menue __preprint __mods __mold '
@@ -375,30 +370,32 @@ TOOL_REGISTRY = {
             'surface': {'type': 'enum', 'values': ('STANDARD', 'FINE',
                                                    'FUZZY'),
                         'required': False, 'default': 'STANDARD'},
-            'part': {'type': 'enum', 'values': ('TOP', 'BOTTOM'),
+            'part': {'type': 'enum', 'values': ('TOP', 'BOTTOM', 'BOTH'),
                      'required': False, 'default': 'TOP'},
             'plane': {'type': 'enum', 'values': ('AUTO', 'MID', 'OFF'),
                       'required': False, 'default': 'OFF'},
             'sectors': {'type': 'int', 'min': 0, 'max': 2,
                         'required': False, 'default': 0,
-                        'note': 'Ketten: nur 0 - 3/4-part = LCD-only'},
+                        'note': 'Mehrteilige Ausgabe wird verzweigt weiterverarbeitet'},
         },
-        'rules': [{'a': 'sectors', 'op': 'is', 'value': 0,
-                   'msg': '3/4-part schreibt ein Stueck-Set (mehrere '
-                          'Dateien) - im Generator-Menue __preprint __mods __mold '
-                          'bauen, nicht in der Kette'}],
+        'rules': [],
     },
 }
 
 # U46: every actual pre-print transformation has an executable adapter.
 TOOL_REGISTRY.update({
+    'filefix': {'title':'File fix on previous output', 'outputs':1, 'params':{
+        'what':{'type':'enum','values':('RETRACT','VOL','FLOWCAP','TRAVEL','TRAVELACC','SEGMENTS','QUALITY','SPEED'),'default':'RETRACT'},
+        'cap':{'type':'number','min':.5,'max':50,'default':12},
+        'speed':{'type':'number','min':0,'max':300,'default':0},
+        'accel':{'type':'int','min':0,'max':100000,'default':8000}},'rules':[]},
     'blocks': {'title':'Blocks - supported occupancy print', 'outputs':1,
         'params':{a:{'type':'number','min':1,'max':8,'default':3} for a in ('x','y','z')},'rules':[]},
-    'cake': {'title':'Cut & Split - one explicitly chosen half','outputs':1,'params':{
+    'cake': {'title':'Cut & Split - upper, lower, or both','outputs':1,'params':{
         'pitch':{'type':'number','min':-90,'max':90,'default':0},
         'roll':{'type':'number','min':-90,'max':90,'default':0},
         'zoff':{'type':'number','min':-50,'max':250,'default':5},
-        'part':{'type':'enum','values':('UPPER','LOWER'),'default':'UPPER'},
+        'part':{'type':'enum','values':('UPPER','LOWER','BOTH'),'default':'UPPER'},
         'reorient':{'type':'int','min':0,'max':1,'default':1}},'rules':[]},
     'plot': {'title':'Plot - frozen start overrides, pen files only','outputs':1,'params':{
         'speed':{'type':'int','min':10,'max':400,'default':100},
@@ -410,6 +407,26 @@ TOOL_REGISTRY.update({
 # ---------------------------------------------------------------------------
 # Menü-Daten laden und Registry ableiten
 # ---------------------------------------------------------------------------
+
+# Range openings belong to each saved chain step, independently for floor/top.
+for _side in ('floor','top'):
+    TOOL_REGISTRY['range']['params'][_side+'_hole_kind']={'type':'enum','values':('OFF','ROUND','POLYGON','COIN'),'required':False,'default':'ROUND'}
+    TOOL_REGISTRY['range']['params'][_side+'_hole_sides']={'type':'int','min':3,'max':64,'required':False,'default':6}
+    TOOL_REGISTRY['range']['params'][_side+'_shape']={'type':'int','min':0,'max':1,'required':False,'default':0}
+    TOOL_REGISTRY['range']['params'][_side+'_fill']={'type':'int','min':0,'max':1,'required':False,'default':1 if _side=='top' else 0}
+
+# Additional Scale profile points are carried through presets and LCD chains.
+for _i in (2,3,4):
+    _prefix='p%d_'%_i
+    TOOL_REGISTRY['scale']['params'].update({
+        _prefix+'on': {'type':'int','min':0,'max':1,'required':False,'default':0},
+        _prefix+'x': {'type':'int','min':25,'max':300,'required':False,'default':100},
+        _prefix+'y': {'type':'int','min':25,'max':300,'required':False,'default':100},
+        _prefix+'pos': {'type':'int','min':1,'max':99,'required':False,'default':{2:25,3:50,4:75}[_i]},
+        _prefix+'curve': {'type':'enum','values':('linear','bezier'),'required':False,'default':'bezier'},
+    })
+TOOL_REGISTRY['scale']['params']['top_curve']={'type':'enum','values':('linear','bezier'),'required':False,'default':'linear'}
+
 
 def load_menu_data(path=None):
     """Laedt den Menü-Export (web/menu_structure.json — Quelle der Wahrheit,
@@ -513,6 +530,9 @@ def build_registry(menu_data):
             'params': params,
             'rules': list(enrich.get('rules', [])),
         }
+    # File fixes live in Pre-Print > Fixes, not in the modifier subgroup.
+    if _find_node(menu_data['tree'], '__main __preprint __fixes __chain') is not None:
+        registry['filefix'] = dict(TOOL_REGISTRY['filefix'])
     return registry
 
 
@@ -545,6 +565,10 @@ def registry_drift(registry=None, menu_data=None):
                 m_val = menu_spec.get(bound)
                 if bound in menu_spec and 'note' in menu_spec:
                     continue          # dynamische Menü-Grenze: nicht vergleichbar
+                # The chain's zero is the disabled sentinel; the LCD row is
+                # visible only in DISPLACE mode and starts at 0.5 mm.
+                if (tool, anchor_name, bound, a_val, m_val) == ('texture', 'delta_mm', 'min', 0.0, 0.5):
+                    continue
                 if a_val is not None and m_val is not None and a_val != m_val:
                     drift.append('%s.%s: Anker-%s=%r != Menü-%s=%r'
                                  % (tool, anchor_name, bound, a_val,
@@ -572,6 +596,8 @@ def _type_ok(value, spec):
         return _is_number(value)
     if kind == 'enum':
         return isinstance(value, str) and value in spec['values']
+    if kind == 'tag':
+        return isinstance(value, str) and bool(re.fullmatch(r'[A-Za-z0-9]{1,48}', value))
     return False
 
 
@@ -613,6 +639,9 @@ def _validate_params(tool, params, where, errors, registry):
         if pspec.get('required') and name not in params:
             errors.append('%s: Pflichtparameter "%s" fehlt (Werkzeug "%s")'
                           % (where, name, tool))
+    delta = params.get('delta_mm') if tool == 'texture' else None
+    if _is_number(delta) and 0 < delta < 0.5:
+        errors.append('%s: texture delta_mm must be 0 (off) or at least 0.5 mm' % where)
     for rule in registry[tool].get('rules', ()):
         a = params.get(rule['a'])
         b = params.get(rule['b']) if 'b' in rule else None
@@ -629,6 +658,28 @@ def _validate_params(tool, params, where, errors, registry):
             if rule['op'] == 'le' and not a <= b:
                 errors.append('%s: "%s" (%r) muss <= "%s" (%r) sein'
                               % (where, rule['a'], a, rule['b'], b))
+
+
+def effective_outputs(tool, params, registry=None):
+    """Wirkliche Ausgabemenge eines Kettenschritts.
+
+    Cake/Mold erzeugen je nach Parametern ein oder mehrere Ergebnisse.
+    Mehrteilige Schritte werden vom Queue-Runner verzweigt, die nachfolgenden
+    Schritte auf jeden Zweig einzeln angewendet. Der Wert ist ein Erkennungs-
+    merkmal, keine exakte Anzahl der Sektor-Dateien."""
+    reg = (registry or TOOL_REGISTRY).get(tool, {})
+    n = reg.get('outputs', 1)
+    if tool in ('cake', 'mold', 'mold_blank'):
+        p = params or {}
+        part = str(p.get('part', '') or '').strip().upper()
+        try:
+            sec = int(float(p.get('sectors', 0) or 0))
+        except (TypeError, ValueError):
+            sec = 0
+        if sec <= 0 and (part == '' or part in ('UPPER', 'LOWER', 'TOP', 'BOTTOM')):
+            return 1
+        return max(n, 2)
+    return n
 
 
 def validate_preset(preset, registry=None):
@@ -686,9 +737,18 @@ def validate_preset(preset, registry=None):
             errors.append('%s: unbekanntes Werkzeug %r (registriert: %s)'
                           % (where, tool, ', '.join(sorted(registry))))
             continue
-        if registry[tool].get('outputs', 1) != 1:
-            errors.append('%s: Werkzeug "%s" erzeugt mehrere Ausgaben — '
-                          'in Ketten (noch) nicht zulaessig' % (where, tool))
+        _eff_out = effective_outputs(tool, step.get('params') or {}, registry)
+        if _eff_out != 1 and tool not in ('cake', 'mold', 'mold_blank'):
+            if tool in ('mold', 'mold_blank'):
+                errors.append('%s: %s erzeugt mit diesen Einstellungen %d '
+                              'Dateien - eine lineare Kette braucht genau '
+                              'eine (Teil UPPER/LOWER bzw. TOP/BOTTOM '
+                              'waehlen, sectors=0). Mehrdatei-Modi (BOTH / '
+                              'Stueck-Set) baut das Generator-Menue '
+                              'standalone' % (where, tool, _eff_out))
+            else:
+                errors.append('%s: Werkzeug "%s" erzeugt mehrere Ausgaben '
+                              '- in Ketten nicht zulaessig' % (where, tool))
         if 'params' in step:
             _validate_params(tool, step['params'], where, errors, registry)
         else:
@@ -819,6 +879,52 @@ def load_preset_file(path, registry=None):
     if not ok:
         return None, ['%s: %s' % (os.path.basename(path), e) for e in errors]
     return preset, []
+
+
+def output_stem(source, steps, selected_first=None):
+    """Accumulate applied operation markers; newest is directly after base.
+
+    Only call for steps actually applied. selected_first identifies the
+    independently queued plate of a multi-output mold step (zero based).
+    """
+    from r2_output_names import insert_marker, scale_marker, tex_marker, twist_marker, compact_stem
+    stem = os.path.basename(source)
+    if stem.lower().endswith('.gcode'):
+        stem = stem[:-6]
+    for index, step in enumerate(steps):
+        tool = step['tool']
+        p = _effective_params(tool, step.get('params'), TOOL_REGISTRY)
+        if tool == 'range':
+            mk = 'R%dto%d' % (p['start'], p['end'])
+        elif tool == 'scale':
+            sx, sy = p['x']/100., p['y']/100.
+            tx = (p.get('top_x') or p['x'])/100.
+            ty = (p.get('top_y') or p['y'])/100.
+            taper = (tx != sx or ty != sy or
+                     (p.get('mid_x') and p['mid_x'] != p['x']) or
+                     (p.get('mid_y') and p['mid_y'] != p['y']))
+            mk = scale_marker(sx, sy, tx if taper else None, ty if taper else None,
+                              (p.get('mid_x') or 0)/100., (p.get('mid_y') or 0)/100., p.get('mid_pos', 50))
+        elif tool == 'texture':
+            mk = tex_marker(p.get('preset_tag') or p.get('pattern') or 'Texture')
+        elif tool == 'twist':
+            mk = twist_marker(p['deg'])
+        elif tool == 'mirror':
+            mk = 'M' + p['axis'].lower()
+        elif tool == 'cake':
+            mk = 'CutU' if p.get('part', 'UPPER') == 'UPPER' else 'CutL'
+        elif tool in ('mold', 'mold_blank'):
+            mk = 'Mold' + (str(selected_first + 1) if index == 0 and selected_first is not None else '')
+        elif tool == 'filefix':
+            mk = 'Fix' + p.get('what', 'RETRACT').title()
+        elif tool == 'blocks':
+            mk = 'Blk%dx%dx%d' % (round(p['x']), round(p['y']), round(p['z']))
+        elif tool == 'plot':
+            mk = 'Plot'
+        else:
+            raise ValueError('No output marker for tool %s' % tool)
+        stem = insert_marker(stem, mk)
+    return compact_stem(stem)
 
 
 def registry_report(registry=None):
@@ -1023,12 +1129,26 @@ TOOL_VAR_MAP = {
               'mid_curve': 'scale_xy_mid_curve'},
     'texture': {'pattern': 'texture_pattern', 'scale_mm': 'texture_scale',
                 'zsize_mm': 'texture_zsize', 'depth_mm': 'texture_amp',
-                'direction': 'texture_dir', 'seed': 'texture_seed'},
+                'delta_mm': 'texture_delta',
+                'direction': 'texture_dir', 'seed': 'texture_seed',
+                'mode':'texture_mode', 'fuzzy_thick':'texture_fuzzy_thick',
+                'fuzzy_density':'texture_fuzzy_density', 'tilt':'texture_tilt',
+                'blur':'texture_blur', 'top_surface':'texture_top', 'map_mode':'texture_map_mode', 'map_pos':'texture_map_pos',
+                'preset_tag':'texture_preset_name'},
     'twist': {'deg': 'twist_deg'},
     'mirror': {'axis': 'mirror_axis'},
 }
 
+for _side in ('floor','top'):
+    for _field in ('hole_kind','hole_sides','shape','fill'):
+        TOOL_VAR_MAP['range'][_side+'_'+_field]='range_'+_side+'_'+_field
+for _i in (2,3,4):
+    for _field in ('on','x','y','pos','curve'):
+        TOOL_VAR_MAP['scale']['p%d_%s'%(_i,_field)]='scale_xy_point%d_%s'%(_i,_field)
+TOOL_VAR_MAP['scale']['top_curve']='scale_xy_top_curve'
+
 TOOL_VAR_MAP.update({
+    'filefix':{'what':'filefix_kind','cap':'flowcap_limit','speed':'travel_speed','accel':'travelaccel_value'},
     'blocks':{a:'blocks_'+a for a in 'xyz'},
     'cake':{k:'cake_'+v for k,v in {'pitch':'pitch','roll':'roll','zoff':'zoff','part':'part','reorient':'reorient'}.items()},
     'plot':{k:'plot_ov_'+k for k in ('speed','x','y','z')},
@@ -1057,6 +1177,10 @@ def params_from_vars(tool, rv, registry=None):
             continue
         pspec = spec[name]
         raw = rv.get(var)
+        # Preserve compact legacy presets when the additional controls have
+        # never been used. Engine defaults supply the missing optional fields.
+        if tool == 'scale' and (name.startswith(('p2_','p3_','p4_')) or name == 'top_curve') and raw is None:
+            continue
         if raw is None or (isinstance(raw, str) and raw.strip() == ''):
             if 'default' in pspec:
                 params[name] = pspec['default']
@@ -1066,6 +1190,9 @@ def params_from_vars(tool, rv, registry=None):
                 params[name] = int(float(raw))
             elif pspec['type'] == 'number':
                 params[name] = float(raw)
+            elif pspec['type'] == 'tag':
+                from r2_output_names import tex_marker
+                params[name] = tex_marker(str(raw))[3:][:48]
             else:                                   # enum: plain string
                 params[name] = str(raw).strip()
         except (TypeError, ValueError):
@@ -1093,6 +1220,8 @@ def params_to_vars(tool, params, registry=None):
             out[var] = float(val)
         else:
             out[var] = str(val)
+    if tool == 'texture' and 'preset_tag' not in params:
+        out['texture_preset_name'] = ''
     return out
 
 
@@ -1141,7 +1270,7 @@ def chain_from_string(text):
             val = val.strip()
             pspec = TOOL_REGISTRY.get(tool, {}).get('params', {}).get(key)
             try:
-                if pspec is not None and pspec['type'] == 'enum':
+                if pspec is not None and pspec['type'] in ('enum', 'tag'):
                     params[key] = val                # enum: keep the word
                 elif '.' in val or 'e' in val.lower():
                     params[key] = float(val)

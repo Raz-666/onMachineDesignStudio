@@ -28,8 +28,24 @@ PREFIX = 'klipper-e3-r2d2/'
 EXCLUDE_DIRS = {'.git', 'analyse', 'manual_work', '__pycache__', 'r2_backups', 'backups',
                 'testprotokolle', '.mypy_cache', '.ruff_cache',
                 '.pytest_cache', '.audio_cache', '.venv', 'uploads_ref', 'releases',
-                'node_modules', 'dist', 'build', '.cache', '.local', '.config'}
-EXCLUDE_FILES = ['*.zip', '*.zip.sha256', '*.log', '.env', '.env.*', '*catalog-secrets*.json']
+                'node_modules', 'dist', 'build', '.cache', '.local', '.config',
+                # Auslieferung = System + PDFe + Endanwender-Doku. Entwickler-
+                # notizen, Recovery-/Verifikationsdaten und Testfixtures gehoeren
+                # nicht in den Endanwender-Update (waren ~80 MB der ~72 MB ZIP).
+                'docs-notes', 'testfixtures'}
+EXCLUDE_FILES = ['*.zip', '*.zip.sha256', '*.log', '.env', '.env.*', '*catalog-secrets*.json',
+                 # Testskripte, Checkpoint-Builder und Alt-Diagnosedumps bleiben draussen.
+                 'test_*.py', '*_test.py', 'checkpoint_zip_*.py', 'handover_inventory.py', 'R2-DOCTOR-*']
+# Historische Alt-Release-Checkskripte (rNNN_*): nur die zur Laufzeit referenzierten
+# wandern ins Produkt (aus setup.sh/update.sh/macros/Watcher referenziert).
+HISTORIC_TOOL_RE = re.compile(r'^r\d{3}_[a-z0-9_]+\.(py|sh)$')
+RUNTIME_TOOLS = {'r168_stampcheck.py', 'r193_gen_sweep.py', 'r197_gen_sweep.py'}
+
+
+def is_postproc_shim(source):
+    return ("R2_POSTPROC_COMPAT_SHIM = 1" in source
+            and ".with_name('r2_postproc.py')" in source
+            and "exec(_compat_loader.get_code('r2_postproc'), globals())" in source)
 
 
 def bump_version(version):
@@ -59,6 +75,8 @@ def bump_version(version):
                        "POSTPROC_RELEASE = '%s'" % new_ver, s)
             Path(p).write_text(s, encoding='utf-8')
             print('[bump] %s: %s -> %s' % (pp, old, new_ver))
+        elif pp.endswith('r2_postproc_next.py') and is_postproc_shim(s):
+            print('[bump] %s: compatibility shim uses canonical version' % pp)
         else:
             errors.append('POSTPROC_RELEASE not found in %s' % pp)
 
@@ -141,21 +159,58 @@ def run_gates():
 
 def product_path(rel):
     parts=Path(rel).parts
-    return bool(parts) and not any(p in EXCLUDE_DIRS for p in parts[:-1]) and not any(
-        fnmatch.fnmatch(parts[-1],pat) for pat in EXCLUDE_FILES) and not parts[-1].endswith(('.r2bak','.r2tmp'))
+    if not parts:
+        return False
+    if any(p in EXCLUDE_DIRS for p in parts[:-1]):
+        return False
+    name = parts[-1]
+    if parts[0] == 'tools' and HISTORIC_TOOL_RE.match(name) and name not in RUNTIME_TOOLS:
+        return False
+    return not any(fnmatch.fnmatch(name, pat) for pat in EXCLUDE_FILES) and not name.endswith(('.r2bak','.r2tmp'))
 
 
 def build_zip(version,ref='HEAD',output_dir=None):
     """All product files from git archive, never working-tree or diff bytes."""
     revision=subprocess.check_output(['git','rev-parse','--verify',ref+'^{commit}'],cwd=REPO,text=True).strip()
     expected='R2-'+version
+    needs_root_links = False
+    needs_transform_safety = False
+    needs_imaging = False
+    needs_path_preview = False
+    needs_giftbox = False
+    needs_durable_output = False
+    needs_strict_recovery = False
+    needs_durable_tree = False
+    needs_range_openings = False
+    needs_scale_profile = False
+    needs_coin_clearance = False
+    needs_substitution_notes = False
     for rel,pattern in [('macros/01_state.cfg',r"variable_version:\s*'([^']+)'"),
                         ('tools/r2_postproc.py',r"POSTPROC_RELEASE\s*=\s*'([^']+)'"),
-                        ('tools/r2_postproc_next.py',r"POSTPROC_RELEASE\s*=\s*'([^']+)'")]:
+                        ('tools/r2_postproc_next.py',r"POSTPROC_RELEASE\s*=\s*'([^']+)'"),
+                        ('web/index.html',r'<span id="ver">([^<]+)</span>')]:
         raw=subprocess.check_output(['git','show',revision+':'+rel],cwd=REPO).decode('utf-8')
         marker=re.search(pattern,raw)
         if not marker or marker[1]!=expected:
-            raise ValueError('Committed version does not match filename: '+rel)
+            if not (rel == 'tools/r2_postproc_next.py' and not marker and is_postproc_shim(raw)):
+                raise ValueError('Committed version does not match filename: '+rel)
+        if rel in ('tools/r2_postproc.py', 'tools/r2_postproc_next.py'):
+            needs_path_preview |= ('from r2_path_preview import' in raw or 'from r2_preview_publish import' in raw)
+            needs_giftbox |= 'from r2_giftbox_geometry import' in raw
+            needs_durable_output |= 'from r2_durable_output import' in raw
+            needs_strict_recovery |= 'from r2_strict_plate_recovery import' in raw
+            needs_durable_tree |= 'from r2_durable_tree import' in raw
+            needs_range_openings |= 'from r2_range_openings import' in raw
+            needs_coin_clearance |= 'from r2_coin_clearance import' in raw
+            needs_scale_profile |= 'from r2_scale_profile import' in raw
+            needs_substitution_notes |= 'from r2_practical import substitution_notes' in raw
+            needs_root_links |= 'from r2_root_links import' in raw
+            needs_transform_safety |= 'from r2_transform_safety import' in raw
+            needs_imaging |= bool(re.search(r'(?m)^\s*(?:import r2_imaging\b|from r2_imaging\s+import\b)', raw))
+    # The immutable source ref must also pass the same review cap as CI.
+    # Checking worktree-only gates missed late committed evidence in .72.
+    from build_review_bundle import check_committed_budget
+    check_committed_budget(REPO,revision)
     root=Path(REPO if output_dir is None else output_dir)
     root.mkdir(parents=True,exist_ok=True)
     destination=root/('klipper-e3-r2d2-UPDATE-R2-%s.zip'%version)
@@ -169,6 +224,74 @@ def build_zip(version,ref='HEAD',output_dir=None):
         if product_path(rel):modes[rel]=int(header.split()[0],8)
     selected=set(modes)
     if not selected:raise ValueError('No product files in committed reference')
+    if 'tools/r2_audio_synth.py' in selected:
+        audio_source=subprocess.check_output(['git','show',revision+':tools/r2_audio_synth.py'],cwd=REPO)
+        if b'def render_named(' in audio_source and not {
+                'tools/r2_audio_build.py','tools/r2_voice_library.py'} <= selected:
+            raise ValueError('Committed named audio requires its WAV builder and voice library')
+    if 'tools/lego_rebrickable_ldraw_catalog.py' in selected:
+        catalog_source = subprocess.check_output(
+            ['git', 'show', revision + ':tools/lego_rebrickable_ldraw_catalog.py'], cwd=REPO)
+        if (b'r2_botanical_inventory_107.json.xz' in catalog_source and
+                'tools/r2_botanical_inventory_107.json.xz' not in selected):
+            raise ValueError('Committed botanical catalogue requires its offline inventory snapshot')
+    if needs_coin_clearance and not {'tools/r2_coin_clearance.py', 'tools/r2_coin_path.py', 'tools/r2_range_openings.py'} <= selected:
+        raise ValueError('Committed postprocessor requires coin passage modules')
+    if 'tools/r2_coin_top_slot.py' in selected and not {
+            'tools/r2_coin_rewrite.py', 'tools/r2_coin_geometry.py', 'tools/r2_coin_path.py',
+            'tools/r2_path_preview.py', 'tools/r2_shadow.py', 'tools/r2_output_group.py', 'tools/gcode_meta.py',
+            'tools/r2_postproc.py'} <= selected:
+        raise ValueError('Committed manual 3D coin tool requires its runtime modules')
+    if 'tools/r2_coin_top_slot.py' in selected:
+        coin_tool = subprocess.check_output(['git', 'show', revision + ':tools/r2_coin_top_slot.py'], cwd=REPO)
+        if (b'from r2_coin_surface import' in coin_tool and not {
+                'tools/r2_coin_surface.py', 'tools/r2_coin_clearance.py',
+                'tools/r2_range_openings.py'} <= selected):
+            raise ValueError('Committed sampled 3D coin tool requires its surface search modules')
+    if needs_range_openings and 'tools/r2_range_openings.py' not in selected:
+        raise ValueError('Committed postprocessor requires range opening geometry')
+    if needs_scale_profile and 'tools/r2_scale_profile.py' not in selected:
+        raise ValueError('Committed postprocessor requires scale profile interpolation')
+    if needs_path_preview and not {'tools/r2_path_preview.py','tools/r2_preview_publish.py','tools/r2_preview_data.py','tools/r2_shadow.py','tools/gcode_meta.py'} <= selected:
+        raise ValueError('Committed postprocessor requires perspective preview modules')
+    if 'tools/r2_practical.py' in selected:
+        practical_dependencies=subprocess.check_output(['git','show',revision+':tools/r2_practical.py'],cwd=REPO)
+        if b'from r2_part_alternates import' in practical_dependencies and 'tools/r2_part_alternates.py' not in selected:
+            raise ValueError('Committed practical generator requires alternate-part module')
+    if needs_substitution_notes:
+        if 'tools/r2_practical.py' not in selected:
+            raise ValueError('Committed postprocessor requires practical substitution notes')
+        practical_source = subprocess.check_output(
+            ['git', 'show', revision + ':tools/r2_practical.py'], cwd=REPO)
+        if not re.search(rb'(?m)^def substitution_notes\s*\(', practical_source):
+            raise ValueError('Committed postprocessor requires practical substitution notes')
+    if needs_root_links and 'tools/r2_root_links.py' not in selected:
+        raise ValueError('Committed postprocessor requires missing tools/r2_root_links.py')
+    if needs_transform_safety and 'tools/r2_transform_safety.py' not in selected:
+        raise ValueError('Committed postprocessor requires missing tools/r2_transform_safety.py')
+    if needs_imaging and 'tools/r2_imaging.py' not in selected:
+        raise ValueError('Committed postprocessor requires missing tools/r2_imaging.py')
+    if needs_giftbox and not {'tools/r2_giftbox_geometry.py','tools/r2_giftbox_plan.py'} <= selected:
+        raise ValueError('Committed postprocessor requires giftbox geometry and plan modules')
+    if needs_durable_output and 'tools/r2_durable_output.py' not in selected:
+        raise ValueError('Committed postprocessor requires durable output recovery')
+    if needs_strict_recovery and 'tools/r2_strict_plate_recovery.py' not in selected:
+        raise ValueError('Committed postprocessor requires strict plate recovery')
+    if needs_durable_tree and 'tools/r2_durable_tree.py' not in selected:
+        raise ValueError('Committed postprocessor requires durable directory recovery')
+    state = subprocess.check_output(['git', 'show', revision + ':macros/01_state.cfg'], cwd=REPO)
+    if (re.search(rb'(?m)^\s*\[r2_sd_file_guard\]\s*$', state) and
+            not {'tools/r2_sd_file_guard.py', 'tools/r2_install_sd_guard.py'} <= selected):
+        raise ValueError('Committed SD guard configuration requires guard and installer')
+    if (re.search(rb'(?m)^\s*\[r2_queue_intake\]\s*$', state) and
+            not {'tools/r2_queue_intake.py', 'tools/r2_install_sd_guard.py'} <= selected):
+        raise ValueError('Committed queue intake configuration requires extra and installer')
+    if re.search(rb'(?m)^\s*\[r2_queue_intake\]\s*$', state) and 'tools/r2_botanical_catalog_data.json' not in selected:
+        raise ValueError('Committed queue intake requires the botanical draft catalogue')
+    if ((re.search(rb'(?m)^\s*\[r2_sd_file_guard\]\s*$', state) or
+         re.search(rb'(?m)^\s*\[r2_queue_intake\]\s*$', state)) and
+            'tools/r2_preview_data.py' not in selected):
+        raise ValueError('Committed SD guard/intake require preview data helper')
     fd,temp=tempfile.mkstemp(prefix='.release-',suffix='.zip',dir=root);os.close(fd)
     try:
         # Stream git archive to avoid a second RAM-sized copy of audio/assets.

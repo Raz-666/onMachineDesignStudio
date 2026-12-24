@@ -1,0 +1,34 @@
+{
+  "scope": "All Botanicals, inherited catalogue scope unchanged; these are additional current .3mm results, not a complete rerun",
+  "complete_scope_reference": "../verification-26.64/botanicals-scope.json",
+  "results": [
+    {
+      "set_num": "6614217-1",
+      "status": "GENERATED",
+      "inventory_rows": 16,
+      "instances": 46,
+      "plates": 15,
+      "nozzle_mm": 0.3,
+      "complete_original_inventory": true,
+      "physical_print_verified": false,
+      "assembly_verified": false,
+      "proof": "6614217-1-complete-original-inventory-proof.json.gz"
+    },
+    {
+      "set_num": "6569161-1",
+      "status": "BLOCKED",
+      "inventory_rows": 15,
+      "instances": 39,
+      "nozzle_mm": 0.3,
+      "blocked_original_ids": [
+        "24866",
+        "30093",
+        "32607",
+        "93061"
+      ],
+      "actual_gcode": false,
+      "proof": "6569161-1-blocked-original-inventory-proof.json"
+    }
+  ],
+  "all_botanicals_complete": false
+}

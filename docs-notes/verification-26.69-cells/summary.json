@@ -1,0 +1,44 @@
+{
+  "status": "development after immutable 26.69 archives, not a new release ZIP",
+  "final_affected_suites": 27,
+  "final_affected_unittest_cases": 387,
+  "all_final_exit_zero": true,
+  "new_tests": 26,
+  "new_tests_shapely18": 26,
+  "original_24866_actual_instances": 4,
+  "original_24866_color_id": "25",
+  "original_24866_whole_body_segments": 8908,
+  "original_24866_reference_fields": 24,
+  "outside_segments": 0,
+  "coordinate_tolerance_mm": 0,
+  "actual_production_staged_and_published_proofs_equal": true,
+  "actual_shapely18_production_pass": true,
+  "original_orchid_requested_rows": 15,
+  "original_orchid_requested_instances": 39,
+  "original_orchid_blocked_rows": 2,
+  "original_orchid_remaining_blocked_ids": [
+    "32607",
+    "93061"
+  ],
+  "original_orchid_partial_gcode_published": false,
+  "physical_print_verified": false,
+  "physical_fit_verified": false,
+  "assembly_verified": false,
+  "all_botanicals_complete": false,
+  "archive69_source_freeze": "bce9a47",
+  "archive69_unchanged": true,
+  "previous_commit_ci": {
+    "commit": "152bf6a",
+    "run": 47205001094,
+    "conclusion": "success"
+  },
+  "current_changes_ci": "not yet run at time of this source proof",
+  "fresh_complete_micro_peace_lily_regression": {
+    "instances": 46,
+    "plates": 15,
+    "body_centerlines": 151813,
+    "outside": 0,
+    "all_15_gcode_hashes_equal_to_delivered_69": true,
+    "not_a_main_update_archive_comparison": true
+  }
+}

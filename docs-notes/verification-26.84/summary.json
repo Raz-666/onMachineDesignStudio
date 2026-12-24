@@ -1,0 +1,74 @@
+{
+  "source_ref": "a2f657fb12263d34277348100d1ab6efcf300857",
+  "local_workflow_steps": 8,
+  "local_workflow_all_exit_zero": true,
+  "github_source_ci_run": 47431337987,
+  "github_source_ci": "completed/success",
+  "archive": {
+    "source_ref": "a2f657fb12263d34277348100d1ab6efcf300857",
+    "zip": "klipper-e3-r2d2-UPDATE-R2-2026-11-30.84.zip",
+    "bytes": 74242236,
+    "files": 3485,
+    "crc": true,
+    "git_blobs_exact": true,
+    "git_modes_exact": true,
+    "no_duplicate_paths": true,
+    "sidecar_matches": true,
+    "sha256": "11002032d82971c3e1909cd94b918e60aaf269bb8293f51863f86a9bb281e55f",
+    "historical_69_70_71_72_73_74_75_76_77_78_79_80_81_82_83_archives_unchanged": true,
+    "historical_lily_inventory_gcode_proof_not_rerun_here": true,
+    "physical_assembled_sets_verified": 0,
+    "all_botanicals_complete": false
+  },
+  "independent_complete_builds_byte_identical": true,
+  "tests_per_shapely_environment": {
+    "hooks": 13,
+    "belt": 17,
+    "z": 13,
+    "motion": 14,
+    "cleanup": 14,
+    "stop": 13,
+    "heat": 13
+  },
+  "total_tests_per_environment": 97,
+  "shapely_versions": {
+    "default": "2.2.0",
+    "shapely18": "1.8.5.post1"
+  },
+  "sd_tools": [
+    "Flow",
+    "Smooth",
+    "PA",
+    "Retract",
+    "Temp",
+    "Iron"
+  ],
+  "guarded_legacy_commands": [
+    "TEMP_TOWER_START",
+    "TEMP_TOWER_STOP",
+    "LAYER_MARK"
+  ],
+  "guard_before_side_effects": true,
+  "active_abort_cleanup_and_native_pre_begin_reserved": true,
+  "native_start_window_uses_actual_first_reactor_yield": true,
+  "ordinary_outputs_equal_pinned_83": true,
+  "old_tt_active_preserved_for_ordinary_files": true,
+  "historical_counter_witnesses": 2,
+  "producers_and_menu_sources_equal_83": true,
+  "pdf_builders": 28,
+  "pdf_stamps_checked": 28,
+  "macro_checks": "2078/2078",
+  "golden_cases_byte_identical": 23,
+  "gen_sweep_checks": 481,
+  "audited_files": 82,
+  "megatest_runs": 224,
+  "megatest_files": 237,
+  "megatest_failures": 0,
+  "hardware_acceptance": false,
+  "physical_assembled_sets_verified": 0,
+  "blockers": [
+    "32607",
+    "93061"
+  ],
+  "master_a38_c39_all_botanicals_complete": false
+}

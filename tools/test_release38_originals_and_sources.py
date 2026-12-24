@@ -125,22 +125,24 @@ class OriginalAndSourceTests(unittest.TestCase):
             self.assertEqual('M117 Log pack ready', lines[1])
             self.assertIn('MSG=[i] Log pack ready:', ' '.join(shlex.split(lines[0])))
 
-    def test_actual_range_prescan_messages_split_and_keep_clamp_and_refusal(self):
-        tree = ast.parse(Path(pp.__file__).read_text())
-        block = next(n for n in ast.walk(tree) if isinstance(n, ast.If)
-                     and ast.unparse(n.test) == '_nl62 > 0')
-        for start, end, expected in ((2, 750, ['M117 Range: end 750 -> 6']),
-                                     (9, 750, ['M117 Range: end 750 -> 6', 'M117 Range: bad window', '_SOUND_LIB NAME=r2_error']),
-                                     (2, 4, [])):
-            messages = []
-            env = dict(_nl62=6, _rs62=start, _re62=end, _moonraker_gcode=messages.append)
-            loop = ast.For(target=ast.Name(id='once', ctx=ast.Store()),
-                           iter=ast.Tuple(elts=[ast.Constant(None)], ctx=ast.Load()),
-                           body=[deepcopy(block)], orelse=[])
-            exec(compile(ast.fix_missing_locations(ast.Module(body=[loop], type_ignores=[])), '<actual range guard>', 'exec'), env)
-            commands = [l for msg in messages for l in valid_commands(msg) if not l.startswith('RESPOND ')]
-            self.assertEqual(expected, commands)
-            self.assertEqual(min(6, end), env['_re62'])
+    def test_range_watcher_keeps_window_and_checks_detected_layers(self):
+        with tempfile.TemporaryDirectory() as d:
+            source=Path(pp.make_labels(['SRC'],out_dir=d)[0])
+            rev=pp._preview_key('',str(source))
+            snap={'source':source.name,'revision':rev,
+                  'values':{'range_start':2,'range_end':4}}
+            payload=pp._intake_payload('range',snap,d)
+            self.assertEqual((2,4),(payload['start'],payload['end']))
+            output,_=pp.make_range(str(source),payload['start'],payload['end'])
+            text=Path(output).read_text()
+            self.assertIn('PRINT_END',text)
+            before=source.read_bytes()
+            snap['values']['range_end']=999
+            payload=pp._intake_payload('range',snap,d)
+            self.assertEqual(999,payload['end']) # never silently clamp a saved request
+            with self.assertRaisesRegex(ValueError,'exceeds detected layer count'):
+                pp.make_range(str(source),payload['start'],payload['end'])
+            self.assertEqual(before,source.read_bytes())
 
     def test_source_index_has_complete_legacy_and_primary_units_without_done_claims(self):
         index = build_index()

@@ -1,3 +1,6 @@
+> Aktueller konsolidierter Status nach .96: [AKTUELLE-AUFGABEN.md](AKTUELLE-AUFGABEN.md).
+> Aeltere Staende unten sind Historie, keine erneute Offen-/Fertigmeldung.
+
 # Analyse-Restaufträge — verbindliche Nachverfolgung ab 26.38
 
 Stand 2026-11-30, Ausgangspunkt gemergte .37 `41ea002`. Nutzerauftrag: auch die

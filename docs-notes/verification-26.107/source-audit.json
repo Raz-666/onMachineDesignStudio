@@ -1,0 +1,4193 @@
+{
+  "producer_sha256": "653d283af9466070ecc00c1a36b85f3fbb55161c2c71fa8916495407e37f2e77",
+  "unique_ids": 601,
+  "resolved": 593,
+  "missing": [
+    {
+      "id": "5320",
+      "error": "LDraw geometry or dependency missing - no substitute exported"
+    },
+    {
+      "id": "54001pr0002",
+      "error": "LDraw geometry or dependency missing - no substitute exported"
+    },
+    {
+      "id": "69948",
+      "error": "LDraw geometry or dependency missing - no substitute exported"
+    },
+    {
+      "id": "7033",
+      "error": "LDraw geometry or dependency missing - no substitute exported"
+    },
+    {
+      "id": "73590c03a",
+      "error": "LDraw geometry or dependency missing - no substitute exported"
+    },
+    {
+      "id": "88489",
+      "error": "LDraw geometry or dependency missing - no substitute exported"
+    },
+    {
+      "id": "89680",
+      "error": "LDraw geometry or dependency missing - no substitute exported"
+    },
+    {
+      "id": "98560",
+      "error": "LDraw geometry or dependency missing - no substitute exported"
+    }
+  ],
+  "parts": [
+    {
+      "id": "10187",
+      "triangles": 440,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "10197",
+      "triangles": 608,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "10247",
+      "triangles": 668,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "10288",
+      "triangles": 912,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "10884",
+      "triangles": 4007,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "11010",
+      "triangles": 352,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "11089",
+      "triangles": 390,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "11090",
+      "triangles": 208,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "11153",
+      "triangles": 160,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "11203",
+      "triangles": 892,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "11211",
+      "triangles": 532,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "11212",
+      "triangles": 844,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "11213",
+      "triangles": 4576,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "11214",
+      "triangles": 791,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "1126",
+      "triangles": 212,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "11272",
+      "triangles": 2104,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "11289",
+      "triangles": 402,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "11291",
+      "triangles": 544,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "11476",
+      "triangles": 292,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "11477",
+      "triangles": 152,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "11609",
+      "triangles": 440,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "11610",
+      "triangles": 448,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "11833",
+      "triangles": 1696,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "13547",
+      "triangles": 764,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "13548",
+      "triangles": 288,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "13564",
+      "triangles": 268,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "13591",
+      "triangles": 906,
+      "kind": "practical-alternate-mold",
+      "requested": "13591",
+      "base": "30088"
+    },
+    {
+      "id": "13965",
+      "triangles": 338,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "14137",
+      "triangles": 1168,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "14418",
+      "triangles": 786,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "14704",
+      "triangles": 815,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "14716",
+      "triangles": 76,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "14719",
+      "triangles": 164,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "14769",
+      "triangles": 496,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "14769pr0170",
+      "triangles": 496,
+      "kind": "practical-undecorated-base",
+      "requested": "14769pr0170",
+      "base": "14769"
+    },
+    {
+      "id": "14769pr1285",
+      "triangles": 496,
+      "kind": "practical-undecorated-base",
+      "requested": "14769pr1285",
+      "base": "14769"
+    },
+    {
+      "id": "14769pr9969",
+      "triangles": 496,
+      "kind": "practical-undecorated-base",
+      "requested": "14769pr9969",
+      "base": "14769"
+    },
+    {
+      "id": "14769pr9971",
+      "triangles": 496,
+      "kind": "practical-undecorated-base",
+      "requested": "14769pr9971",
+      "base": "14769"
+    },
+    {
+      "id": "15068",
+      "triangles": 286,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "15207",
+      "triangles": 220,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "15279",
+      "triangles": 682,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "15362",
+      "triangles": 966,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "15395",
+      "triangles": 768,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "15397",
+      "triangles": 428,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "15429",
+      "triangles": 272,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "15462",
+      "triangles": 168,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "15469",
+      "triangles": 1216,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "15470",
+      "triangles": 582,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "15535",
+      "triangles": 560,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "15571",
+      "triangles": 94,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "15573",
+      "triangles": 220,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "1566",
+      "triangles": 756,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "15672",
+      "triangles": 154,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "15712",
+      "triangles": 122,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "16770",
+      "triangles": 280,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "1686",
+      "triangles": 1071,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "1744",
+      "triangles": 2152,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "1745",
+      "triangles": 302,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "1748",
+      "triangles": 206,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "17485",
+      "triangles": 1250,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "1749",
+      "triangles": 2423,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "1762",
+      "triangles": 230,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "18651",
+      "triangles": 744,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "18654",
+      "triangles": 256,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "18674",
+      "triangles": 720,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "18675",
+      "triangles": 1884,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "18677",
+      "triangles": 498,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "1871",
+      "triangles": 128,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "18838",
+      "triangles": 892,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "18853",
+      "triangles": 510,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "18970",
+      "triangles": 788,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "18980",
+      "triangles": 1188,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "19119",
+      "triangles": 1200,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "1927",
+      "triangles": 898,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "1941",
+      "triangles": 2130,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "20482",
+      "triangles": 352,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "20952",
+      "triangles": 936,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "2142",
+      "triangles": 1050,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "21560",
+      "triangles": 538,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "22385",
+      "triangles": 319,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "22388",
+      "triangles": 54,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "22391",
+      "triangles": 740,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "22484",
+      "triangles": 240,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "22667",
+      "triangles": 640,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "22885",
+      "triangles": 588,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "22888",
+      "triangles": 3115,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "22961",
+      "triangles": 436,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "23443",
+      "triangles": 382,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "2357",
+      "triangles": 293,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "23948",
+      "triangles": 176,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "24122",
+      "triangles": 508,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "2417",
+      "triangles": 3518,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "2419",
+      "triangles": 1464,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "2420",
+      "triangles": 284,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "24201",
+      "triangles": 640,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "2423",
+      "triangles": 1477,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "24246",
+      "triangles": 146,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "24299",
+      "triangles": 226,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "24307",
+      "triangles": 226,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "24309",
+      "triangles": 518,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "2431",
+      "triangles": 188,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "24316",
+      "triangles": 168,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "2432",
+      "triangles": 166,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "2435",
+      "triangles": 1344,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "2445",
+      "triangles": 2236,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "2450",
+      "triangles": 650,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "2456",
+      "triangles": 1084,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "24593",
+      "triangles": 863,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "24599",
+      "triangles": 1878,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "2462",
+      "triangles": 320,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "2476a",
+      "triangles": 996,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "24855",
+      "triangles": 1037,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "24866",
+      "triangles": 1002,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "24946",
+      "triangles": 692,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "24947",
+      "triangles": 1664,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "2514",
+      "triangles": 812,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "25214",
+      "triangles": 544,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "2526",
+      "triangles": 3796,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "25269",
+      "triangles": 96,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "2528",
+      "triangles": 820,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "2540",
+      "triangles": 508,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "25516",
+      "triangles": 740,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "2566",
+      "triangles": 796,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "2586",
+      "triangles": 280,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "26007",
+      "triangles": 1664,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "26047",
+      "triangles": 338,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "2654",
+      "triangles": 1016,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "26599",
+      "triangles": 1192,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "26601",
+      "triangles": 292,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "26603",
+      "triangles": 236,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "26604",
+      "triangles": 420,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "2682",
+      "triangles": 126,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "27261",
+      "triangles": 345,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "27262",
+      "triangles": 497,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "27263",
+      "triangles": 128,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "2730",
+      "triangles": 3894,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "2736",
+      "triangles": 376,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "27448",
+      "triangles": 388,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "27507",
+      "triangles": 468,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "2752",
+      "triangles": 1230,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "27925",
+      "triangles": 306,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "27940",
+      "triangles": 612,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "27965",
+      "triangles": 440,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "2817",
+      "triangles": 816,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "28192",
+      "triangles": 64,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "28621",
+      "triangles": 668,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "2877",
+      "triangles": 264,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "28974",
+      "triangles": 256,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "29119",
+      "triangles": 139,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "29120",
+      "triangles": 139,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "3001",
+      "triangles": 700,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "3002",
+      "triangles": 508,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "3003",
+      "triangles": 316,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "3004",
+      "triangles": 172,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "3005",
+      "triangles": 76,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "3008",
+      "triangles": 748,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "3009",
+      "triangles": 556,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "30093",
+      "triangles": 1896,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "30099",
+      "triangles": 394,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "3010",
+      "triangles": 364,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "30136",
+      "triangles": 210,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "30137",
+      "triangles": 502,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "30166",
+      "triangles": 824,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "30172",
+      "triangles": 814,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "3020",
+      "triangles": 700,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "3021",
+      "triangles": 508,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "3022",
+      "triangles": 316,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "3023",
+      "triangles": 172,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "3024",
+      "triangles": 76,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "30261",
+      "triangles": 170,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "3029",
+      "triangles": 5500,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "3030",
+      "triangles": 4540,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "3031",
+      "triangles": 1660,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "3032",
+      "triangles": 2620,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "3033",
+      "triangles": 7228,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "3034",
+      "triangles": 1468,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "3035",
+      "triangles": 3580,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "30357",
+      "triangles": 904,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "3036",
+      "triangles": 5692,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "30363",
+      "triangles": 700,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "30367c",
+      "triangles": 832,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "3037",
+      "triangles": 792,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "30374",
+      "triangles": 64,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "30377",
+      "triangles": 464,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "3039",
+      "triangles": 352,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "3040b",
+      "triangles": 178,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "3041",
+      "triangles": 588,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "30414",
+      "triangles": 1028,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "30503",
+      "triangles": 1154,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "30565",
+      "triangles": 1368,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "3062b",
+      "triangles": 384,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "3068b",
+      "triangles": 178,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "3069b",
+      "triangles": 44,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "3070b",
+      "triangles": 44,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "3171",
+      "triangles": 395,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "3176",
+      "triangles": 496,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "31990",
+      "triangles": 284,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "32000",
+      "triangles": 660,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "32001",
+      "triangles": 1432,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "32002",
+      "triangles": 784,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "32013",
+      "triangles": 535,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "32015",
+      "triangles": 892,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "32016",
+      "triangles": 958,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "32028",
+      "triangles": 196,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "32034",
+      "triangles": 886,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "32056",
+      "triangles": 1480,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "32062",
+      "triangles": 368,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "32064a",
+      "triangles": 458,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "32072",
+      "triangles": 2060,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "32073",
+      "triangles": 176,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "32123b",
+      "triangles": 464,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "32192",
+      "triangles": 856,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "3245c",
+      "triangles": 152,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "32474",
+      "triangles": 322,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "32524",
+      "triangles": 2876,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "32606",
+      "triangles": 1192,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "32607",
+      "triangles": 2920,
+      "kind": "user-upload-variant",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "3262",
+      "triangles": 1012,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "32803",
+      "triangles": 1208,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "32828",
+      "triangles": 525,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "32952",
+      "triangles": 268,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "3298",
+      "triangles": 512,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "33078",
+      "triangles": 672,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "33085",
+      "triangles": 284,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "33172",
+      "triangles": 692,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "33183",
+      "triangles": 344,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "33320",
+      "triangles": 2154,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "3386",
+      "triangles": 306,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "33909",
+      "triangles": 220,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "34103",
+      "triangles": 324,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "3460",
+      "triangles": 748,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "34816",
+      "triangles": 280,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "3484",
+      "triangles": 236,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "35044",
+      "triangles": 938,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "35394",
+      "triangles": 1584,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "35464",
+      "triangles": 52,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "35480",
+      "triangles": 604,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "35646",
+      "triangles": 344,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "3565",
+      "triangles": 1082,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "3567",
+      "triangles": 1160,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "35787",
+      "triangles": 128,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "3623",
+      "triangles": 268,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "3626c",
+      "triangles": 544,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "3660",
+      "triangles": 568,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "3661",
+      "triangles": 616,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "3665",
+      "triangles": 284,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "3666",
+      "triangles": 556,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "3673",
+      "triangles": 784,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "36752a",
+      "triangles": 280,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "3676",
+      "triangles": 794,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "36840",
+      "triangles": 222,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "3700",
+      "triangles": 550,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "3701",
+      "triangles": 1386,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "3702",
+      "triangles": 3058,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "3705",
+      "triangles": 176,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "3706",
+      "triangles": 176,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "3707",
+      "triangles": 176,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "3708",
+      "triangles": 176,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "3709",
+      "triangles": 912,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "3710",
+      "triangles": 364,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "37195",
+      "triangles": 2978,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "37352",
+      "triangles": 112,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "3737",
+      "triangles": 176,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "37695",
+      "triangles": 945,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "37762",
+      "triangles": 248,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "3795",
+      "triangles": 1084,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "3832",
+      "triangles": 1852,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "3846",
+      "triangles": 136,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "3852b",
+      "triangles": 1692,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "3894",
+      "triangles": 2222,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "3917",
+      "triangles": 1844,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "39262",
+      "triangles": 836,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "3937",
+      "triangles": 302,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "3941",
+      "triangles": 624,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "3942c",
+      "triangles": 616,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "3956",
+      "triangles": 566,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "3957b",
+      "triangles": 384,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "3958",
+      "triangles": 4156,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "3960",
+      "triangles": 1512,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "39613",
+      "triangles": 895,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "39789",
+      "triangles": 1164,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "40145",
+      "triangles": 1036,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "4032a",
+      "triangles": 528,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "40379",
+      "triangles": 938,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "4041",
+      "triangles": 798,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "4042",
+      "triangles": 1030,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "4070",
+      "triangles": 276,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "4081b",
+      "triangles": 426,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "4094b",
+      "triangles": 686,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "41125",
+      "triangles": 5736,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "4151b",
+      "triangles": 3848,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "4162",
+      "triangles": 380,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "41677",
+      "triangles": 356,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "41682",
+      "triangles": 336,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "41740",
+      "triangles": 256,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "41751",
+      "triangles": 2377,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "41769",
+      "triangles": 521,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "41770",
+      "triangles": 521,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "4185",
+      "triangles": 2048,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "4190",
+      "triangles": 288,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "42135",
+      "triangles": 916,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "42195",
+      "triangles": 640,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "4274",
+      "triangles": 520,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "4278",
+      "triangles": 560,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "42918",
+      "triangles": 1343,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "42924",
+      "triangles": 1046,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "4304",
+      "triangles": 548,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "43093",
+      "triangles": 744,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "4367",
+      "triangles": 974,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "43892",
+      "triangles": 672,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "43898",
+      "triangles": 1376,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "44294",
+      "triangles": 176,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "44375b",
+      "triangles": 1628,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "44375bpr0014",
+      "triangles": 1628,
+      "kind": "practical-undecorated-base",
+      "requested": "44375bpr0014",
+      "base": "44375b"
+    },
+    {
+      "id": "4450",
+      "triangles": 814,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "44567b",
+      "triangles": 654,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "44728",
+      "triangles": 622,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "4477",
+      "triangles": 940,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "44861",
+      "triangles": 234,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "4519",
+      "triangles": 176,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "45301",
+      "triangles": 4662,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "45705",
+      "triangles": 2676,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "4585",
+      "triangles": 284,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "4595",
+      "triangles": 1580,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "4599b",
+      "triangles": 524,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "4697b",
+      "triangles": 576,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "4727",
+      "triangles": 584,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "4733",
+      "triangles": 888,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "4740",
+      "triangles": 512,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "47456",
+      "triangles": 600,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "47457",
+      "triangles": 476,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "47458",
+      "triangles": 174,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "47753",
+      "triangles": 988,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "47905",
+      "triangles": 420,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "48092",
+      "triangles": 572,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "48267",
+      "triangles": 416,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "48336",
+      "triangles": 360,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "4865b",
+      "triangles": 116,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "48729b",
+      "triangles": 350,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "49097",
+      "triangles": 888,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "49153",
+      "triangles": 486,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "49308",
+      "triangles": 4048,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "49668",
+      "triangles": 225,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "50340",
+      "triangles": 836,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "50450",
+      "triangles": 176,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "50451",
+      "triangles": 176,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "5058",
+      "triangles": 2424,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "5092",
+      "triangles": 84,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "50950",
+      "triangles": 172,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "50955",
+      "triangles": 3197,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "50956",
+      "triangles": 3197,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "50990bpr0004",
+      "triangles": 2076,
+      "kind": "practical-undecorated-base",
+      "requested": "50990bpr0004",
+      "base": "50990b"
+    },
+    {
+      "id": "51138",
+      "triangles": 1337,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "51270",
+      "triangles": 1256,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "51274",
+      "triangles": 1300,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "5151",
+      "triangles": 1616,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "52107",
+      "triangles": 844,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "5234",
+      "triangles": 538,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "52501",
+      "triangles": 856,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "5264",
+      "triangles": 330,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "53119",
+      "triangles": 594,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "53451",
+      "triangles": 464,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "53454",
+      "triangles": 486,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "53540",
+      "triangles": 1012,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "5382",
+      "triangles": 2448,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "53923",
+      "triangles": 1086,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "54200",
+      "triangles": 79,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "5443",
+      "triangles": 260,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "54657",
+      "triangles": 836,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "5489",
+      "triangles": 1980,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "55013",
+      "triangles": 168,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "55236",
+      "triangles": 639,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "5532",
+      "triangles": 2018,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "5540",
+      "triangles": 464,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "5555",
+      "triangles": 492,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "55982",
+      "triangles": 1572,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "5649",
+      "triangles": 1330,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "5717",
+      "triangles": 1120,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "57360",
+      "triangles": 1214,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "57585",
+      "triangles": 732,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "57906",
+      "triangles": 1374,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "58176",
+      "triangles": 336,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "5841",
+      "triangles": 140,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "5842",
+      "triangles": 760,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "5843",
+      "triangles": 224,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "5845",
+      "triangles": 324,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "5846",
+      "triangles": 336,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "5848",
+      "triangles": 120,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "5852",
+      "triangles": 428,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "5903",
+      "triangles": 452,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "5904",
+      "triangles": 1208,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "59230",
+      "triangles": 544,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "59426",
+      "triangles": 336,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "59443",
+      "triangles": 432,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "59895",
+      "triangles": 874,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "59900",
+      "triangles": 528,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "6003",
+      "triangles": 3868,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "6017",
+      "triangles": 1206,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "60470b",
+      "triangles": 412,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "60474",
+      "triangles": 3344,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "60477",
+      "triangles": 322,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "60478",
+      "triangles": 360,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "60479",
+      "triangles": 1132,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "60481",
+      "triangles": 128,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "60483",
+      "triangles": 536,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "60485",
+      "triangles": 176,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "6064",
+      "triangles": 2200,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "60897",
+      "triangles": 184,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "6091",
+      "triangles": 140,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "6111",
+      "triangles": 940,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "6112",
+      "triangles": 1132,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "61252",
+      "triangles": 196,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "61332",
+      "triangles": 738,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "6134",
+      "triangles": 894,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "61406pat0008",
+      "triangles": 389,
+      "kind": "practical-undecorated-base",
+      "requested": "61406pat0008",
+      "base": "61406"
+    },
+    {
+      "id": "61409",
+      "triangles": 124,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "6141",
+      "triangles": 288,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "6148",
+      "triangles": 1592,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "61485",
+      "triangles": 2376,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "6192b",
+      "triangles": 664,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "61975",
+      "triangles": 1684,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "6222",
+      "triangles": 3296,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "6232",
+      "triangles": 880,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "62462",
+      "triangles": 432,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "6254",
+      "triangles": 842,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "62885",
+      "triangles": 578,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "6331",
+      "triangles": 772,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "63864",
+      "triangles": 140,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "63868",
+      "triangles": 292,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "63965",
+      "triangles": 192,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "64225",
+      "triangles": 803,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "64392",
+      "triangles": 2938,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "64394",
+      "triangles": 2938,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "64567",
+      "triangles": 944,
+      "kind": "ldraw-explicit-alias",
+      "requested": "64567",
+      "base": "64567a"
+    },
+    {
+      "id": "64680",
+      "triangles": 2938,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "64682",
+      "triangles": 2938,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "64727",
+      "triangles": 136,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "64799",
+      "triangles": 1252,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "64847",
+      "triangles": 416,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "64951",
+      "triangles": 2414,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "65138",
+      "triangles": 3240,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "65249",
+      "triangles": 504,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "65304",
+      "triangles": 1107,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "6536",
+      "triangles": 804,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "6541",
+      "triangles": 328,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "65426",
+      "triangles": 288,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "65429",
+      "triangles": 288,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "65473",
+      "triangles": 1180,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "65487",
+      "triangles": 709,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "65509",
+      "triangles": 524,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "6553",
+      "triangles": 718,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "65578",
+      "triangles": 448,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "65617",
+      "triangles": 638,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "65676",
+      "triangles": 158,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "65700",
+      "triangles": 1360,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "6587",
+      "triangles": 264,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "6589",
+      "triangles": 1252,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "6632",
+      "triangles": 812,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "6636",
+      "triangles": 284,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "66789",
+      "triangles": 3752,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "66792",
+      "triangles": 1696,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "66906",
+      "triangles": 848,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "66909",
+      "triangles": 416,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "66956",
+      "triangles": 292,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "67095",
+      "triangles": 1056,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "67139",
+      "triangles": 3078,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "67329",
+      "triangles": 972,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "67695",
+      "triangles": 1351,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "67811",
+      "triangles": 2372,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "68013",
+      "triangles": 450,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "68211",
+      "triangles": 822,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "68212",
+      "triangles": 1190,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "68325",
+      "triangles": 2960,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "68327",
+      "triangles": 4256,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "68568",
+      "triangles": 518,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "68888",
+      "triangles": 496,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "6901",
+      "triangles": 1568,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "69729",
+      "triangles": 524,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "69729pr0050",
+      "triangles": 524,
+      "kind": "practical-undecorated-base",
+      "requested": "69729pr0050",
+      "base": "69729"
+    },
+    {
+      "id": "69729pr0068",
+      "triangles": 524,
+      "kind": "practical-undecorated-base",
+      "requested": "69729pr0068",
+      "base": "69729"
+    },
+    {
+      "id": "69761",
+      "triangles": 1616,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "69762",
+      "triangles": 1628,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "7068",
+      "triangles": 2520,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "70681",
+      "triangles": 172,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "7096",
+      "triangles": 936,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "7096pat0001",
+      "triangles": 936,
+      "kind": "practical-undecorated-base",
+      "requested": "7096pat0001",
+      "base": "7096"
+    },
+    {
+      "id": "7126",
+      "triangles": 52,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "71752",
+      "triangles": 728,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "72132",
+      "triangles": 1614,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "7244",
+      "triangles": 848,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "7264",
+      "triangles": 856,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "7302",
+      "triangles": 221,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "73109",
+      "triangles": 812,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "73230",
+      "triangles": 294,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "7324",
+      "triangles": 628,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "7329",
+      "triangles": 888,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "73825",
+      "triangles": 318,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "73983",
+      "triangles": 898,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "74611",
+      "triangles": 7464,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "75902",
+      "triangles": 574,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "75937",
+      "triangles": 1624,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "75c20",
+      "triangles": 256,
+      "kind": "ldraw-explicit-alias",
+      "requested": "75c20",
+      "base": "76276"
+    },
+    {
+      "id": "7610",
+      "triangles": 1964,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "7613",
+      "triangles": 734,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "7674",
+      "triangles": 660,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "76776",
+      "triangles": 2694,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "76795",
+      "triangles": 1472,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "76797",
+      "triangles": 906,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "76959",
+      "triangles": 784,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "77180",
+      "triangles": 1408,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "77182",
+      "triangles": 1408,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "77844",
+      "triangles": 485,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "77845",
+      "triangles": 796,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "77850",
+      "triangles": 832,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "78168",
+      "triangles": 1496,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "78256",
+      "triangles": 280,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "78257",
+      "triangles": 452,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "78258",
+      "triangles": 288,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "78329",
+      "triangles": 460,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "78666",
+      "triangles": 192,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "7904",
+      "triangles": 360,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "7905",
+      "triangles": 508,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "79389",
+      "triangles": 316,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "79393",
+      "triangles": 644,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "79491",
+      "triangles": 302,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "79741",
+      "triangles": 464,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "79743",
+      "triangles": 564,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "79756",
+      "triangles": 304,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "79757",
+      "triangles": 321,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "79850",
+      "triangles": 4980,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "79897",
+      "triangles": 1304,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "80015",
+      "triangles": 1000,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "80031",
+      "triangles": 12158,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "80441pat0002",
+      "triangles": 2704,
+      "kind": "practical-undecorated-base",
+      "requested": "80441pat0002",
+      "base": "80441"
+    },
+    {
+      "id": "80497",
+      "triangles": 750,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "80674",
+      "triangles": 898,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "8083",
+      "triangles": 3264,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "85834",
+      "triangles": 1420,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "85861",
+      "triangles": 384,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "85941",
+      "triangles": 863,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "85984",
+      "triangles": 172,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "86500pr0008",
+      "triangles": 1568,
+      "kind": "practical-undecorated-base",
+      "requested": "86500pr0008",
+      "base": "86500"
+    },
+    {
+      "id": "86876",
+      "triangles": 348,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "86996",
+      "triangles": 200,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "87079",
+      "triangles": 332,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "87079pr0152",
+      "triangles": 332,
+      "kind": "practical-undecorated-base",
+      "requested": "87079pr0152",
+      "base": "87079"
+    },
+    {
+      "id": "87079pr9859",
+      "triangles": 332,
+      "kind": "practical-undecorated-base",
+      "requested": "87079pr9859",
+      "base": "87079"
+    },
+    {
+      "id": "87079pr9877",
+      "triangles": 332,
+      "kind": "practical-undecorated-base",
+      "requested": "87079pr9877",
+      "base": "87079"
+    },
+    {
+      "id": "87081",
+      "triangles": 3840,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "87087",
+      "triangles": 248,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "87408",
+      "triangles": 2026,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "87559",
+      "triangles": 4194,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "87580",
+      "triangles": 274,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "87609",
+      "triangles": 1602,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "87994",
+      "triangles": 64,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "88072",
+      "triangles": 344,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "88292",
+      "triangles": 280,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "88704",
+      "triangles": 1250,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "89523",
+      "triangles": 11192,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "89678",
+      "triangles": 595,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "90202",
+      "triangles": 720,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "90258",
+      "triangles": 912,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "90397",
+      "triangles": 1092,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "90826",
+      "triangles": 1625,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "91501",
+      "triangles": 201,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "91988",
+      "triangles": 2620,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "93061",
+      "triangles": 3004,
+      "kind": "user-upload-variant",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "93273",
+      "triangles": 328,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "93274",
+      "triangles": 1052,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "93550",
+      "triangles": 400,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "93551",
+      "triangles": 224,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "93604",
+      "triangles": 1086,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "93606",
+      "triangles": 522,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "95188",
+      "triangles": 2648,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "95344",
+      "triangles": 512,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "96874",
+      "triangles": 2813,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "98088pat0005",
+      "triangles": 814,
+      "kind": "practical-undecorated-base",
+      "requested": "98088pat0005",
+      "base": "98088"
+    },
+    {
+      "id": "98100",
+      "triangles": 838,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "98138",
+      "triangles": 256,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "98138pr0374",
+      "triangles": 256,
+      "kind": "practical-undecorated-base",
+      "requested": "98138pr0374",
+      "base": "98138"
+    },
+    {
+      "id": "98138pr0405",
+      "triangles": 256,
+      "kind": "practical-undecorated-base",
+      "requested": "98138pr0405",
+      "base": "98138"
+    },
+    {
+      "id": "98138pr9989",
+      "triangles": 256,
+      "kind": "practical-undecorated-base",
+      "requested": "98138pr9989",
+      "base": "98138"
+    },
+    {
+      "id": "98284",
+      "triangles": 1300,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "98313",
+      "triangles": 484,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "98397",
+      "triangles": 710,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "98585",
+      "triangles": 1896,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "98835",
+      "triangles": 870,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "99021",
+      "triangles": 800,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "99206",
+      "triangles": 543,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "99207",
+      "triangles": 630,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "99563",
+      "triangles": 228,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "99780",
+      "triangles": 438,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    },
+    {
+      "id": "99781",
+      "triangles": 434,
+      "kind": "ldraw-source",
+      "requested": null,
+      "base": null
+    }
+  ],
+  "physical_fit_verified": false
+}

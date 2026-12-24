@@ -1,0 +1,1 @@
+[ok] GENERATORS_TOOLS.pdf: 15 pages, 14 generators, 15 tools

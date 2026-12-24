@@ -1,0 +1,58 @@
+[
+  {
+    "program": "test_release107_nozzle_parts",
+    "exit_code": 0,
+    "seconds": 0.504,
+    "log": "shapely18-test_release107_nozzle_parts.txt.xz",
+    "sha256": "dcd5b0e0a802bfb054676980a4541a8f6547bd08f37d37dbeab3ed3a8eeb429d"
+  },
+  {
+    "program": "test_release46_tools",
+    "exit_code": 0,
+    "seconds": 7.354,
+    "log": "shapely18-test_release46_tools.txt.xz",
+    "sha256": "532474a19583dfef59d33e631832337def7baa2c2c5ec78a0447bab23618305d"
+  },
+  {
+    "program": "test_release49_bricks_gcode",
+    "exit_code": 0,
+    "seconds": 2.631,
+    "log": "shapely18-test_release49_bricks_gcode.txt.xz",
+    "sha256": "e77591261bac4df1d62b9d92c8523d4e0b7672619424c226ab9c605be62bc4b8"
+  },
+  {
+    "program": "test_release50_bricks_orientation",
+    "exit_code": 0,
+    "seconds": 9.505,
+    "log": "shapely18-test_release50_bricks_orientation.txt.xz",
+    "sha256": "6f4f807ed644b9c2f2f8a4f57a723f0d01e5d27bd9eb1ff7736441b0013b66e4"
+  },
+  {
+    "program": "test_release51_bricks_support",
+    "exit_code": 0,
+    "seconds": 2.565,
+    "log": "shapely18-test_release51_bricks_support.txt.xz",
+    "sha256": "d7fcf2fcf166ad9bfef87b81013d4d19540356098b676790be370fd4b25227e6"
+  },
+  {
+    "program": "test_release52_bricks_whole_job",
+    "exit_code": 0,
+    "seconds": 5.892,
+    "log": "shapely18-test_release52_bricks_whole_job.txt.xz",
+    "sha256": "da27b60b2e70d58de7aaeb93e4a14c0ddf13caebd825b10b6a6feb03b0cd6906"
+  },
+  {
+    "program": "test_release53_bricks_printing",
+    "exit_code": 0,
+    "seconds": 3.821,
+    "log": "shapely18-test_release53_bricks_printing.txt.xz",
+    "sha256": "7fa661fb4976d5c14a3ed0af96576d62fd16b3048b050c7fd545de8bf8abce3f"
+  },
+  {
+    "program": "test_release54_bricks_boundaries",
+    "exit_code": 0,
+    "seconds": 0.742,
+    "log": "shapely18-test_release54_bricks_boundaries.txt.xz",
+    "sha256": "79bb7d00bf88974af7068432d1ca8fc26150ddfe49d8430a97730bf1627bf521"
+  }
+]

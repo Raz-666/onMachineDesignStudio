@@ -1,0 +1,20 @@
+test_cancellation_in_staged_proof_cannot_publish (__main__.MandatoryStagedProof.test_cancellation_in_staged_proof_cannot_publish) ... /home/user/onMachineDesignStudio/tools/r2_bricks_edge_index.py:24: ShapelyDeprecationWarning: STRtree will be changed in 2.0.0 and will not be compatible with versions < 2.
+  self.tree=STRtree(self.shapes)
+ok
+test_new_offset_path_requires_independent_actual_bytes_before_publication (__main__.MandatoryStagedProof.test_new_offset_path_requires_independent_actual_bytes_before_publication) ... ok
+test_budget_is_shared_and_failed_retry_work_is_not_reset (__main__.SupportInsetTests.test_budget_is_shared_and_failed_retry_work_is_not_reset) ... ok
+test_cancellation_escapes_before_native_geometry_and_during_retry (__main__.SupportInsetTests.test_cancellation_escapes_before_native_geometry_and_during_retry) ... ok
+test_empty_fill_core_is_legitimate_and_not_a_failed_contains_predicate (__main__.SupportInsetTests.test_empty_fill_core_is_legitimate_and_not_a_failed_contains_predicate) ... ok
+test_invalid_mask_or_width_is_not_repaired (__main__.SupportInsetTests.test_invalid_mask_or_width_is_not_repaired) ... ok
+test_invalid_native_result_is_recomputed_not_clipped (__main__.SupportInsetTests.test_invalid_native_result_is_recomputed_not_clipped) ... ok
+test_mask_with_holes_is_not_filled_and_disjoint_pieces_are_not_discarded (__main__.SupportInsetTests.test_mask_with_holes_is_not_filled_and_disjoint_pieces_are_not_discarded) ... ok
+test_native_valid_path_is_unchanged_and_no_ring_retry (__main__.SupportInsetTests.test_native_valid_path_is_unchanged_and_no_ring_retry) ... ok
+test_original_pair_result_component_and_input_limits_stay_enforced (__main__.SupportInsetTests.test_original_pair_result_component_and_input_limits_stay_enforced) ... ok
+test_real_native_bad_mask_is_rejected_not_accepted_as_extra_material (__main__.SupportInsetTests.test_real_native_bad_mask_is_rejected_not_accepted_as_extra_material) ... ok
+test_real_source_mask_and_full_paths_remain_inside_unchanged_mask (__main__.SupportInsetTests.test_real_source_mask_and_full_paths_remain_inside_unchanged_mask) ... ok
+test_second_invalid_result_does_not_get_another_retry_or_clip (__main__.SupportInsetTests.test_second_invalid_result_does_not_get_another_retry_or_clip) ... ok
+
+----------------------------------------------------------------------
+Ran 13 tests in 0.134s
+
+OK

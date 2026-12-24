@@ -50,6 +50,13 @@ import shutil
 
 from math import cos, pi
 import sys
+# importlib.spec_from_file_location() does not add this file's directory to
+# sys.path (unlike running it as a script). Sibling generator/publication
+# modules must still resolve when the engine is embedded from any cwd, even
+# with PYTHONPATH unset. Prefer this installed module directory, not cwd.
+_module_dir = os.path.dirname(os.path.abspath(__file__))
+if _module_dir not in sys.path:
+    sys.path.insert(0, _module_dir)
 # Watcher runs as __main__: helper generators must reuse its queue/cancel state
 # instead of importing a second 2MB engine (and disconnected _JOB_STATE).
 if __name__ == '__main__':
@@ -59,6 +66,7 @@ import zlib
 import struct
 import json
 import ast
+import threading
 import gc           # R286: memory hygiene - explicit collect after file work
 
 TAG = '; R2-POSTPROC v5'
@@ -81,8 +89,8 @@ def _core_stamp():
 # disk are newer than itself - a daemon that silently survived an update
 # restart keeps generating with OLD code (field log .123: lithophane V2
 # 'still an empty plate' while the fix had shipped releases earlier).
-POSTPROC_RELEASE = 'R2-2026-11-26.68'
-POSTPROC_BUILD = 'R285'
+POSTPROC_RELEASE = 'R2-2026-12-12.110'
+POSTPROC_BUILD = 'R285v'
 VAR_PATH = None    # set by watch(): save_variables file (plotter + range requests)
 # v1 (up to .41) injected LAYER_MARK + a SHORT _FILE_INFO - but no APPLY_TYPE
 # and no speed/accel/nozzle parameters. Files carrying an OLD tag are UPGRADED
@@ -1266,6 +1274,42 @@ def parse_params(code):
     return out
 
 
+# klippy/gcode.py args_r of the pinned Klipper reference (9ef7a5b): words are
+# upper-case letter runs; spacing is optional ('G1X10E5' parses like
+# 'G1 X10 E5'), values are the raw text between word letters and may be
+# empty or garbage ('G1 E-').
+_KLIPPER_ARGS_RE = re.compile('([A-Z_]+|[A-Z*])')
+
+# Line forms of gcode commands that the spaced-word regexes downstream
+# (' E5', ' Z0.4', '^(G0|G1|G2|G3)\b') cannot translate: tabs, whitespace
+# inside a word ('X 10'), compact command/word or digit-letter junctions
+# ('G1X10E5', 'G92E0', 'X10e5' which the firmware reads as X=10 plus an E
+# word). Such lines must go through the canonical normalizer first.
+_GCODE_NONCANON_RE = re.compile(r'[\t]|(?<=[A-Za-z])\s+[+\-.\d]|\d[A-Za-z]')
+
+
+def _klipper_command_words(code):
+    """Command name + raw word strings, faithful to pinned klippy/gcode.py.
+
+    Returns (cmd, words) with the exact command name the firmware would look
+    up ('G1', not 'G01' - leading-zero aliases are unknown commands there and
+    move nothing), optional N line numbers skipped, and word letters mapped to
+    their raw value text ('' when no value follows). words is empty when the
+    line carries no command.
+    """
+    code = code.split(';', 1)[0].strip().upper()
+    if not code:
+        return None, {}
+    parts = _KLIPPER_ARGS_RE.split(code)
+    if len(parts) > 1 and ''.join(parts[:2]) == 'N':
+        head, tail = parts[3:5], parts[5:]
+    else:
+        head, tail = parts[:3], parts[3:]
+    cmd = ''.join(head).strip()
+    words = {tail[i]: tail[i + 1].strip() for i in range(0, len(tail) - 1, 2)}
+    return cmd, words
+
+
 def first_value(raw):
     """Orca writes multi-extruder values as '0.055,0.1' or 'PLA;PLA' - first."""
     return re.split(r'[,;]', raw)[0].strip()
@@ -1643,6 +1687,13 @@ def _mask_contours(mask, x0, y0, nx, ny, res, tol=0.25):
     return polys
 
 
+def _range_segment_hits_polygon(p, q, polygon):
+    """True if any positive-length part of a travel enters a convex keepout."""
+    from r2_range_openings import outside_segment
+    parts = outside_segment(p,q,polygon)
+    return not (len(parts)==1 and parts[0]==(p,q))
+
+
 class _GenE:
     """emits generated geometry (raft/brim/cap) in the file's E mode.
 
@@ -1656,6 +1707,7 @@ class _GenE:
         self.px = None            # R87.2: pen position (travel retract logic)
         self.py = None
         self.hole = None          # (cx, cy, r) - travels crossing it retract
+        self.hole_keepout = None  # compensated polygon for all extrusion links
         self.ret_mm = 0.6         # R87.2: retract over open holes (direct drive)
         self.ret_feed = 2400
         self.g11_pending = False  # R231: write G11 before the first ink line
@@ -1683,9 +1735,12 @@ class _GenE:
     def move(self, x, y, feed):
         # R87.2: a travel over the OPEN hole retracts first - unretracted
         # crossings dragged strings across the hole (field log .71)
-        crosses = (self.hole is not None and self.px is not None
-                   and _seg_hits_circle((self.px, self.py), (x, y),
-                                        self.hole[0], self.hole[1], self.hole[2]))
+        crosses = False
+        if self.px is not None:
+            if self.hole_keepout is not None:
+                crosses = _range_segment_hits_polygon((self.px,self.py),(x,y),self.hole_keepout)
+            elif self.hole is not None:
+                crosses = _seg_hits_circle((self.px,self.py),(x,y),*self.hole)
         # R231 (.136ab field log, 'the range macro leaves threads across
         # the fresh surface'): a LONG travel (> 3mm - loop-to-loop, layer-
         # to-layer) sweeps over freshly printed raft/cap surface and drags
@@ -1704,7 +1759,11 @@ class _GenE:
 
     def line(self, x0, y0, x1, y1, e_per_mm, feed):
         d = math.hypot(x1 - x0, y1 - y0)
-        if d < 0.05:
+        # Polygonal opening rings can have short edges (for example a
+        # small 64-gon or the 96-sided round approximation). Dropping each
+        # edge under 0.05 mm silently removed the entire inner perimeter.
+        # Only discard edges below the output coordinate resolution.
+        if d < 0.001:
             return
         e = d * e_per_mm
         if self.g11_pending:
@@ -1931,47 +1990,126 @@ def _mask_center_dist(grid, res, cx, cy):
 _HOLE_EDGE_MARGIN = 2.0
 
 
-def _range_hole_prep(hole_d, bbox, wid, notes, what, poly=None, grid=None, res=0.3):
-    """R86.2: centered hole in a range floor/cap (cable / E14-E27 lampholder).
-
-    R88 (field log .71, bug 4): the diameter is clamped against the section's
-    REAL outline - the hull polygon (FOOTPRINT mode) or the outline mask
-    (OUTLINE mode), whichever that floor/cap actually fills - so hole + boss
-    + a tolerance margin NEVER stick out of round, L-shaped or otherwise
-    non-rectangular sections. (The old clamp only knew the bounding BOX
-    around them and happily let the boss float in air.) Returns None (off) or
-    a dict(cx, cy, r, rim, r_out)."""
-    d = float(hole_d or 0.0)
-    if d <= 0.05:
-        return None
-    x0, y0, x1, y1 = bbox
-    cx, cy = (x0 + x1) / 2.0, (y0 + y1) / 2.0
-    lim = None                         # available radius at the center
-    src = 'bounding box (fallback)'
-    if poly is not None:
-        lim = _poly_min_edge_dist(poly, cx, cy)
-        src = 'footprint hull'
+def _range_hole_prep(hole_d, bbox, wid, notes, what, poly=None, grid=None, res=0.3,
+                     kind='ROUND', sides=6, center=None, coin_axis='X'):
+    """Prepare a nominal clear opening, including toolpath-width compensation."""
+    from r2_range_openings import opening, offset
+    kind=str(kind).upper()
+    if kind not in ('OFF','ROUND','POLYGON','COIN'):raise ValueError('invalid %s hole type'%what)
+    if kind == 'OFF':return None
+    d=float(hole_d or 0)
+    if not math.isfinite(d) or d<0:raise ValueError('invalid %s hole size'%what)
+    if kind!='COIN' and d<=0.05:return None
+    x0,y0,x1,y1=bbox
+    cx,cy=((x0+x1)/2,(y0+y1)/2) if center is None else center
+    boundary=opening(cx,cy,kind,d,sides,coin_axis=coin_axis)
+    rim=max(3,min(6,int(round((d if kind!='COIN' else 27.75)/10.0))))
+    # Check every edge with an extra weld margin against the actual selected
+    # fill domain. Fail rather than silently shrink the requested opening.
+    clearance=offset(boundary,rim*wid+_HOLE_EDGE_MARGIN+wid)
+    for a,b in zip(clearance,clearance[1:]+clearance[:1]):
+        count=max(1,int(math.ceil(math.dist(a,b)/max(res*.5,.1))))
+        for k in range(count+1):
+            t=k/count;x=a[0]+(b[0]-a[0])*t;y=a[1]+(b[1]-a[1])*t
+            if poly is not None and not _pt_in_poly((x,y),poly):
+                raise ValueError('%s opening and rim do not fit the footprint'%what)
+            if grid is not None:
+                rows,gx,gy,nx,ny=grid;ix=int(math.floor((x-gx)/res));iy=int(math.floor((y-gy)/res))
+                if not (0<=ix<nx and 0<=iy<ny and rows[iy][ix]):
+                    raise ValueError('%s opening and rim do not fit the outline'%what)
+            if poly is None and grid is None and not (x0<x<x1 and y0<y<y1):
+                raise ValueError('%s opening and rim do not fit the section'%what)
+    # Boundary sampling alone misses an internal void or an island inside the
+    # opening's clearance polygon. Check the entire selected outline mask,
+    # not just the perimeter, before placing loops and bridges into it.
     if grid is not None:
-        m = _mask_center_dist(grid, res, cx, cy)
-        lim = m if lim is None else min(lim, m)
-        src = 'true outline'
-    if lim is None:
-        lim = min(x1 - x0, y1 - y0) / 2.0
-    rim = max(3, min(6, int(round(d / 10.0))))          # boss loops (thick wall)
-    max_r = lim - _HOLE_EDGE_MARGIN - rim * wid
-    if max_r < 4.0:
-        notes.append('%s hole skipped: the section\'s real outline leaves less '
-                     'than 8mm for the hole + boss' % what)
-        return None
-    if d < 3.0:
-        d = 3.0
-    if d / 2.0 > max_r:
-        notes.append('%s hole %.1fmm clamped to %.1fmm - the real outline (%s) '
-                     'only fits the boss + %.1fmm margin'
-                     % (what, d, 2.0 * max_r, src, _HOLE_EDGE_MARGIN))
-        d = 2.0 * max_r
-    return {'cx': cx, 'cy': cy, 'r': d / 2.0, 'rim': rim,
-            'r_out': d / 2.0 + rim * wid}
+        rows,gx,gy,nx,ny=grid
+        lo_x=max(0,int(math.floor((min(x for x,y in clearance)-gx)/res)))
+        hi_x=min(nx-1,int(math.floor((max(x for x,y in clearance)-gx)/res)))
+        lo_y=max(0,int(math.floor((min(y for x,y in clearance)-gy)/res)))
+        hi_y=min(ny-1,int(math.floor((max(y for x,y in clearance)-gy)/res)))
+        for iy in range(lo_y,hi_y+1):
+            for ix in range(lo_x,hi_x+1):
+                if not rows[iy][ix] and _pt_in_poly((gx+(ix+.5)*res,gy+(iy+.5)*res),clearance):
+                    raise ValueError('%s opening and rim do not fit the outline'%what)
+    radius=max(math.hypot(x-cx,y-cy) for x,y in boundary)
+    result={'cx':cx,'cy':cy,'r':radius,'rim':rim,'r_out':radius+rim*wid,
+            'boundary':boundary,'diameter':d,'kind':kind,'sides':sides}
+    if kind=='COIN' and str(coin_axis).upper()=='Y':result['coin_axis']='Y'
+    return result
+
+
+def _range_coin_opening(hole_d, bbox, wid, notes, what, poly=None, grid=None, res=0.3):
+    """Try the original X slot first, then bounded positions and a Y slot.
+
+    Uses exactly the ordinary opening/rim footprint checks for every candidate.
+    This is a planar search on the generated floor/cap, not a search of 3-D
+    surface height or a guarantee of underlying hollow-space connectivity.
+    """
+    kwargs=dict(poly=poly,grid=grid,res=res,kind='COIN')
+    try:
+        return _range_hole_prep(hole_d,bbox,wid,notes,what,**kwargs)
+    except ValueError as first:
+        if 'do not fit' not in str(first):
+            raise
+        original_error = str(first)
+    from r2_range_openings import COIN_LENGTH, COIN_WIDTH
+    x0,y0,x1,y1=bbox
+    pad=3*wid+_HOLE_EDGE_MARGIN+wid
+    cx,cy=(x0+x1)/2,(y0+y1)/2
+    for axis in ('X','Y'):
+        halfx,halfy=((COIN_LENGTH/2,COIN_WIDTH/2) if axis=='X' else (COIN_WIDTH/2,COIN_LENGTH/2))
+        lx,hx=x0+halfx+pad,x1-halfx-pad
+        ly,hy=y0+halfy+pad,y1-halfy-pad
+        if lx>hx or ly>hy:continue
+        candidates=sorted(((lx+(hx-lx)*i/10,ly+(hy-ly)*j/10)
+                           for i in range(11) for j in range(11)),
+                          key=lambda p: ((p[0]-cx)**2+(p[1]-cy)**2,p[0],p[1]))
+        for point in candidates:
+            try:
+                hole=_range_hole_prep(hole_d,bbox,wid,notes,what,center=point,coin_axis=axis,**kwargs)
+            except ValueError as exc:
+                if 'do not fit' not in str(exc): raise
+                continue
+            if axis=='Y':
+                notes.append('%s COIN rotated 90 degrees, center %.2f,%.2f; planar slot only' % (what,*point))
+            else:
+                notes.append('%s COIN shifted to %.2f,%.2f to fit selected footprint' % (what,*point))
+            return hole
+    raise ValueError(original_error)
+
+
+def _range_opening_band(g, hole, wid, ep, feed, segments, bridge=False, bridge_ep=None):
+    """Lay hole rim and clipped hatch, with anchored straight first-cap spans.
+
+    Bridge spans begin at their outside hatch endpoint and finish at the
+    compensated opening edge, so they are not started in mid-air beside it.
+    Subsequent rim loops overlap those spans and the ordinary hatch. Physical
+    anchoring still depends on the underlying model and span length.
+    """
+    from r2_range_openings import offset, outside_segment
+    boundary=hole['boundary']; rim=hole['rim']
+    g.hole_keepout=offset(boundary,wid/2.0+0.001)
+    if bridge:
+        # Unlike the former short radial strokes, each first-layer span reaches
+        # the outline of the fill region. Clip at the *inner* compensated rim
+        # so the later perimeter rings overlap the supporting straight spans.
+        safe=offset(boundary,wid/2.0+0.001)
+        cx,cy=hole['cx'],hole['cy']
+        for p,q in segments:
+            for a,b in outside_segment(p,q,safe):
+                if math.dist(a,b)<.15:
+                    continue
+                if math.hypot(a[0]-cx,a[1]-cy)<math.hypot(b[0]-cx,b[1]-cy):
+                    a,b=b,a
+                g.move(*a,4800)
+                g.line(*a,*b,ep if bridge_ep is None else bridge_ep,1300)
+    for n in range(rim):
+        g.loop(offset(boundary,wid*(n+.5)+0.001),ep,feed)
+    if bridge:
+        return []
+    keepout=offset(boundary,wid*rim)
+    return [s for p,q in segments for s in outside_segment(p,q,keepout)]
 
 
 def _anchor_bbox(anchor, mask, res):
@@ -1992,10 +2130,335 @@ _RANGE_FLOOR_F = 2400          # mm/min = 40 mm/s
 _RANGE_FLOOR_SPD = 40.0        # mm/s, the honest _FILE_INFO twin
 
 
+def _range_needs_modal_normalization(src):
+    """Detect moves the original Range shifter cannot translate faithfully.
+
+    Triggers: modal commands the shifter rewrites by exact string, G92 that
+    changes XYZ origins (or zeroes all axes when no X/Y/Z/E word is present),
+    relative XYZ/E moves - plus every non-canonical line form of these
+    commands (compact junctions 'G1X10E5', tabs, whitespace inside a word
+    'X 10', digit-letter value junctions 'X10e5' which the firmware reads as
+    X=10 with an E word), because the downstream word regexes assume spaced
+    words and must never see those lines.
+    """
+    absolute = True
+    e_mode = None
+    with open(src, errors='replace') as stream:
+        for _line_i, line in enumerate(stream):
+            if _line_i % 2048 == 0:
+                _job_tick(step=25)
+            c = _stripped(line)
+            cmd, raw = _klipper_command_words(c)
+            if cmd == 'G90':
+                absolute = True
+            elif cmd == 'G91':
+                absolute = False
+            elif cmd in ('M82', 'M83'):
+                if e_mode is not None and e_mode != cmd:
+                    return True
+                e_mode = cmd
+            elif cmd == 'G92':
+                if not any(k in raw for k in 'XYZE') or any(k in raw for k in 'XYZ'):
+                    return True
+            elif cmd in ('G0', 'G1', 'G2', 'G3'):
+                if not absolute and any(k in raw for k in 'XYZE'):
+                    return True
+            if (cmd in ('G0', 'G1', 'G2', 'G3', 'G90', 'G91', 'G92', 'M82', 'M83')
+                    and _GCODE_NONCANON_RE.search(c)):
+                return True
+    return False
+
+
+def _gcode_word_items(code):
+    """(letter, raw value text) word pairs in written order, firmware parse."""
+    code = code.split(';', 1)[0].strip().upper()
+    parts = _KLIPPER_ARGS_RE.split(code)
+    tail = parts[5:] if (len(parts) > 1 and ''.join(parts[:2]) == 'N') else parts[3:]
+    return [(tail[i], tail[i + 1].strip()) for i in range(0, len(tail) - 1, 2)]
+
+
+def _range_write_modal_normalized(src, target):
+    """Stream source to absolute XYZ + relative E, preserving physical moves.
+
+    G92 changes coordinate origins, not the position. Relative XYZ and E
+    moves accumulate position; M82/M83 switch only the extruder mode. Klipper
+    also makes E relative while G91 is active, regardless of M82. Commands
+    and words are parsed as the pinned firmware does (compact words, N line
+    numbers, bare G92 zeroes all four axes) and rewritten in canonical spaced
+    form; F/I/J/R and other non-position words are kept as written. A line
+    the firmware would reject outright ('G1 E-') passes through verbatim -
+    it executes nothing there either.
+    """
+    pos = dict.fromkeys('XYZE', 0.0)
+    origin = dict.fromkeys('XYZE', 0.0)
+    xyz_absolute = True
+    e_absolute = True
+    with open(src, errors='replace') as source, open(target, 'w') as out:
+        out.write('G90\nM83\n')
+        for _line_i, raw in enumerate(source):
+            if _line_i % 2048 == 0:
+                _job_tick(step=25)
+            line = raw.rstrip('\n')
+            code, sep, comment = line.partition(';')
+            cmd, words = _klipper_command_words(code)
+            if cmd in ('G90', 'G91', 'M82', 'M83'):
+                if cmd in ('G90', 'G91'):
+                    xyz_absolute = cmd == 'G90'
+                else:
+                    e_absolute = cmd == 'M82'
+                out.write('; Range modal: ' + line + '\n')
+                continue
+            if cmd == 'G92':
+                if any(k in words for k in 'XYZE'):
+                    try:
+                        values = {k: float(words[k]) for k in words if k in 'XYZE'}
+                    except ValueError:
+                        out.write(line + '\n')   # rejected wholesale - no change
+                        continue
+                    for axis in 'XYZE':
+                        if axis in values:
+                            origin[axis] = pos[axis] - values[axis]
+                else:
+                    for axis in 'XYZE':
+                        origin[axis] = pos[axis]
+                out.write('; Range coordinate origin: ' + line + '\n')
+                continue
+            if cmd not in ('G0', 'G1', 'G2', 'G3'):
+                out.write(line + '\n')
+                continue
+            keys = 'XYZEFIJR' if cmd in ('G2', 'G3') else 'XYZEF'
+            try:
+                values = {k: float(words[k]) for k in words if k in keys}
+            except ValueError:
+                out.write(line + '\n')   # rejected wholesale - executes nothing
+                continue
+            rebuilt = [cmd]
+            emitted = set()
+            for letter, rawval in _gcode_word_items(code):
+                if letter not in 'XYZE':
+                    if letter not in emitted:
+                        rebuilt.append(letter + rawval)
+                        emitted.add(letter)
+                    continue
+                if letter in emitted:
+                    continue          # duplicate word - firmware keeps the last
+                emitted.add(letter)
+                value = values[letter]
+                relative = not xyz_absolute or (letter == 'E' and not e_absolute)
+                previous = pos[letter]
+                pos[letter] = previous + value if relative else origin[letter] + value
+                rendered = pos[letter] - previous if letter == 'E' else pos[letter]
+                rebuilt.append(letter + ('%.8f' % rendered).rstrip('0').rstrip('.'))
+            out.write(' '.join(rebuilt) + (sep + comment if sep else '') + '\n')
+
+
+class _FeatureExtrusionState:
+    """Track Klipper modal E deltas and reported XY for feature/Range scans.
+
+    Semantics follow the pinned klippy/gcode_move.py (9ef7a5b):
+    - E is absolute ONLY while both G90 and M82 are active - G91 or M83 each
+      force relative E ('relative = not xyz_absolute or not e_absolute').
+    - G92 sets per-axis origins; a line with NO X/Y/Z/E words at all (bare
+      'G92', also 'G92 A5') zeroes all four reported axes.
+    - 'G01'/'G02'... are unknown commands and move nothing; 'G1X10E5' and
+      'N12 G1 X10 E5' parse and execute like the spaced form.
+    - A present garbage word value ('G1 E-') rejects the whole move/G92
+      before any state change - nothing executes.
+    Per feed() the attributes last_cmd, xy_moved and last_length describe the
+    line: xy_moved is True only for proven physical XY motion (nonzero
+    reported displacement, or a G2/G3 arc with positive I/J radius including
+    full circles), with a word-presence fallback while the position is still
+    unknown. last_length is the physical XY path length (arc length r*sweep
+    for I/J arcs, chord otherwise; 0 when the position is unknown).
+    """
+    def __init__(self):
+        self.xyz_absolute = True
+        self.e_absolute = True
+        self.e = 0.0
+        self.x = self.y = None        # reported coordinates (M114 frame)
+        self.last_cmd = None
+        self.xy_moved = False
+        self.last_length = 0.0
+
+    def feed(self, line):
+        self.last_cmd = None
+        self.xy_moved = False
+        self.last_length = 0.0
+        cmd, raw = _klipper_command_words(line)
+        self.last_cmd = cmd
+        if cmd == 'G90': self.xyz_absolute = True
+        elif cmd == 'G91': self.xyz_absolute = False
+        elif cmd == 'M82': self.e_absolute = True
+        elif cmd == 'M83': self.e_absolute = False
+        elif cmd == 'G92':
+            if any(k in raw for k in 'XYZE'):
+                try:
+                    values = {k: float(raw[k]) for k in raw if k in 'XYZE'}
+                except ValueError:
+                    return None
+                if 'E' in values: self.e = values['E']
+                if 'X' in values: self.x = values['X']
+                if 'Y' in values: self.y = values['Y']
+            else:
+                self.e = self.x = self.y = 0.0
+            return None
+        elif cmd in ('G0', 'G1', 'G2', 'G3'):
+            keys = 'XYZEF'
+            if cmd in ('G2', 'G3'):
+                keys = 'XYZEFIJR'
+            if any(k in raw for k in keys):
+                try:
+                    values = {k: float(raw[k]) for k in raw if k in keys}
+                except ValueError:
+                    return None
+            else:
+                values = {}
+            delta = None
+            if 'E' in values:
+                value = values['E']
+                relative = not self.xyz_absolute or not self.e_absolute
+                delta = value if relative else value - self.e
+                self.e = self.e + value if relative else value
+            nx, ny = self.x, self.y
+            if 'X' in values and (self.xyz_absolute or self.x is not None):
+                nx = values['X'] if self.xyz_absolute else self.x + values['X']
+            if 'Y' in values and (self.xyz_absolute or self.y is not None):
+                ny = values['Y'] if self.xyz_absolute else self.y + values['Y']
+            arc_r = 0.0
+            if cmd in ('G2', 'G3') and ('I' in values or 'J' in values):
+                arc_r = math.hypot(values.get('I', 0.0), values.get('J', 0.0))
+                if (arc_r > 1e-9 and None not in (self.x, self.y, nx, ny)):
+                    cx = self.x + values.get('I', 0.0)
+                    cy = self.y + values.get('J', 0.0)
+                    a0x, a0y = self.x - cx, self.y - cy
+                    a1x, a1y = nx - cx, ny - cy
+                    ang = math.atan2(a0x * a1y - a0y * a1x, a0x * a1x + a0y * a1y)
+                    if cmd == 'G3' and ang < 0: ang += 2.0 * math.pi
+                    elif cmd == 'G2' and ang > 0: ang -= 2.0 * math.pi
+                    if abs(ang) < 1e-12: ang = 2.0 * math.pi   # full circle
+                    self.last_length = arc_r * abs(ang)
+            if self.last_length == 0.0 and None not in (self.x, self.y, nx, ny):
+                self.last_length = math.hypot(nx - self.x, ny - self.y)
+            if None not in (self.x, self.y, nx, ny):
+                self.xy_moved = self.last_length > 1e-9 or arc_r > 1e-9
+            else:
+                self.xy_moved = 'X' in raw or 'Y' in raw or arc_r > 1e-9
+            self.x, self.y = nx, ny
+            return delta
+        return None
+
+
+def _feature_has_xy_motion_command(code):
+    """Recognize commanded XY and full-circle I/J arcs, not filament-only moves.
+
+    Stateless word-level fallback (no displacement proof); feature scans use
+    _FeatureExtrusionState.xy_moved which proves physical motion when the
+    position is known.
+    """
+    cmd, raw = _klipper_command_words(code)
+    if cmd not in ('G0', 'G1', 'G2', 'G3'):
+        return False
+    if 'X' in raw or 'Y' in raw:
+        return True
+    if cmd in ('G2', 'G3'):
+        try:
+            return math.hypot(float(raw.get('I', 0) or 0),
+                              float(raw.get('J', 0) or 0)) > 1e-9
+        except ValueError:
+            return False
+    return False
+
+
+def _range_coin_hollow_column(path, bbox, *, tick=None):
+    """Experimentally cut retained body infill inside a vertical XY column.
+
+    Writes through a second private staging file. Parsing/size/geometry errors
+    leave the original Range result intact and are returned as a diagnostic;
+    they never disable the existing COIN slot. Generated floor/cap, walls and
+    support feature paths are outside the eligible region or roles.
+    """
+    import itertools
+    import tempfile
+    from r2_coin_rewrite import rewrite_vertical_column_stream
+    start = begin = end = None
+    with open(path, 'r', encoding='utf-8', errors='strict') as scan:
+        for number, line in enumerate(scan, 1):
+            text = line.strip()
+            if text.startswith('PRINT_START '):
+                if start is not None: return 0, 'multiple start commands'
+                start = number
+            elif text == '; R2-COIN body begin':
+                if begin is not None: return 0, 'ambiguous body start'
+                begin = number
+            elif text == '; R2-COIN body end':
+                if end is not None: return 0, 'ambiguous body end'
+                end = number
+            if tick and number % 4096 == 0: tick()
+    if start is None or begin is None or end is None or not start < begin < end:
+        return 0, 'body markers missing'
+    fd, tmp = tempfile.mkstemp(prefix='.r2coin-', suffix='.r2tmp', dir=os.path.dirname(path) or '.')
+    try:
+        with os.fdopen(fd, 'w', encoding='utf-8', newline='') as dst, \
+             open(path, 'r', encoding='utf-8', newline='') as original, \
+             open(path, 'r', encoding='utf-8', newline='') as analysis:
+            for line in itertools.islice(original, start): dst.write(line)
+            selected = (begin-start, end-start)
+            count = rewrite_vertical_column_stream(original, itertools.islice(analysis,start,None), dst,
+                      bbox[:2], bbox[2:], roles={'INFILL-SPARSE','INFILL-SOLID'},
+                      eligible_lines=selected, tick=tick)
+        if count:
+            os.replace(tmp,path)
+        return count, 'no eligible interior infill moves' if not count else ''
+    except (ValueError, UnicodeError) as exc:
+        return 0, str(exc).replace('\n',' ')[:180]
+    finally:
+        try: os.unlink(tmp)
+        except FileNotFoundError: pass
+
+
+def _range_coin_passage_notes(path, holes, width, layer_height, tick=None):
+    """Non-blocking straight-upright coin-path estimate on the staged output."""
+    from r2_coin_clearance import estimate_straight_passage
+    def block():
+        with open(path,'r',encoding='utf-8') as source:
+            started=False
+            for line in source:
+                if not started:
+                    if line.strip().startswith('PRINT_START '): started=True
+                    continue
+                if line.strip().startswith('PRINT_END'): break
+                yield line
+    notes=[]
+    for side,hole in holes:
+        if not hole or hole['kind'] != 'COIN': continue
+        try:
+            result=estimate_straight_passage(block,(hole['cx'],hole['cy']),side,
+                        bead_width=width,layer_height=layer_height,tick=tick,
+                        coin_axis=hole.get('coin_axis','X'))
+            state=result['status']
+            if state=='clear':
+                detail='no deposited paths found in straight upright corridor'
+            elif state=='blocked':
+                detail='straight upright corridor intersects %s at body line %d' % (result['role'],result['line'])
+            elif state=='uncertain':
+                detail='possible obstruction from Z-hop uncertainty: %s at body line %d' % (result['role'],result['line'])
+            elif state=='too_short':
+                detail='object height %.2fmm below 27.75mm upright coin box' % result['height']
+            else:
+                detail=result.get('reason','unknown')
+        except (ValueError,UnicodeError) as exc:
+            detail='not computed - '+str(exc).replace('\n',' ')[:140]
+        notes.append('COIN %s path estimate: %s; fixed orientation and modeled R2 retract, not a physical fit test' % (side,detail))
+    return notes
+
+
 def make_range(src, start, end, floor=0, top=0, brim=0, first_h=0.2, version=1,
                floor_shape='hull', floor_fill='grid',
                top_shape='hull', top_fill='solid',
-               floor_hole=0.0, top_hole=0.0, out_dir=None, inside=1):
+               floor_hole=0.0, top_hole=0.0, out_dir=None, inside=1,
+               floor_hole_kind='ROUND', top_hole_kind='ROUND',
+               floor_hole_sides=6, top_hole_sides=6,
+               _modal_normalized=False, finalize=True, coin_body_top=False):
     """R62/R73/R74: create <stem>_L<s>-<e>.gcode next to src.
 
     The excerpt starts ON THE BED: layer START prints as the FIRST layer at
@@ -2048,11 +2511,28 @@ def make_range(src, start, end, floor=0, top=0, brim=0, first_h=0.2, version=1,
     body through the Z/E shift straight into the output file. Output is
     byte-identical to the previous builder (R81 golden test).
     """
+    if not _modal_normalized and _range_needs_modal_normalization(src):
+        import tempfile
+        # Keep the source basename for output names; never modify the original.
+        with tempfile.TemporaryDirectory(prefix='.r2-range-modal-', dir=os.path.dirname(os.path.abspath(src))) as tmp:
+            normalized = os.path.join(tmp, os.path.basename(src))
+            _range_write_modal_normalized(src, normalized)
+            return make_range(normalized, start, end, floor=floor, top=top,
+                              brim=brim, first_h=first_h, version=version,
+                              floor_shape=floor_shape, floor_fill=floor_fill,
+                              top_shape=top_shape, top_fill=top_fill,
+                              floor_hole=floor_hole, top_hole=top_hole,
+                              floor_hole_kind=floor_hole_kind, top_hole_kind=top_hole_kind,
+                              floor_hole_sides=floor_hole_sides, top_hole_sides=top_hole_sides,
+                              out_dir=out_dir or os.path.dirname(os.path.abspath(src)),
+                              inside=inside, _modal_normalized=True, finalize=finalize,
+                              coin_body_top=coin_body_top)
+
     # R286 field fix: the start layer was clamped to >= 2 (legacy), so a
     # range that legitimately begins on layer 1 was refused with "Range:
     # invalid" - the user had to pick layer 2 or 3 as the start every time.
     # Layer 1 is a valid range start (it is the first printed layer): clamp
-    # to >= 1 and let the end > start check below guard the window.
+    # to >= 1 and let the end >= start check below guard the window.
     start = max(1, int(start))
     end_raw = int(end)
 
@@ -2060,49 +2540,10 @@ def make_range(src, start, end, floor=0, top=0, brim=0, first_h=0.2, version=1,
     # Replaces 'lines = f.read().split(chr(10))' (the R81 RAM killer).
     marks = []
     n_stream = 0
-    _lh287 = _zmin287 = _zmax287 = None
-    _realmarks287 = _claim287 = 0
-    _markset287 = set()
-    with open(src, 'r', errors='replace') as _pf:
-        for _raw287 in _pf:
-            _ls287 = _raw287.strip()
-            if _claim287 == 0 and _ls287.startswith('_FILE_INFO'):
-                _mcl287 = re.search(r'TOTAL_LAYERS=(\d+)', _ls287)
-                if _mcl287:
-                    _claim287 = int(_mcl287.group(1))
-                _mlh287 = re.search(r'LAYER_HEIGHT=([\d.]+)', _ls287)
-                if _mlh287:
-                    _lh287 = float(_mlh287.group(1))
-            if _ls287 == 'LAYER_MARK':
-                _realmarks287 += 1
-            _mz287 = re.search(r'^;Z:([\d.]+)', _ls287)
-            if _mz287:
-                _z287 = float(_mz287.group(1))
-                if _zmin287 is None:
-                    _zmin287 = _z287
-                _zmax287 = _z287
-            _mzm287 = re.search(r'\bZ([\d.]+)', _ls287)
-            if _mzm287 and _ls287.startswith(('G0', 'G1', 'G2', 'G3')):
-                _z287 = float(_mzm287.group(1))
-                if _zmin287 is None:
-                    _zmin287 = _z287
-                _zmax287 = _z287
-    if _claim287 and _realmarks287 < _claim287 * 0.1 and _zmax287 and _zmin287:
-        if _lh287 is None:
-            _lh287 = (_zmax287 - _zmin287) / float(_claim287)
-        if _lh287 and _lh287 > 0:
-            with open(src, 'r', errors='replace') as _pf2:
-                _li287 = 0
-                _nextbound287 = _zmin287 + _lh287
-                for _raw287 in _pf2:
-                    _ls287 = _raw287.strip()
-                    _mzm287 = re.search(r'\bZ([\d.]+)', _ls287)
-                    if _mzm287 and _ls287.startswith(('G0', 'G1', 'G2', 'G3')):
-                        _z287 = float(_mzm287.group(1))
-                        if _z287 >= _nextbound287 - 1e-6:
-                            _markset287.add(_li287)
-                            _nextbound287 += _lh287
-                    _li287 += 1
+    # The same physical boundaries drive the display and the actual excerpt.
+    # Keep real markers and synthesized markers separate: emission must not
+    # inject a second LAYER_MARK at an existing marker line.
+    _, _markset287 = _range_boundaries(src)
     trailing_empty = False
     a_idx = None
     pre_a = None       # R187: a Z-only move directly BEFORE the start mark -
@@ -2143,26 +2584,47 @@ def make_range(src, start, end, floor=0, top=0, brim=0, first_h=0.2, version=1,
                          # had NO type in its body and printed as the raft's
                          # INFILL-SOLID all the way (field log .73)
     _pre_z187 = [None, None]   # R187: [last Z-move idx before the start mark, its height]
+    _pre_z_relative = False
+    _range_absolute = True
+    _range_unsupported = None
+    _range_unsupported_head = None
     _z_eff187 = None            # R187: Z currently in effect (body trackers)
     _z_first_ext187 = None     # R187: Z at the body's first extruding move
     _z_last_ext187 = None      # R187: Z at the body's last extruding move
     _z_in_body_z187 = False    # R187: Z move inside the body before first ink
+    _e_pass_a = _FeatureExtrusionState()
     with open(src, 'r', errors='replace') as f:
         for raw in f:
+            if n_stream % 2048 == 0:
+                _job_tick(step=25)
             trailing_empty = raw.endswith('\n')
             line = raw[:-1] if trailing_empty else raw
             i = n_stream
             n_stream += 1
             ls = line.strip()
-            is_mark = (ls == 'LAYER_MARK') or (i in _markset287)
+            _code_range = _stripped(line)
+            _e_delta_a = _e_pass_a.feed(line)
+            if _code_range == 'G90':
+                _range_absolute = True
+            elif _code_range == 'G91':
+                _range_absolute = False
+            is_mark = (_code_range == 'LAYER_MARK') or (i in _markset287)
             # R187: running 'last Z move + height before the start mark'
             if a_idx is None and not is_mark:
                 _c187 = _stripped(line)
+                if _c187.startswith('G92'):
+                    _head_reset = parse_params(_c187[3:])
+                    if not _head_reset or any(k in _head_reset for k in ('X', 'Y', 'Z')):
+                        _range_unsupported_head = 'G92 XYZ coordinate reset before the selected range'
+                if RMOVE_RE.match(_c187) and not _range_absolute and any(
+                        k in parse_params(_c187[2:]) for k in ('X', 'Y', 'Z')):
+                    _range_unsupported_head = 'relative XYZ movement before the selected range'
                 if RMOVE_RE.match(_c187):
                     _mz187 = ZWORD_RE.search(_c187)
                     if _mz187:
                         _pre_z187[0] = i
                         _pre_z187[1] = float(_mz187.group(1))
+                        _pre_z_relative = not _range_absolute
             mc = 0
             if is_mark:
                 marks.append(i)
@@ -2214,6 +2676,8 @@ def make_range(src, start, end, floor=0, top=0, brim=0, first_h=0.2, version=1,
                         m = EWORD_RE.search(c)
                         if m:
                             e_abs = float(m.group(1))
+                        elif c == 'G92':
+                            e_abs = 0.0
                     elif c.startswith('M106'):
                         m = re.search(r'S(\d+)', c)
                         fan = int(m.group(1)) if m else 255
@@ -2253,8 +2717,9 @@ def make_range(src, start, end, floor=0, top=0, brim=0, first_h=0.2, version=1,
                         if m:
                             z_mod = float(m.group(1))
                         m = EWORD_RE.search(c)
-                        if m and not e_rel:
-                            e_abs = float(m.group(1))
+                        if m:
+                            ev = float(m.group(1))
+                            e_abs = e_abs + ev if (e_rel or not _range_absolute) else ev
                 if ls.startswith('EXCLUDE_OBJECT_DEFINE'):
                     excludes.append(_eod_compact(ls))
             # first _FILE_INFO line anywhere (goes to the top of the excerpt)
@@ -2263,7 +2728,15 @@ def make_range(src, start, end, floor=0, top=0, brim=0, first_h=0.2, version=1,
             # body trackers: first Z (z0), last Z (z_end), first print position
             if a_idx is not None and i >= a_idx and not body_done:
                 c = _stripped(line)
+                if (c == 'M82' and e_rel) or (c == 'M83' and not e_rel):
+                    _range_unsupported = 'extrusion mode change (M82/M83)'
+                if c.startswith('G92'):
+                    _reset_range = parse_params(c[3:])
+                    if not _reset_range or any(k in _reset_range for k in ('X', 'Y', 'Z')):
+                        _range_unsupported = 'G92 XYZ coordinate reset'
                 if RMOVE_RE.match(c):
+                    if not _range_absolute and any(k in parse_params(c[2:]) for k in ('X','Y','Z','E')):
+                        _range_unsupported = 'relative XYZ/E movement (G91)'
                     _mz187 = ZWORD_RE.search(c)
                     if _mz187:
                         if _z_first_ext187 is None:
@@ -2272,9 +2745,8 @@ def make_range(src, start, end, floor=0, top=0, brim=0, first_h=0.2, version=1,
                         if z0 is None:
                             z0 = _z_eff187
                         z_end_body = _z_eff187
-                    _me187 = EWORD_RE.search(c)
-                    if _me187 and float(_me187.group(1)) > 0.0 \
-                            and re.search(r'\bX', c):
+                    if _e_delta_a is not None and _e_delta_a > 0.0 \
+                            and _e_pass_a.xy_moved:
                         if _z_first_ext187 is None:
                             _z_first_ext187 = _z_eff187
                         _z_last_ext187 = _z_eff187
@@ -2290,6 +2762,7 @@ def make_range(src, start, end, floor=0, top=0, brim=0, first_h=0.2, version=1,
     body_types = 0      # ;TYPE: comments with a known feature
     _ink180 = 0         # R180: extruding moves in the body window
     body_applies = 0    # APPLY_TYPE commands
+    _coin_requested = bool(coin_body_top) or 'COIN' in (str(floor_hole_kind).upper(), str(top_hole_kind).upper())
     bstats = {}         # R94: honest per-feature stats OF THE BODY - the
                         # excerpt's _FILE_INFO must describe what the excerpt
                         # really prints, not the whole source (field log .73:
@@ -2298,10 +2771,13 @@ def make_range(src, start, end, floor=0, top=0, brim=0, first_h=0.2, version=1,
     # R231: normalize floor/top/inside BEFORE the body scan - the scan must
     # only count ink the excerpt REALLY prints (in-window floor/cap REPLACE
     # the first/last window layers; their markers never reach the file)
-    floor = max(0, min(int(floor), 10))
-    top = max(0, min(int(top), 10))
+    floor = max(0, int(floor))
+    top = max(0, int(top))
     inside = 1 if str(inside).lower() in ('1', 'true', 'yes', 'on') else 0
-    end = min(end_raw, len(marks))   # R231: clamp before the scan as well
+    if end_raw > len(marks):
+        raise ValueError('range end %d exceeds detected layer count %d; refresh preview' %
+                         (end_raw, len(marks)))
+    end = end_raw
     notes = []
     # R231: the window-overlap clamp must run BEFORE the body scan too - the
     # scan skips layers the floor/cap REPLACE, and it must skip exactly the
@@ -2331,15 +2807,18 @@ def make_range(src, start, end, floor=0, top=0, brim=0, first_h=0.2, version=1,
         _fv = f_mod      # modal F (mm/min) at the cut
         _acc = acc_mod   # last M204 (mm/s2) in effect there
         _fvre = re.compile(r'F(\d+(?:\.\d+)?)')
-        _evre = re.compile(r'\bE(-?\d*\.?\d+)')
         _mk231 = 0          # R231: LAYER_MARKs inside the window
         _nwin231 = end - start + 1
+        _e_scan94 = _FeatureExtrusionState()
         with open(src, 'r', errors='replace') as f:
             _i = 0
             for raw in f:
+                if _i % 2048 == 0:
+                    _job_tick(step=25)
                 _ls = raw.strip()
+                _de94 = _e_scan94.feed(raw)
                 if _i >= a_idx and _i < _b:
-                    if _ls == 'LAYER_MARK':
+                    if _stripped(_ls) == 'LAYER_MARK' or _i in _markset287:
                         _mk231 += 1
                     # R231: replaced in-window layers never print - their
                     # ink must not enter bstats (a SURFACE-TOP that only
@@ -2361,18 +2840,21 @@ def make_range(src, start, end, floor=0, top=0, brim=0, first_h=0.2, version=1,
                         _mp94 = re.search(r'[PS](\d+(?:\.\d+)?)', _ls)
                         if _mp94:
                             _acc = float(_mp94.group(1))
-                    elif _ls.startswith(('G0 ', 'G1 ', 'G2 ', 'G3 ')):
+                    elif _e_scan94.last_cmd in ('G0', 'G1', 'G2', 'G3'):
                         # R231: G2/G3 arcs carry ink too - a revolved vase
                         # walls almost entirely on arcs, the G1-only scan
-                        # saw a body with (almost) no feature ink
+                        # saw a body with (almost) no feature ink. The scan
+                        # proves physical XY motion via the tracker (full
+                        # circles count; a redundant XY word with zero
+                        # displacement does not).
                         _mf94 = _fvre.search(_ls)
                         if _mf94:
                             _fv = float(_mf94.group(1))
-                        _me94 = _evre.search(_ls)
-                        if _me94 and float(_me94.group(1)) > 0:
+                        _xy94 = _e_scan94.xy_moved
+                        if _xy94 and _de94 is not None and _de94 > 0:
                             _ink180 += 1
-                        if (not _repl231 and _me94 and _frun
-                                and float(_me94.group(1)) > 0):
+                        if (not _repl231 and _xy94 and _frun
+                                and _de94 is not None and _de94 > 0):
                             _sp94 = round(_fv / 60.0, 2) if _fv else 0.0
                             d = bstats.setdefault(_frun, {'f': {}, 'acc': None})
                             d['f'][_sp94] = d['f'].get(_sp94, 0) + 1
@@ -2392,51 +2874,30 @@ def make_range(src, start, end, floor=0, top=0, brim=0, first_h=0.2, version=1,
         body_types = body_applies = 0   # invalid range - the checks below raise
 
     total = len(marks)
-    if total < 2:
+    if total < 1:
         raise ValueError('no LAYER_MARK layers found - the file is not processed yet')
-    # V1 (13.11.2026, FIELD CAUSE of the 'Range error' after a cake cut):
-    # the cake/split tool rebuilds the file from motion segments and writes the
-    # old header through to BOTH halves. The ';LAYER_CHANGE / LAYER_MARK / ;Z:'
-    # block is NOT motion - it falls into the pass-through branch, so the head
-    # keeps its few markers while the body holds the whole part. Layer counter
-    # and marker list then describe a file that no longer exists, and every
-    # range request lands outside -> "Range error" without a word about why.
-    # The file names itself (R177 header), so the diagnosis is exact, not a
-    # guess: a CUT half with a marker/claim mismatch is refused with the reason.
-    # A spiral vase (no cake header) is NOT affected - it keeps its old path.
-    _iscut = False
-    try:
-        with open(src, 'r', errors='replace') as _fh:
-            for _k, _ln in enumerate(_fh):
-                if _k > 60:
-                    break
-                if 'cake cut' in _ln or 'R177' in _ln:
-                    _iscut = True
-                    break
-    except OSError:
-        pass
-    _claim = None
-    if file_info_line:
-        _mcl = re.search(r'TOTAL_LAYERS=(\d+)', file_info_line)
-        if _mcl:
-            _claim = int(_mcl.group(1))
-    if _iscut and _claim and total >= 2 and _claim > 4 * total:
-        raise ValueError(
-            'this file is a CAKE CUT half - and a cut half cannot be ranged: '
-            'the header still claims %d layers but the cut rebuilt the body '
-            'and left only %d LAYER_MARK markers behind. Range needs the '
-            'ORIGINAL (uncut) file: select it again in Pre-Print > File'
-            % (_claim, total))
-    if end <= start:
+    # A cake-cut header is not a reason to reject a file. Old cut files can
+    # have sparse metadata; the physical extrusion scan above recovers their
+    # layer boundaries when the body supplies them, just as for a spiral vase.
+    if end < start:
         raise ValueError(f'range {start}..{end} invalid (file has {total} layers)')
     brim = max(0, min(int(brim), 10))
     floor_shape = 'outline' if str(floor_shape).lower().startswith('out') else 'hull'
     top_shape = 'outline' if str(top_shape).lower().startswith('out') else 'hull'
     floor_fill = 'solid' if str(floor_fill).lower().startswith('sol') else 'grid'
     top_fill = 'solid' if str(top_fill).lower().startswith('sol') else 'grid'
-    # R86.2: centered floor/cap holes, 0 = off (diameter mm)
-    floor_hole = max(0.0, min(float(floor_hole or 0.0), 90.0))
-    top_hole = max(0.0, min(float(top_hole or 0.0), 90.0))
+    # Never silently change a requested clear opening. Validate even when
+    # its layers are disabled so queued and direct requests have equal rules.
+    floor_hole = float(floor_hole or 0.0)
+    top_hole = float(top_hole or 0.0)
+    for side, size, kind, sides in (('floor',floor_hole,floor_hole_kind,floor_hole_sides),
+                                    ('top',top_hole,top_hole_kind,top_hole_sides)):
+        if (not math.isfinite(size) or not 0 <= size <= 90 or
+                str(kind).upper() not in ('OFF','ROUND','POLYGON','COIN') or
+                int(sides) != float(sides) or not 3 <= int(sides) <= 64):
+            raise ValueError('invalid %s opening settings' % side)
+    if _coin_requested:
+        notes.append('COIN experimental: body infill column may be removed; see body result below; roof not checked; connected cavity not checked')
     a = a_idx                 # first line of layer <start> (its LAYER_MARK)
     b = marks[end] if end < total else n_stream   # exclusive end
     # the cap anchor: layer 'end' complete (falls back to the file's last
@@ -2460,6 +2921,11 @@ def make_range(src, start, end, floor=0, top=0, brim=0, first_h=0.2, version=1,
     if _pre_z187[0] is not None and _z_first_ext187 is not None \
             and not _z_in_body_z187:
         pre_a = _pre_z187[0]
+        if _pre_z_relative:
+            _range_unsupported = 'relative Z move before the selected range'
+    _range_unsupported = _range_unsupported or _range_unsupported_head
+    if _range_unsupported:
+        raise ValueError('Range cannot safely transform %s; select a compatible absolute-coordinate file' % _range_unsupported)
     if z0 is None:
         z0 = z_mod
     if z0 is None:
@@ -2527,17 +2993,22 @@ def make_range(src, start, end, floor=0, top=0, brim=0, first_h=0.2, version=1,
         f_shape = _shape_ok(floor_shape, anchor, mask1) if floor > 0 else None
         # R86.2: centered floor hole (cable feed / E14-E27 lampholder)
         fh = None
-        if floor_hole > 0 and floor > 0:
+        if (str(floor_hole_kind).upper() != 'OFF' and (floor_hole > 0 or str(floor_hole_kind).upper() == 'COIN')) and floor > 0:
             bb = _anchor_bbox(anchor, mask1, res)
             if bb:
-                fh = _range_hole_prep(floor_hole, bb, wid, notes, 'floor',
-                                      poly=anchor if f_shape == 'hull' else None,
-                                      grid=mask1 if f_shape == 'outline' else None,
-                                      res=res)
+                if str(floor_hole_kind).upper() == 'COIN':
+                    fh = _range_coin_opening(floor_hole, bb, wid, notes, 'floor',
+                                             poly=anchor if f_shape == 'hull' else None,
+                                             grid=mask1 if f_shape == 'outline' else None, res=res)
+                else:
+                    fh = _range_hole_prep(floor_hole, bb, wid, notes, 'floor',
+                                          poly=anchor if f_shape == 'hull' else None,
+                                          grid=mask1 if f_shape == 'outline' else None,
+                                          res=res, kind=floor_hole_kind, sides=floor_hole_sides)
                 if fh:
-                    gen.append('; R2-RANGE floor hole: centered d=%.1fmm, '
-                               'boss %d loops (thick wall)' % (fh['r'] * 2.0, fh['rim']))
-        elif floor_hole > 0:
+                    gen.append('; R2-RANGE floor opening: %s %s, rim %d loops' %
+                               (fh['kind'], '27.75x4.20mm' if fh['kind']=='COIN' else 'D%.2fmm'%fh['diameter'], fh['rim']))
+        elif str(floor_hole_kind).upper() != 'OFF' and (floor_hole > 0 or str(floor_hole_kind).upper()=='COIN'):
             notes.append('floor hole ignored - no FLOOR layers set')
         g = _GenE(gen, e_rel)
         if fh:
@@ -2592,18 +3063,8 @@ def make_range(src, start, end, floor=0, top=0, brim=0, first_h=0.2, version=1,
                     g.loop(hull_off, ep, _RANGE_FLOOR_F)
                     segs = _hull_hatch(anchor, spacing, ang)
                 if fh:
-                    # R87.2 FIELD REWORK (.71 log: strings hung across the open
-                    # hole): the boss ring is ONE CONTINUOUS spiral from the
-                    # hole edge out to r_out (same wall thickness as the old
-                    # rim loops) - not a single travel crosses the open hole;
-                    # the hatch only starts outside the band and every travel
-                    # that still passes over the hole retracts (_GenE.hole)
-                    g.hole = (fh['cx'], fh['cy'], fh['r'])
-                    _spiral_ring(g, fh['cx'], fh['cy'], fh['r'],
-                                 fh['r_out'], wid, ep, _RANGE_FLOOR_F)
-                    segs = [s for (p, q) in segs
-                            for s in _seg_outside_circle(p, q, fh['cx'],
-                                                         fh['cy'], fh['r_out'])]
+                    g.hole=(fh['cx'],fh['cy'],fh['r'])
+                    segs=_range_opening_band(g,fh,wid,ep,_RANGE_FLOOR_F,segs)
                 _serp_g(g, segs, eph, _RANGE_FLOOR_F, spacing)
         if brim > 0 and floor <= 0:
             # R94: no raft - the brim runs alone BEFORE the body, at the
@@ -2616,21 +3077,23 @@ def make_range(src, start, end, floor=0, top=0, brim=0, first_h=0.2, version=1,
     t_shape = _shape_ok(top_shape, hull_n, mask_n) if top else None
     # R86.2: centered cap hole (bridge-first, see docstring)
     th = None
-    if top_hole > 0:
+    if str(top_hole_kind).upper() != 'OFF' and (top_hole > 0 or str(top_hole_kind).upper() == 'COIN'):
         if top <= 0 or t_shape is None:
             notes.append('cap hole ignored - no TOP layers (or no cap anchor)')
         else:
             bb = _anchor_bbox(hull_n, mask_n, res)
             if bb:
-                th = _range_hole_prep(top_hole, bb, wid, notes, 'cap',
-                                      poly=hull_n if t_shape == 'hull' else None,
-                                      grid=mask_n if t_shape == 'outline' else None,
-                                      res=res)
-                if th:
-                    if top < 3:
-                        notes.append('cap hole: TOP auto-raised %d -> 3 layers '
-                                     '(bridge layer + 2 solid)' % top)
-                        top = 3
+                if str(top_hole_kind).upper() == 'COIN':
+                    th = _range_coin_opening(top_hole, bb, wid, notes, 'cap',
+                                             poly=hull_n if t_shape == 'hull' else None,
+                                             grid=mask_n if t_shape == 'outline' else None, res=res)
+                else:
+                    th = _range_hole_prep(top_hole, bb, wid, notes, 'cap',
+                                          poly=hull_n if t_shape == 'hull' else None,
+                                          grid=mask_n if t_shape == 'outline' else None,
+                                          res=res, kind=top_hole_kind, sides=top_hole_sides)
+                if th and top < 3:
+                    notes.append('cap hole: %d layer(s) requested; inspect bridge and rim strength' % top)
     if top > 0 and t_shape is not None:
         _gt_cap = gt = _GenE(gen_top, e_rel)
         # R231: the cap's first travel sweeps over the body's fresh top -
@@ -2656,7 +3119,9 @@ def make_range(src, start, end, floor=0, top=0, brim=0, first_h=0.2, version=1,
             z = round((z_end if z_end is not None else base_z) + (i + 1) * lh, 3)
             gen_top.append('LAYER_MARK   ; R2-RANGE cap layer %d' % (i + 1))
             gen_top.append('G0 Z%.3f F600' % z)
-            ang = 45.0 if i % 2 == 0 else 135.0
+            ang = ((0.0 if th.get('coin_axis') == 'Y' else 90.0)
+                   if i == 0 and th and th['kind'] == 'COIN'
+                   else (45.0 if i % 2 == 0 else 135.0))
             spacing = wid * 0.92 if top_fill == 'solid' else 2.0 * wid
             ep = lh * wid / FIL_AREA
             eph = ep * min(1.0, spacing / wid)   # R77: solid overlap E-compensated
@@ -2671,44 +3136,15 @@ def make_range(src, start, end, floor=0, top=0, brim=0, first_h=0.2, version=1,
                 gt.loop(hull_off, ep, _RANGE_FLOOR_F)
                 segs = _hull_hatch(hull_n, spacing, ang)
             if th:
-                # R87.2: travels over the open cap hole retract too
-                gt.hole = (th['cx'], th['cy'], th['r'])
                 if i == 0:
-                    # R95 (field log .74): the anchor ring used to print right
-                    # ON the hole edge - its inner half hung in the air over
-                    # the open hole, sagged into the opening and closed it
-                    # with a bridge that had to be picked out. BRIDGE-FIRST
-                    # now, exactly like a slicer builds a hole in a top
-                    # surface: (1) short radial BRIDGES across the edge, each
-                    # anchored on the body outside, (2) the hole ring prints
-                    # ON TOP of the bridges (INTERNAL-BRIDGE), (3) only then
-                    # the solid hatch fills up TO the hole edge - the opening
-                    # itself stays free (spoke tips reach in < 0.15mm).
-                    segs = [s for (p, q) in segs
-                            for s in _seg_outside_circle(p, q, th['cx'],
-                                                         th['cy'], th['r'])]
-                    gen_top.append(_apply_type_lines('BRIDGE', '   ; R95: bridges around the hole first'))
-                    _over95 = min(0.15, 0.4 * wid)
-                    _nb95 = max(12, min(64, int((2.0 * math.pi * th['r']) / 4.0)))
-                    for k in range(_nb95):
-                        _a95 = 2.0 * math.pi * (k + 0.5) / _nb95
-                        _ca95, _sa95 = math.cos(_a95), math.sin(_a95)
-                        _x095 = th['cx'] + (th['r'] + 1.5 * wid) * _ca95
-                        _y095 = th['cy'] + (th['r'] + 1.5 * wid) * _sa95
-                        _x195 = th['cx'] + (th['r'] - _over95) * _ca95
-                        _y195 = th['cy'] + (th['r'] - _over95) * _sa95
-                        gt.move(_x095, _y095, 4800)
-                        gt.line(_x095, _y095, _x195, _y195, ep, 1300)
-                    gen_top.append(_apply_type_lines('INTERNAL-BRIDGE', '   ; R95: the ring prints ON the bridges'))
-                    gt.loop(_circle(th['cx'], th['cy'], th['r'], 48), ep, _RANGE_FLOOR_F)
-                    gen_top.append(_apply_type_lines('INFILL-SOLID', '   ; R95: back to the cap solid'))
-                else:
-                    # R87.2: spiral band (same as the floor) - no strings
-                    _spiral_ring(gt, th['cx'], th['cy'], th['r'],
-                                 th['r_out'], wid, ep, _RANGE_FLOOR_F)
-                    segs = [s for (p, q) in segs
-                            for s in _seg_outside_circle(p, q, th['cx'],
-                                                         th['cy'], th['r_out'])]
+                    gen_top.append('; R2-RANGE top opening: %s %s, rim %d loops' %
+                        (th['kind'], '27.75x4.20mm' if th['kind']=='COIN' else 'D%.2fmm'%th['diameter'], th['rim']))
+                gt.hole=(th['cx'],th['cy'],th['r'])
+                if i==0:
+                    gen_top.append(_apply_type_lines('BRIDGE','   ; opening edge support'))
+                segs=_range_opening_band(gt,th,wid,ep,_RANGE_FLOOR_F,segs,bridge=(i==0),bridge_ep=eph)
+                if i==0:
+                    gen_top.append(_apply_type_lines('INFILL-SOLID','   ; cap fill'))
             _serp_g(gt, segs, eph, _RANGE_FLOOR_F, spacing)
 
     # R87.2: feature diagnostics for the excerpt header (out_lines is built
@@ -2740,21 +3176,7 @@ def make_range(src, start, end, floor=0, top=0, brim=0, first_h=0.2, version=1,
             bstats['BRIDGE'] = {'f': {21.6: 1}, 'acc': None}
         if 'INTERNAL-BRIDGE' not in bstats:
             bstats['INTERNAL-BRIDGE'] = {'f': {20.0: 1}, 'acc': None}
-    # R231 (.136ab field log): the body ALWAYS opens with the re-asserted
-    # cut feature ('APPLY_TYPE ... active at the cut' below) - whatever Live
-    # tuning sees, the Pre-Print feature list must show too. When the body
-    # scan counted no ink under cut_key, _FILE_INFO said TYPES=INFILL-SOLID,
-    # BRIM only: the wall row vanished and with it every feature speed but
-    # the raft's - the user saw 'only brim and solid, everything 20 mm/s'
-    # while the live menu showed the wall. The re-asserted opening segment
-    # runs at f_mod, so seeding the speed from it is honest, not a guess.
-    if cut_key and cut_key not in bstats:
-        bstats[cut_key] = {
-            'f': {round(f_mod / 60.0, 2) if f_mod else 0.0: 1},
-            'acc': acc_mod}
-        notes.append('R231: %s re-added to the file info - the body opens '
-                     'with it (active at the cut), the pre-print list must '
-                     'match the live features' % cut_key)
+    # A cut-active declaration alone is not evidence of retained deposition.
 
     # ---- prologue: a NORMAL file head with PRINT_START -> full start flow ----
     n_layers = end - start + 1 + (0 if inside else floor + top)   # R224: floor/top inside
@@ -2762,8 +3184,13 @@ def make_range(src, start, end, floor=0, top=0, brim=0, first_h=0.2, version=1,
     # END of the print - Live > File showed the PREVIOUS print's values during
     # the whole range print). Runs as the first command after the TAG, before
     # PRINT_START, with the corrected layer count.
+    if not file_info_line:
+        file_info_line = '_FILE_INFO'
     if file_info_line:
-        file_info_line = re.sub(r'TOTAL_LAYERS=\d+', f'TOTAL_LAYERS={n_layers}', file_info_line)
+        if re.search(r'\bTOTAL_LAYERS=\d+', file_info_line):
+            file_info_line = re.sub(r'\bTOTAL_LAYERS=\d+', f'TOTAL_LAYERS={n_layers}', file_info_line, count=1)
+        else:
+            file_info_line = file_info_line.rstrip() + f' TOTAL_LAYERS={n_layers}'
         # R94 (field log .73): TYPES=/FS_/FA_ described the WHOLE source -
         # features whose layers lie outside the range showed as activatable
         # but never printed. Replace them with what the EXCERPT really
@@ -2797,10 +3224,10 @@ def make_range(src, start, end, floor=0, top=0, brim=0, first_h=0.2, version=1,
         + ((f', cap {top} INSIDE the window' if inside
             else f', {top} solid cap layers on top') if top else '')
         + (f', brim {brim}' if brim else '')
-        + ((', floor hole d%gmm' % (fh['r'] * 2.0)) if fh else '')
-        + ((', cap hole d%gmm bridge-first' % (th['r'] * 2.0)) if th else ''),
-        '; R79: this file AUTO-SELECTS itself after generation (the source file',
-        '; selection is replaced - nothing is deleted). AS LEGACY = mesh + purge',
+        + ((', floor opening '+fh['kind']) if fh else '')
+        + ((', cap opening '+th['kind']+' bridge-first') if th else ''),
+        '; The source selection remains held. Select this derived file explicitly.',
+        '; Nothing is auto-started. AS LEGACY = mesh + purge',
         '; + YOUR pre-print settings (recommended) | AS SLICED = 1:1 (source temps)',
         '; first layer rules apply: 0.2mm layer 1, fan off, L1 temps (Pre-Print)',
         TAG,
@@ -2809,6 +3236,13 @@ def make_range(src, start, end, floor=0, top=0, brim=0, first_h=0.2, version=1,
         out_lines.append(file_info_line)
     for _nt in notes:
         out_lines.append('; R2-RANGE note: %s' % _nt)
+    if fh and fh['kind'] == 'COIN':
+        # Diagnostic coordinates only. A subsequent 3D cut can use these to
+        # recompute the floor passage on its new staged body. They are not
+        # evidence of the physical opening or a printability guarantee.
+        floor_geometry=dict(cx=fh['cx'],cy=fh['cy'],axis=fh.get('coin_axis','X'))
+        out_lines.append('; R2-RANGE coin-floor-geometry-v1: '+json.dumps(
+            floor_geometry,sort_keys=True,separators=(',',':'),allow_nan=False))
     out_lines += [
         f'PRINT_START MATERIAL={material} BED={bed:g} BED_AFTER={bed:g}'
         f' HOTEND_FIRST={hot:g} HOTEND_AFTER={hot:g} LAYER_HEIGHT={lh:g} TOTAL_LAYERS={n_layers}',
@@ -2853,6 +3287,11 @@ def make_range(src, start, end, floor=0, top=0, brim=0, first_h=0.2, version=1,
             m = EWORD_RE.search(c)
             if m and not e_rel:
                 e_base[0] = float(m.group(1))
+                # The rebased output's new origin is E0, not the source's
+                # possibly nonzero reset. Preserve all other G92 words.
+                if e_base[0] != 0:
+                    original = EWORD_RE.search(l)
+                    l = l[:original.start(1)] + '0' + l[original.end(1):]
             return l
         if not RMOVE_RE.match(c):
             return l
@@ -2876,10 +3315,9 @@ def make_range(src, start, end, floor=0, top=0, brim=0, first_h=0.2, version=1,
     # R160b (.120 field): 10 source chars instead of 3, the source's own
     # version prefix stripped - 'V07_Vaseklein_L7-355' names the OBJECT, the
     # leading Vnn_ keeps it unique
-    from r2_output_names import make_name, next_version, Output
+    from r2_output_names import make_name, Output
     _od146 = out_dir if out_dir else (os.path.dirname(stem) or '.')
-    _range_name = make_name('Range', next_version(_od146), src,
-                            ['L%s-%s' % (start,end)])
+    _range_name = make_name('Range', src, ['L%s-%s' % (start, end)])
     # body (E rebased to start at 0) + EXCLUDE_OBJECT cleanup, streamed
     lm_seen = 0
     # R224 in-window floor/top: the body SKIPS its first 'floor' and its last
@@ -2895,7 +3333,8 @@ def make_range(src, start, end, floor=0, top=0, brim=0, first_h=0.2, version=1,
     open_obj = None
     held_type = None     # R87.2: a ;TYPE: line held back one line - synthesized
     held_key = None      # APPLY_TYPE follows only when the source has none
-    cut_pending = cut_key is not None   # R94: re-assert the cut feature right
+    cut_pending = cut_key in bstats     # only features with retained ink
+    _source_feature = cut_key          # track changes inside skipped layers
     body_open = False                   # after the body's first line
     with Output(_od146, _range_name) as _output:
         out = _output.path
@@ -2906,6 +3345,8 @@ def make_range(src, start, end, floor=0, top=0, brim=0, first_h=0.2, version=1,
                 _ledmr[0] += 1
                 if not _ledmr[0] % 4096:
                     _job_led(min(20, 20 * _ledmr[0] // _ledmr[1]))
+            if _coin_requested:
+                fo.write('; R2-COIN body begin\n')
             with open(src, 'r', errors='replace') as f:
                 idx = 0
                 # R187: when the start layer's own Z travel sits right before
@@ -2913,7 +3354,19 @@ def make_range(src, start, end, floor=0, top=0, brim=0, first_h=0.2, version=1,
                 # Z survives the cut instead of printing at the park height
                 _a_eff187 = pre_a if pre_a is not None else a
                 _ledmrs = [0, max(1, b)]           # R240: [lines seen, end]
-                for raw in f:
+                def _range_marked_stream():
+                    # Guessed spiral boundaries must be real commands in the
+                    # excerpt, not just indices used for measuring the window.
+                    # Yield the original line too: it is an extruding move.
+                    for source_index, source_line in enumerate(f):
+                        if source_index % 2048 == 0:
+                            _job_tick(step=25)
+                        if source_index in _markset287:
+                            yield source_index, 'LAYER_MARK\n'
+                        yield source_index, source_line
+                _e_output = _FeatureExtrusionState()
+                for idx, raw in _range_marked_stream():
+                    _output_delta = _e_output.feed(raw)
                     if idx >= b:
                         break
                     if not _ledmrs[0] % 8192:
@@ -2935,6 +3388,12 @@ def make_range(src, start, end, floor=0, top=0, brim=0, first_h=0.2, version=1,
                         # that do not exist). bstats = the features with real ink
                         # IN the window, so anything else is dropped here.
                         _oty180 = TYPE_RE.match(l)
+                        if _oty180:
+                            _source_feature = _canon_type(_oty180.group(1))
+                        elif c.startswith('APPLY_TYPE'):
+                            _seen_type = re.match(r'APPLY_TYPE\s+TYPE=(\S+)', c)
+                            if _seen_type:
+                                _source_feature = _seen_type.group(1)
                         if _oty180:
                             if _canon_type(_oty180.group(1)) not in bstats:
                                 idx += 1
@@ -2961,21 +3420,20 @@ def make_range(src, start, end, floor=0, top=0, brim=0, first_h=0.2, version=1,
                                 # skip (last 'top' layers) is armed below.
                                 if c == 'LAYER_MARK':
                                     lm_seen += 1
-                                    if lm_seen > _skip_first224:
+                                    if _skip_first224 < lm_seen <= _keep_last224:
                                         _in_skip224 = False
                                         fo.write(l + '\n')
                                         if lm_seen >= 2 and fan and not _fan_done224:
                                             fo.write(f'M106 S{fan}   ; R2-RANGE: fan state carried over from the source layers (layer 2+)' + '\n')
                                             _fan_done224 = True
                                         if not body_open:
-                                            # R94: open the body exactly like the
-                                            # unskipped path - the cut feature is
-                                            # re-asserted right AT the first
-                                            # printed body line, not one line late
+                                            # The skipped floor advances absolute E
+                                            # and may change the active feature.
+                                            if not e_rel:
+                                                e_base[0] = _e_output.e
                                             body_open = True
-                                            if cut_pending:
-                                                fo.write('; R2-RANGE: %s was active at the cut (layer %d)\n' % (cut_key, start))
-                                                fo.write('APPLY_TYPE TYPE=%s   ; R2-RANGE: active at the cut\n' % cut_key)
+                                            if _source_feature in bstats:
+                                                fo.write('APPLY_TYPE TYPE=%s   ; R2-RANGE: feature at retained body\n' % _source_feature)
                                             cut_pending = False
                                 idx += 1
                                 continue
@@ -3009,8 +3467,8 @@ def make_range(src, start, end, floor=0, top=0, brim=0, first_h=0.2, version=1,
                                     held_key = _canon_type(mty.group(1))
                                 else:
                                     if _g11_231:
-                                        _me231 = re.search(r'\bE(-?[\d.]+)', c)
-                                        if _me231 and float(_me231.group(1)) > 0:
+                                        if (_output_delta is not None and _output_delta > 0
+                                                and _e_output.xy_moved):
                                             # R231: end the floor->body transition
                                             # retract at the body's first wet move
                                             fo.write('G11   ; R231: unretract '
@@ -3043,6 +3501,8 @@ def make_range(src, start, end, floor=0, top=0, brim=0, first_h=0.2, version=1,
                 fo.write('\n')
             if open_obj:
                 fo.write(f'EXCLUDE_OBJECT_END NAME={open_obj}   ; R2-RANGE: closed open object at the cut' + '\n')
+            if _coin_requested:
+                fo.write('; R2-COIN body end\n')
             if gen_top and _gt_cap is not None:
                 # R231: the cap travels sweep over the body's fresh top layer -
                 # same transition retract as floor->body (the G11 fires inside
@@ -3052,15 +3512,55 @@ def make_range(src, start, end, floor=0, top=0, brim=0, first_h=0.2, version=1,
             for l in gen_top:
                 fo.write(l + '\n')
 
+        # Coin processing is isolated to the staged file. If a file dialect,
+        # arc or resource limit cannot be transformed, retain the usable slot
+        # and explicitly record why the body was left unchanged.
+        coin_note = None
+        coin_path_notes = []
+        if _coin_requested:
+            coin_notes = []
+            boxes_seen = {}
+            for side, hole, anchor in (
+                    ('floor', fh, _anchor_bbox(_as_poly(hull1), mask1, res) if fh and fh['kind'] == 'COIN' else None),
+                    ('top', th, _anchor_bbox(hull_n, mask_n, res) if coin_body_top or (th and th['kind'] == 'COIN') else None)):
+                if not (side == 'top' and coin_body_top) and (not hole or hole['kind'] != 'COIN'):
+                    continue
+                if not anchor:
+                    coin_notes.append('COIN %s: no anchor for body cut' % side)
+                    continue
+                margin = max(2.0, 3.0*wid)
+                x0,y0,x1,y1 = anchor
+                box = (x0+margin,y0+margin,x1-margin,y1-margin)
+                if box[0] >= box[2] or box[1] >= box[3]:
+                    coin_notes.append('COIN %s: anchor too small for column' % side)
+                    continue
+                if box in boxes_seen:
+                    coin_notes.append('COIN %s: same body column as %s' % (side, boxes_seen[box]))
+                    continue
+                cuts, reason = _range_coin_hollow_column(out,box,tick=lambda: _job_tick(step=25))
+                boxes_seen[box] = side
+                if cuts:
+                    coin_notes.append('COIN test: removed infill in XY column %.2f,%.2f to %.2f,%.2f, %d moves (%s); walls and support roles retained; roof not checked; connected cavity not checked' % (*box,cuts,side))
+                else:
+                    coin_notes.append('COIN %s body unchanged - %s' % (side, reason))
+            if not coin_notes:
+                coin_notes.append('COIN test: body unchanged - no generated coin opening')
+            coin_note = '\n; R2-RANGE note: '.join(coin_notes)
+            coin_path_notes = _range_coin_passage_notes(out, (('floor',fh),('top',th)),wid,lh,
+                                      tick=lambda: _job_tick(step=25))
+
         # Finish the executable body BEFORE metadata/signature calculation.
         # gcode_meta keeps the metadata block before this terminal sequence,
         # so PRINT_END remains last without invalidating the signature.
         with open(out, 'a', encoding='utf-8') as fo:
+            if coin_note: fo.write('; R2-RANGE note: ' + coin_note + '\n')
+            for note in coin_path_notes: fo.write('; R2-RANGE note: ' + note + '\n')
             fo.write('M107' + '\n')
             fo.write('PRINT_END   ; R2-RANGE: planned end after layer %d - park + cool down' % end + '\n')
-        _meta_status = _meta_finalize(out, src=src, force=True)
-        if _meta_status not in ('meta','same','own'):
-            raise RuntimeError('Range metadata failed; no output published')
+        if finalize:
+            _meta_status = _meta_finalize(out, src=src, force=True)
+            if _meta_status not in ('meta','same','own'):
+                raise RuntimeError('Range metadata failed; no output published')
         return _output.publish(), n_layers
 
 
@@ -3111,8 +3611,76 @@ def _read_vars(var_path):
     return vals
 
 
+# Resource ceilings for the pure-Python image readers. These are input
+# limits, not a measured Pi-wide RAM/CPU guarantee or image provenance check.
+IMAGE_MAX_FILE_BYTES = 16 * 1024 * 1024
+IMAGE_MAX_SOURCE_PIXELS = 2_000_000
+IMAGE_MAX_SIDE = 8192
+IMAGE_MAX_OUTPUT_PIXELS = 1_000_000
+
+
+def _image_dimensions_checked(w, h, max_dim=0):
+    if (not isinstance(w, int) or not isinstance(h, int) or w <= 0 or h <= 0
+            or w > IMAGE_MAX_SIDE or h > IMAGE_MAX_SIDE
+            or w * h > IMAGE_MAX_SOURCE_PIXELS):
+        raise ValueError('image dimensions exceed the supported resource limit')
+    step = max(1, -(-max(w, h) // max_dim)) if max_dim and max_dim > 0 else 1
+    if ((w + step - 1) // step) * ((h + step - 1) // step) > IMAGE_MAX_OUTPUT_PIXELS:
+        raise ValueError('decoded image is too large - resize it before generating')
+    return step
+
+
+def _image_stat_identity(st):
+    return (st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns, st.st_ctime_ns)
+
+
+def _image_revision(path):
+    """Capture a bounded, non-symlink regular image revision without reading pixels."""
+    import stat
+    st = os.lstat(path)
+    if not stat.S_ISREG(st.st_mode):
+        raise ValueError('image source is not a regular file')
+    if st.st_size > IMAGE_MAX_FILE_BYTES:
+        raise ValueError('image file exceeds 16 MiB - resize or compress it')
+    return _image_stat_identity(st)
+
+
+def _read_image_bytes(path, expected_revision=None):
+    """Bounded read of a regular file without following the final symlink.
+
+    Detect ordinary size/mtime/inode changes during the read. No parent-path
+    reservation, immutable snapshot or defence against all concurrent writers.
+    """
+    import stat
+    if not all(hasattr(os, n) for n in ('O_NOFOLLOW', 'O_NONBLOCK')):
+        raise OSError('safe image read is unsupported on this platform')
+    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    try:
+        before = os.fstat(fd)
+        if not stat.S_ISREG(before.st_mode):
+            raise ValueError('image source is not a regular file')
+        if before.st_size > IMAGE_MAX_FILE_BYTES:
+            raise ValueError('image file exceeds 16 MiB - resize or compress it')
+        if expected_revision is not None and _image_stat_identity(before) != tuple(expected_revision):
+            raise ValueError('image changed since request - select it again')
+        with os.fdopen(fd, 'rb') as f:
+            fd = -1
+            data = f.read(IMAGE_MAX_FILE_BYTES + 1)
+            after = os.fstat(f.fileno())
+        if len(data) > IMAGE_MAX_FILE_BYTES:
+            raise ValueError('image file exceeds 16 MiB - resize or compress it')
+        if _image_stat_identity(before) != _image_stat_identity(after) or len(data) != before.st_size:
+            raise OSError('image changed while being read')
+        if expected_revision is not None and _image_revision(path) != tuple(expected_revision):
+            raise ValueError('image changed during request - select it again')
+        return data
+    finally:
+        if fd >= 0:
+            os.close(fd)
+
+
 def _png_to_rgb(data, max_dim=0):
-    """Minimal pure-python PNG reader (8-bit gray/RGB/palette/alpha). -> w, h, rows[R,G,B]
+    """Pure-Python PNG reader, including Adam7 and 16-bit input. -> 8-bit RGB rows
     R223: max_dim caps the output resolution (step subsampling, same idea
     as _jpeg_to_rgb) - big screenshots stop building full-res tuple rows.
     step=1 / max_dim=0 is byte-identical to the old reader."""
@@ -3120,91 +3688,195 @@ def _png_to_rgb(data, max_dim=0):
     import zlib
     if data[:8] != b'\x89PNG\r\n\x1a\n':
         raise ValueError('not a PNG file')
+    if len(data) > IMAGE_MAX_FILE_BYTES:
+        raise ValueError('image file exceeds 16 MiB')
     pos = 8
-    w = h = None
-    bd = ct = None
+    w = h = bd = ct = None
     plte = None
-    idat = b''
+    transparency = None
+    idat_parts = []
+    saw_idat = saw_end = idat_closed = False
+    chunks = 0
     while pos < len(data):
+        chunks += 1
+        if chunks > 4096:
+            raise ValueError('PNG has too many chunks')
+        if len(data) - pos < 12:
+            raise ValueError('truncated PNG chunk')
         ln, typ = struct.unpack('>I4s', data[pos:pos + 8])
         pos += 8
+        if ln > len(data) - pos - 4:
+            raise ValueError('truncated PNG chunk')
         chunk = data[pos:pos + ln]
+        stored_crc = struct.unpack('>I', data[pos + ln:pos + ln + 4])[0]
+        if zlib.crc32(typ + chunk) & 0xffffffff != stored_crc:
+            raise ValueError('PNG chunk checksum mismatch')
         pos += ln + 4
         if typ == b'IHDR':
-            w, h, bd, ct = struct.unpack('>IIBB', chunk[:10])
-            if chunk[12]:
-                raise ValueError('interlaced PNG not supported - save it non-interlaced')
+            if w is not None or pos != 33 or ln != 13:
+                raise ValueError('invalid PNG header')
+            w, h, bd, ct, compression, filtering, interlace = struct.unpack('>IIBBBBB', chunk)
+            if compression or filtering or interlace not in (0, 1):
+                raise ValueError('unsupported PNG compression, filter or interlace')
+        elif w is None:
+            raise ValueError('PNG must start with IHDR')
         elif typ == b'PLTE':
-            plte = [tuple(chunk[i:i + 3]) for i in range(0, len(chunk), 3)]
+            if saw_idat or plte is not None or transparency is not None or not ln or ln > 768 or ln % 3:
+                raise ValueError('invalid PNG palette')
+            plte = [tuple(chunk[i:i + 3]) for i in range(0, ln, 3)]
+        elif typ == b'tRNS':
+            if saw_idat or transparency is not None:
+                raise ValueError('invalid PNG transparency order')
+            if ct == 3:
+                if plte is None or not 1 <= ln <= len(plte):
+                    raise ValueError('invalid PNG palette transparency')
+                transparency = bytes(chunk)
+            elif ct == 0:
+                if ln != 2:
+                    raise ValueError('invalid PNG grayscale transparency')
+                transparency = struct.unpack('>H', chunk)[0]
+                if bd in (1, 2, 4, 8) and transparency >= 1 << bd:
+                    raise ValueError('invalid PNG transparent grayscale value')
+            elif ct == 2:
+                if ln != 6:
+                    raise ValueError('invalid PNG RGB transparency')
+                transparency = struct.unpack('>HHH', chunk)
+                if bd == 8 and any(v > 255 for v in transparency):
+                    raise ValueError('invalid PNG transparent RGB value')
+            else:
+                raise ValueError('PNG transparency invalid for color type')
         elif typ == b'IDAT':
-            idat += chunk
+            if idat_closed:
+                raise ValueError('PNG IDAT chunks must be contiguous')
+            saw_idat = True
+            idat_parts.append(chunk)
         elif typ == b'IEND':
+            if ln or not saw_idat or pos != len(data):
+                raise ValueError('invalid PNG end')
+            saw_end = True
             break
-    if bd != 8:
-        raise ValueError('only 8-bit PNG is supported (convert: 8-bit RGB/gray/palette)')
-    nch = {0: 1, 2: 3, 3: 1, 4: 2, 6: 4}.get(ct)
-    if nch is None:
-        raise ValueError(f'unsupported PNG color type {ct}')
-    raw = zlib.decompress(idat)
-    stride = w * nch
-    # R223: step subsampling (see _jpeg_to_rgb). Unfiltering still runs on
-    # EVERY scanline (it is sequential) but only kept rows are expanded to
-    # (r,g,b) tuples - the byte lines are cheap, the tuple rows were the
-    # RAM mountain.
-    step = 1
-    if max_dim and max(w, h) > max_dim:
-        step = -(-max(w, h) // max_dim)
-    rows = []
-    prev = bytearray(stride)
+        else:
+            if saw_idat:
+                idat_closed = True
+            if not typ[0] & 0x20:
+                raise ValueError('unsupported PNG critical chunk')
+    if not saw_end:
+        raise ValueError('truncated PNG image')
+    valid_depths = {0: (1, 2, 4, 8, 16), 2: (8, 16), 3: (1, 2, 4, 8),
+                    4: (8, 16), 6: (8, 16)}
+    if ct not in valid_depths or bd not in valid_depths[ct]:
+        raise ValueError('unsupported PNG color type or bit depth')
+    nch = {0: 1, 2: 3, 3: 1, 4: 2, 6: 4}[ct]
+    if ct == 3 and (plte is None or len(plte) > 1 << bd):
+        raise ValueError('invalid PNG palette')
+    step = _image_dimensions_checked(w, h, max_dim)
+    # Adam7 passes are disjoint. Filtering restarts with an empty previous row
+    # for each pass. Decode every row, but retain only the requested sample
+    # grid so large originals do not allocate a full RGB tuple plane.
+    layout = ((0, 0, 8, 8), (4, 0, 8, 8), (0, 4, 4, 8),
+              (2, 0, 4, 4), (0, 2, 2, 4), (1, 0, 2, 2),
+              (0, 1, 1, 2)) if interlace else ((0, 0, 1, 1),)
+    passes = []
+    for x0, y0, dx, dy in layout:
+        pw = max(0, (w - x0 + dx - 1) // dx)
+        ph = max(0, (h - y0 + dy - 1) // dy)
+        if pw and ph:
+            stride = (pw * nch * bd + 7) // 8
+            passes.append((x0, y0, dx, dy, pw, ph, stride))
+    expected = sum((stride + 1) * ph for _, _, _, _, _, ph, stride in passes)
+    try:
+        decoder = zlib.decompressobj()
+        raw = decoder.decompress(b''.join(idat_parts), expected + 1)
+    except zlib.error as exc:
+        raise ValueError('invalid PNG compressed data') from exc
+    if len(raw) != expected or not decoder.eof or decoder.unused_data or decoder.unconsumed_tail:
+        raise ValueError('PNG decompressed data length mismatch')
+    out_w, out_h = (w + step - 1) // step, (h + step - 1) // step
+    rows = [[None] * out_w for _ in range(out_h)]
+    bpp = max(1, (nch * bd + 7) // 8)
+    sample_max = (1 << bd) - 1
     p = 0
-    for y in range(h):
-        ft = raw[p]
-        p += 1
-        line = bytearray(raw[p:p + stride])
-        p += stride
-        if ft == 1:
-            for i in range(nch, stride):
-                line[i] = (line[i] + line[i - nch]) & 255
-        elif ft == 2:
-            for i in range(stride):
-                line[i] = (line[i] + prev[i]) & 255
-        elif ft == 3:
-            for i in range(stride):
-                a = line[i - nch] if i >= nch else 0
-                line[i] = (line[i] + ((a + prev[i]) >> 1)) & 255
-        elif ft == 4:
-            for i in range(stride):
-                a = line[i - nch] if i >= nch else 0
-                b = prev[i]
-                c = prev[i - nch] if i >= nch else 0
-                pa, pb, pc = abs(b - c), abs(a - c), abs(a + b - 2 * c)
-                pr = a if (pa <= pb and pa <= pc) else (b if pb <= pc else c)
-                line[i] = (line[i] + pr) & 255
-        row = []
-        if step == 1 or y % step == 0:
-            for x in range(0, w, step):
-                i = x * nch
-                if ct == 3:
-                    r, g, b = plte[line[i]]
-                    al = 255
-                elif ct == 0:
-                    r = g = b = line[i]
-                    al = 255
-                elif ct == 4:
-                    r = g = b = line[i]
-                    al = line[i + 1]
-                elif ct == 2:
-                    r, g, b = line[i], line[i + 1], line[i + 2]
-                    al = 255
-                else:
-                    r, g, b = line[i], line[i + 1], line[i + 2]
-                    al = line[i + 3]
-                if al < 128:
-                    r = g = b = 255
-                row.append((r, g, b))
-            rows.append(row)
-        prev = line
-    return (w + step - 1) // step, (h + step - 1) // step, rows
+    for x0, y0, dx, dy, pw, ph, stride in passes:
+        prev = bytearray(stride)
+        for py in range(ph):
+            ft = raw[p]
+            if ft not in (0, 1, 2, 3, 4):
+                raise ValueError('invalid PNG row filter')
+            p += 1
+            line = bytearray(raw[p:p + stride])
+            p += stride
+            if ft == 1:
+                for i in range(bpp, stride):
+                    line[i] = (line[i] + line[i - bpp]) & 255
+            elif ft == 2:
+                for i in range(stride):
+                    line[i] = (line[i] + prev[i]) & 255
+            elif ft == 3:
+                for i in range(stride):
+                    a = line[i - bpp] if i >= bpp else 0
+                    line[i] = (line[i] + ((a + prev[i]) >> 1)) & 255
+            elif ft == 4:
+                for i in range(stride):
+                    a = line[i - bpp] if i >= bpp else 0
+                    b = prev[i]
+                    c = prev[i - bpp] if i >= bpp else 0
+                    pa, pb, pc = abs(b-c), abs(a-c), abs(a+b-2*c)
+                    line[i] = (line[i] + (a if pa <= pb and pa <= pc else b if pb <= pc else c)) & 255
+            def sample(index):
+                if bd == 8:
+                    return line[index]
+                if bd == 16:
+                    return (line[index * 2] << 8) | line[index * 2 + 1]
+                shift = 8 - bd - (index * bd) % 8
+                return (line[(index * bd) // 8] >> shift) & sample_max
+            if ct == 3 and any(sample(x) >= len(plte) for x in range(pw)):
+                raise ValueError('PNG palette index out of range')
+            y = y0 + py * dy
+            if y % step == 0:
+                target = rows[y // step]
+                for px in range(pw):
+                    x = x0 + px * dx
+                    if x % step:
+                        continue
+                    i = px * nch
+                    if ct == 3:
+                        index = sample(px)
+                        r, g, b = plte[index]
+                        alpha = (transparency[index] if transparency is not None
+                                 and index < len(transparency) else 255)
+                        maximum = 255
+                    elif ct == 0:
+                        value = sample(px)
+                        r = g = b = value
+                        alpha = 0 if transparency is not None and value == transparency else sample_max
+                        maximum = sample_max
+                    elif ct == 4:
+                        r = g = b = sample(i)
+                        alpha = sample(i + 1)
+                        maximum = sample_max
+                    elif ct == 2:
+                        r, g, b = sample(i), sample(i + 1), sample(i + 2)
+                        alpha = 0 if transparency is not None and (r, g, b) == transparency else sample_max
+                        maximum = sample_max
+                    else:
+                        r, g, b = sample(i), sample(i + 1), sample(i + 2)
+                        alpha = sample(i + 3)
+                        maximum = sample_max
+                    if alpha != maximum:
+                        r = (r * alpha + maximum * (maximum-alpha) + maximum//2) // maximum
+                        g = (g * alpha + maximum * (maximum-alpha) + maximum//2) // maximum
+                        b = (b * alpha + maximum * (maximum-alpha) + maximum//2) // maximum
+                    # Existing generators consume 8-bit RGB. Keep high bytes
+                    # for 16-bit input and scale low-depth grayscale exactly.
+                    if maximum == 65535:
+                        r, g, b = r >> 8, g >> 8, b >> 8
+                    elif maximum != 255:
+                        r, g, b = r * 255 // maximum, g * 255 // maximum, b * 255 // maximum
+                    target[x // step] = (r, g, b)
+            prev = line
+    if any(pixel is None for row in rows for pixel in row):
+        raise ValueError('incomplete PNG interlace data')
+    return out_w, out_h, rows
 
 
 def _svg_to_paths(text, size_mm):
@@ -3368,51 +4040,93 @@ class _JpegBitReader:
         self.bitbuf = 0
         self.nbits = 0
 
-    def _fill(self):
-        while self.nbits <= 24:
+    def _fill(self, needed=1):
+        while self.nbits < needed:
             if self.pos >= len(self.data):
-                self.bitbuf = (self.bitbuf << 8) | 0
-                self.nbits += 8
-                continue
+                raise ValueError('truncated JPEG entropy stream')
             b = self.data[self.pos]
             self.pos += 1
             if b == 0xFF:
-                nxt = self.data[self.pos] if self.pos < len(self.data) else 0
-                if nxt == 0x00:
-                    self.pos += 1          # stuffed byte
-                elif 0xD0 <= nxt <= 0xD7:
-                    # restart marker inside the stream - handled by the caller,
-                    # here: stop filling (byte was not consumed)
+                if self.pos >= len(self.data):
+                    raise ValueError('truncated JPEG marker')
+                nxt = self.data[self.pos]
+                if nxt != 0x00:
                     self.pos -= 1
-                    b = 0
-                else:
-                    b = 0
+                    raise ValueError('unexpected JPEG marker in entropy stream')
+                self.pos += 1
             self.bitbuf = (self.bitbuf << 8) | b
             self.nbits += 8
 
     def bit(self):
         if self.nbits == 0:
-            self._fill()
+            self._fill(1)
         self.nbits -= 1
-        return (self.bitbuf >> self.nbits) & 1
+        result = (self.bitbuf >> self.nbits) & 1
+        self.bitbuf &= (1 << self.nbits) - 1
+        return result
 
     def bits(self, n):
-        while self.nbits < n:
-            self._fill()
+        self._fill(n)
         self.nbits -= n
-        return (self.bitbuf >> self.nbits) & ((1 << n) - 1)
+        result = (self.bitbuf >> self.nbits) & ((1 << n) - 1)
+        self.bitbuf &= (1 << self.nbits) - 1
+        return result
 
     def skip_to_byte(self):
         self.nbits = 0
+        self.bitbuf = 0
 
 
 def _jpeg_to_rgb(data, max_dim=0):
+    try:
+        return _jpeg_to_rgb_impl(data, max_dim)
+    except (IndexError, KeyError, struct.error, OverflowError, ZeroDivisionError) as exc:
+        raise ValueError('invalid or truncated JPEG') from exc
+
+
+def _jpeg_progressive_to_rgb(data, max_dim=0):
+    """Decode a bounded progressive JPEG using the watcher's Pillow codec.
+
+    Keep the same sampling convention and resource ceilings as baseline JPEG.
+    The image and codec objects are private to this call; do not alter Pillow's
+    process-wide truncated-image or decompression-bomb settings.
+    """
+    import io
+    try:
+        from PIL import Image, ImageFile
+    except ImportError as exc:
+        raise ValueError('progressive JPEG needs python3-pil in watcher Python') from exc
+    if ImageFile.LOAD_TRUNCATED_IMAGES:
+        raise ValueError('progressive JPEG requires strict truncated-image checking')
+    try:
+        with Image.open(io.BytesIO(data),formats=('JPEG',)) as image:
+            if not image.info.get('progressive') and not image.info.get('progression'):
+                raise ValueError('not a progressive JPEG')
+            w,h=image.size
+            step=_image_dimensions_checked(w,h,max_dim)
+            if b'\xff\xd9' not in data:
+                raise ValueError('JPEG end marker missing')
+            image.load()
+            with image.convert('RGB') as rgb:
+                pixels=rgb.load()
+                rows=[]
+                for y in range(0,h,step):
+                    if y%max(step,step*64)==0:_job_tick(step=25)
+                    rows.append([pixels[x,y] for x in range(0,w,step)])
+            return (w+step-1)//step,(h+step-1)//step,rows
+    except (OSError, SyntaxError, IndexError, OverflowError) as exc:
+        raise ValueError('invalid or truncated progressive JPEG') from exc
+
+
+def _jpeg_to_rgb_impl(data, max_dim=0):
     """Minimal baseline JPEG decoder -> (w, h, rows[[(r,g,b)..]..]).
     R223: max_dim caps the output resolution (step subsampling) - a 12MP
     phone photo no longer materialises 300MB of pixel rows on a 512MB Pi
     (field log .136s: klippy starved, 'Timer too close' MCU shutdowns).
     step=1 / max_dim=0 is byte-identical to the old decoder."""
     from array import array
+    if len(data) > IMAGE_MAX_FILE_BYTES:
+        raise ValueError('image file exceeds 16 MiB')
     if data[:2] != b'\xff\xd8':
         raise ValueError('not a JPEG file')
     pos = 2
@@ -3423,35 +4137,62 @@ def _jpeg_to_rgb(data, max_dim=0):
     restart_interval = 0
     sof = None
     scan = None
+    markers = 0
     while pos < len(data):
+        markers += 1
+        if markers > 4096:
+            raise ValueError('JPEG has too many marker bytes/segments')
         if data[pos] != 0xFF:
             pos += 1
             continue
+        if pos + 1 >= len(data):
+            raise ValueError('truncated JPEG marker')
         m = data[pos + 1]
         pos += 2
         if m in (0xD8, 0x01) or 0xD0 <= m <= 0xD7:
             continue
         if m == 0xD9:
             break
+        if pos + 2 > len(data):
+            raise ValueError('truncated JPEG segment')
         ln = (data[pos] << 8) | data[pos + 1]
+        if ln < 2 or pos + ln > len(data):
+            raise ValueError('invalid JPEG segment length')
         seg = data[pos + 2: pos + ln]
         if m == 0xDB:                      # DQT
             i = 0
             while i < len(seg):
                 pq = seg[i] >> 4
                 tq = seg[i] & 15
+                if pq not in (0, 1) or i + 1 + (64 if pq == 0 else 128) > len(seg):
+                    raise ValueError('invalid JPEG quantization table')
                 i += 1
                 qt[tq] = list(seg[i:i + 64]) if pq == 0 else [((seg[i + 2 * k] << 8) | seg[i + 2 * k + 1]) for k in range(64)]
                 i += 64 if pq == 0 else 128
         elif m in (0xC0, 0xC1, 0xC2):      # SOF
             if m == 0xC2:
-                raise ValueError('progressive JPEG not supported - save/export the image as PNG (e.g. screenshot or convert)')
+                if sof is not None or len(seg) < 6:
+                    raise ValueError('invalid JPEG frame header')
+                prec, h, w, nc = seg[0], (seg[1] << 8) | seg[2], (seg[3] << 8) | seg[4], seg[5]
+                _image_dimensions_checked(w,h,max_dim)
+                if prec != 8 or nc not in (1,3) or len(seg) != 6+3*nc:
+                    raise ValueError('unsupported progressive JPEG frame')
+                return _jpeg_progressive_to_rgb(data,max_dim)
+            if sof is not None or len(seg) < 6:
+                raise ValueError('invalid JPEG frame header')
             prec, h, w, nc = seg[0], (seg[1] << 8) | seg[2], (seg[3] << 8) | seg[4], seg[5]
+            _image_dimensions_checked(w, h, max_dim)
+            if prec != 8 or nc not in (1, 3) or len(seg) != 6 + 3 * nc:
+                raise ValueError('unsupported JPEG frame')
             sof = (w, h)
             comps = []
             for c in range(nc):
                 cid, hv, tq = seg[6 + 3 * c], seg[7 + 3 * c], seg[8 + 3 * c]
+                if not (1 <= hv >> 4 <= 4 and 1 <= (hv & 15) <= 4) or any(c['id'] == cid for c in comps):
+                    raise ValueError('invalid JPEG component sampling')
                 comps.append({'id': cid, 'h': hv >> 4, 'v': hv & 15, 'tq': tq})
+            if sum(c['h'] * c['v'] for c in comps) > 10:
+                raise ValueError('JPEG sampling exceeds baseline limit')
         elif m == 0xC4:                    # DHT
             i = 0
             while i < len(seg):
@@ -3459,6 +4200,8 @@ def _jpeg_to_rgb(data, max_dim=0):
                 th = seg[i] & 15
                 counts = list(seg[i + 1:i + 17])
                 i += 17
+                if len(counts) != 16 or sum(counts) > 256 or i + sum(counts) > len(seg):
+                    raise ValueError('invalid JPEG Huffman table')
                 vals = list(seg[i:i + sum(counts)])
                 i += sum(counts)
                 # build (code length -> {code: value})
@@ -3476,6 +4219,8 @@ def _jpeg_to_rgb(data, max_dim=0):
             restart_interval = (seg[0] << 8) | seg[1]
         elif m == 0xDA:                    # SOS
             ns = seg[0]
+            if ns != len(comps) or len(seg) != 1 + 2 * ns + 3 or seg[-3:] != b'\x00\x3f\x00':
+                raise ValueError('unsupported JPEG scan')
             for k in range(ns):
                 cid = seg[1 + 2 * k]
                 sel = seg[2 + 2 * k]
@@ -3489,6 +4234,9 @@ def _jpeg_to_rgb(data, max_dim=0):
     if sof is None or scan is None:
         raise ValueError('unsupported JPEG (no baseline scan found)')
     w, h = sof
+    _image_dimensions_checked(w, h, max_dim)
+    if b'\xff\xd9' not in data[scan:]:
+        raise ValueError('JPEG end marker missing')
     # R223: step subsampling - every step-th pixel row/column survives the
     # decode (same values, fewer of them). The consumers grid images down
     # to <=220 cells anyway, so full resolution was pure RAM waste.
@@ -3499,6 +4247,11 @@ def _jpeg_to_rgb(data, max_dim=0):
     vmax = max(c['v'] for c in comps)
     mcux = (w + 8 * hmax - 1) // (8 * hmax)
     mcuy = (h + 8 * vmax - 1) // (8 * vmax)
+    if mcux * mcuy * sum(c['h'] * c['v'] for c in comps) > 50000:
+        raise ValueError('JPEG coefficient planes exceed resource limit - resize image')
+    if any(c.get('td') not in huff_dc or c.get('ta') not in huff_ac
+           or c['tq'] not in qt for c in comps):
+        raise ValueError('JPEG missing scan or coding tables')
 
     br = _JpegBitReader(data, scan)
 
@@ -3533,12 +4286,10 @@ def _jpeg_to_rgb(data, max_dim=0):
     while mcus_done < total_mcus:
         if restart_interval and mcus_done and mcus_done % restart_interval == 0:
             br.skip_to_byte()
-            # skip the RSTn marker
-            while br.pos < len(data) - 1:
-                if data[br.pos] == 0xFF and 0xD0 <= data[br.pos + 1] <= 0xD7:
-                    br.pos += 2
-                    break
-                br.pos += 1
+            # A restart marker must occur exactly here and in sequence.
+            if data[br.pos:br.pos + 2] != bytes((0xFF, 0xD0 + rst % 8)):
+                raise ValueError('missing or invalid JPEG restart marker')
+            br.pos += 2
             for pl in planes.values():
                 pl['pred'] = 0
             rst += 1
@@ -3573,6 +4324,8 @@ def _jpeg_to_rgb(data, max_dim=0):
                     gy = my * c['v'] + by
                     pl['blocks'][gy * pl['w'] + gx] = array('i', blk)
         mcus_done += 1
+    if data[br.pos:br.pos + 2] != b'\xff\xd9':
+        raise ValueError('invalid or truncated JPEG end marker')
 
     def idct8(blk):
         # R232 RAM/CPU round: the 2-D IDCT is SEPARABLE - one 1-D pass over
@@ -3703,6 +4456,7 @@ def _pdf_paths(data, size_mm):
     mat_stack = [(1, 0, 0, 1, 0, 0)]
     cur = []
     start = None
+    expanded_total = 0
     for m in re.finditer(rb'(\d+)\s+0\s+obj(.{0,4000}?)stream\r?\n', data, re.S):
         s0 = m.end()
         e0 = data.find(b'endstream', s0)
@@ -3710,8 +4464,16 @@ def _pdf_paths(data, size_mm):
             continue
         raw = data[s0:e0]
         try:
-            txt = zlib.decompress(raw).decode('latin-1', errors='replace')
-        except Exception:
+            decoder = zlib.decompressobj()
+            remaining = IMAGE_MAX_FILE_BYTES - expanded_total
+            inflated = decoder.decompress(raw, remaining + 1)
+            if len(inflated) > remaining or decoder.unconsumed_tail:
+                raise ValueError('PDF content streams exceed 16 MiB expanded')
+            expanded_total += len(inflated)
+            if not decoder.eof:
+                continue  # truncated stream, not a complete PDF content stream
+            txt = inflated.decode('latin-1', errors='replace')
+        except zlib.error:
             continue
         # only content-stream-looking data (ASCII, operators)
         printable = sum(1 for ch in txt[:2000] if 32 <= ord(ch) < 127 or ch in '\n\r\t')
@@ -3822,8 +4584,11 @@ def _otsu_threshold(hist, total):
     return best
 
 
-def plot_convert(path, var_path=None, out=None):
-    """Convert name[.opts].png/.jpg/.svg/.pdf.gcode in place into plotter g-code.
+def plot_convert(path, var_path=None, out=None, values=None, source_revision=None):
+    """Convert an image or vector into a new, explicitly named plotter file.
+
+    Existing paths are never overwritten; the returned tuple contains counts,
+    not a filename, so callers choose a free output path.
 
     R62: auto-contrast (Otsu: background -> white, whatever its tint - yellowed
     paper, grey grid paper), draw vs stipple (dots) mode, pen offset X/Y/Z,
@@ -3831,6 +4596,8 @@ def plot_convert(path, var_path=None, out=None):
     extruder use (draw with filament instead of a pen), JPEG + vector PDF.
     All settings: Plotter menu (baked in at conversion time).
     """
+    if out is None:
+        raise ValueError('plot output path is required; source is never overwritten')
     base = os.path.basename(path)
     pm = PLOT_PAT.search(base)
     kind = pm.group(1).lower()
@@ -3841,7 +4608,7 @@ def plot_convert(path, var_path=None, out=None):
             colors = min(8, max(1, int(m.group(2))))
         if m.group(3):
             spacing_mm = min(2.0, max(0.05, int(m.group(3)) / 100.0))
-    v = _read_vars(var_path) if var_path else {}
+    v = dict(values) if values is not None else (_read_vars(var_path) if var_path else {})
     def _v(key, d):
         try:
             return float(v.get(key, d))
@@ -3860,19 +4627,26 @@ def plot_convert(path, var_path=None, out=None):
     sy_pct = max(10, _v('plot_scale_y', 100))
     extrude = int(_v('plot_extrude', 0)) == 1
     autocontrast = int(_v('plot_autocontrast', 1)) == 1
+    plot_algorithm = str(v.get('plot_algorithm', 'HATCH') or 'HATCH').upper()
+    if plot_algorithm not in ('HATCH', 'ADAPTIVE_CONTOUR'):
+        raise ValueError('plot algorithm must be HATCH or ADAPTIVE_CONTOUR')
     bmin_x, bmin_y = _v('plot_bed_min_x', 5), _v('plot_bed_min_y', 5)
     bmax_x, bmax_y = _v('plot_bed_max_x', 239), _v('plot_bed_max_y', 233)
 
-    with open(path, 'rb') as f:
-        data = f.read()
+    revision = _image_revision(path)
+    if source_revision is not None and revision != tuple(source_revision):
+        raise ValueError('plot source changed since request')
+    data = _read_image_bytes(path, expected_revision=revision)
 
     # ---------------- raster input (png / jpg) ----------------
     raster = None
     note_lines = []
+    # Bound the new contour workload independently of original source size.
+    raster_limit = 512 if plot_algorithm == 'ADAPTIVE_CONTOUR' else 0
     if kind == 'png':
-        raster = _png_to_rgb(data)
+        raster = _png_to_rgb(data, max_dim=raster_limit)
     elif kind in ('jpg', 'jpeg'):
-        raster = _jpeg_to_rgb(data)      # raises a clear message on progressive JPEG
+        raster = _jpeg_to_rgb(data, max_dim=raster_limit)
     if raster is not None:
         w, h, rows = raster
         # --- R64 polarity: dark background (digital writing boards etc.) -> the
@@ -3934,7 +4708,34 @@ def plot_convert(path, var_path=None, out=None):
     if raster is not None:
         bw = size * w / max(w, h)
         bh = size * h / max(w, h)
-        if mode == 0:
+        if plot_algorithm == 'ADAPTIVE_CONTOUR':
+            # Work on original polarity-adjusted luminance, before Otsu has
+            # discarded low-contrast foreground. Binary cell-edge contours
+            # preserve holes and are explicitly closed for pen/filament paths.
+            import r2_imaging as _rim
+            darkness = [[1.0 - raw_lum(*pixel) / 255.0 for pixel in row]
+                        for row in rows]
+            mask = _rim.adaptive_ink_mask(_rim.median3(darkness))
+            # Physical threshold follows the actual capped X/Y plot scale.
+            px = size / max(w, h)
+            avail_x = (bmax_x - 2) - (bmin_x + 2) - abs(off_x)
+            avail_y = (bmax_y - 2) - (bmin_y + 2) - abs(off_y)
+            if not all(math.isfinite(v) for v in (px, bw, bh, avail_x, avail_y, sx_pct, sy_pct)) or min(px, bw, bh, avail_x, avail_y) <= 0:
+                raise ValueError('invalid plot size or available bed area')
+            real_sx = min(sx_pct / 100., avail_x / bw)
+            real_sy = min(sy_pct / 100., avail_y / bh)
+            area = _v('plot_speckle_area', 0.)
+            grow = _v('plot_grow_mm', 0.)
+            min_cells = _rim.physical_area_cells(area, px * real_sx, px * real_sy)
+            mask = _rim.min_feature(mask, min_cells)
+            mask = _rim.grow_ink(mask, grow, px * real_sx, px * real_sy)
+            note_lines.append('; adaptive cleanup: minimum %d cells; grow %.2fmm each side (clipped to image)' % (min_cells, grow))
+            contours = _cell_contours(mask, 0.0, 0.0, px)
+            polys = [loop + [loop[0]] for loop in contours if len(loop) >= 4]
+            if polys:
+                pens.append(('adaptive contours (one pen)', polys))
+            note_lines.append('; adaptive contour: monochrome cell-edge boundaries, holes retained; no hatch/dots')
+        elif mode == 0:
             # ---- draw: boustrophedon hatch lines per luminance band ----
             nlines = max(2, int(round(bh / spacing_mm)))
             for band in range(colors):
@@ -4068,7 +4869,8 @@ def plot_convert(path, var_path=None, out=None):
     # value - the nozzle scraped the bed, nothing came out), extrudes the
     # matching amount per mm, retracts on far travels and CONNECTS nearby
     # hatch runs (<= 1.6mm gap) into one stroke - far fewer dots and hops.
-    mode_txt = 'DOTS' if mode else 'DRAW'
+    mode_txt = ('ADAPTIVE CONTOUR' if raster is not None and plot_algorithm == 'ADAPTIVE_CONTOUR'
+                else ('DOTS' if mode else 'DRAW'))
     e_per_mm = 0.0
     _note150 = []
     if extrude:
@@ -4104,12 +4906,17 @@ def plot_convert(path, var_path=None, out=None):
     if extrude:
         L += ['M83', 'G92 E0']
     for pi, (label, polys) in enumerate(pens):
-        L.append(f'RESPOND MSG="Plot pen {pi + 1}/{len(pens)}: {label} - mount the pen, then resume"')
+        # SVG color attributes are untrusted file content, not G-code syntax.
+        safe_label = ''.join(c if c.isalnum() or c in ' -_(),.' else ' ' for c in str(label))[:80]
+        L.append(f'RESPOND MSG="Plot pen {pi + 1}/{len(pens)}: {safe_label} - mount the pen, then resume"')
         L.append('M117 Plot: pen ' + str(pi + 1) + '/' + str(len(pens)))
         if pi:
             L.append('M0    # pen change pause (resume = go on)')
+            # User pause macros can alter modes; re-establish the coordinate
+            # convention used by the generated strokes after each pen change.
+            L.extend(['G21','G90'])
         L.append(f'G0 Z{z_up:g} F600')
-        if extrude and mode == 0:
+        if extrude and mode == 0 and mode_txt != 'ADAPTIVE CONTOUR':
             # ---- DRAW + filament: merge nearby runs into continuous strokes ----
             merged = []
             for pts in polys:
@@ -4124,10 +4931,8 @@ def plot_convert(path, var_path=None, out=None):
         _emit_plot(L, [ [tr(p) for p in pts] for pts in polys ],
                    int(trv), int(spd), extrude, z_up, z_dn, e_per_mm)
     L += ['EXCLUDE_OBJECT_END NAME=R2PLOT',
-          f'G0 Z{z_up + 5:g} F600', 'G0 X5 Y190 F4800', 'M107', 'M84']
-    out = out or path
-    with open(out, 'w') as f:
-        f.write('\n'.join(L) + '\n')
+          f'G0 Z{z_up + 5:g} F600', 'G0 X5 Y190 F4800', '_PLOT_END', 'M107', 'M84']
+    _publish_plot_body(path, revision, out, lambda target: _write_plot_lines(target, L), collision=False)
     return len(pens), len(L)
 
 
@@ -6100,9 +6905,11 @@ def _serp_g(g, segs, e_per_mm, feed, spacing):
             g.move(p[0], p[1], 4800)
         else:
             d = math.hypot(p[0] - g.px, p[1] - g.py)
-            _ok117 = not (g.hole is not None and
-                          _seg_hits_circle((g.px, g.py), p,
-                                           g.hole[0], g.hole[1], g.hole[2]))
+            if g.hole_keepout is not None:
+                _ok117 = not _range_segment_hits_polygon((g.px,g.py),p,g.hole_keepout)
+            else:
+                _ok117 = not (g.hole is not None and
+                              _seg_hits_circle((g.px,g.py),p,*g.hole))
             if 0.15 <= d <= min(5.0, spacing * 2.5) and _ok117:
                 g.line(g.px, g.py, p[0], p[1], e_per_mm, feed)
             else:
@@ -6175,7 +6982,8 @@ def _bed_limits(cfg_path):
             y0, y1 = float(r2[keys[2]]), float(r2[keys[3]])
         except (TypeError, ValueError):
             x0 = x1 = y0 = y1 = 0.0
-        if x1 > x0 and y1 > y0:
+        if (all(math.isfinite(v) for v in (x0, y0, x1, y1))
+                and x1 > x0 and y1 > y0):
             return (x0, y0, x1, y1)
         print('[bed] _R2_CONFIG bed values are not sane - using the '
               'Ender-3 default 220x220', flush=True)
@@ -6222,6 +7030,92 @@ def _nozzle_diameter(cfg_path):
         pass
     _NOZZLE_CACHE[_ck] = (val, ok)
     return val, ok
+
+
+def _catalog_missing_script(items):
+    """Send a compact, injection-safe LCD list; full details remain in report."""
+    rows=[]
+    for item in (items or [])[:256]:
+        part=re.sub(r'[^A-Za-z0-9._-]','',str(item.get('part','')))[:24] or 'Teil'
+        color=re.sub(r'[^0-9]','',str(item.get('color','')))[:6] or '0'
+        quantity=max(0,min(int(item.get('quantity',0)),100000))
+        rows.append('%sx %s C%s'%(quantity,part,color))
+    text=json.dumps(rows,ensure_ascii=True,separators=(',',':'))
+    return ("SET_GCODE_VARIABLE MACRO=_CATALOG_UI VARIABLE=missing_rows VALUE='%s'\n"
+            'SET_GCODE_VARIABLE MACRO=_CATALOG_UI VARIABLE=missing_offset VALUE=0\n'
+            'SET_GCODE_VARIABLE MACRO=_CATALOG_UI VARIABLE=missing_total VALUE=%d')%(text,len(items or []))
+
+
+def _catalog_pending_script(items, plan=None, total=0, refresh_revision=True):
+    """Compact, job-keyed LCD list of positions being fetched again."""
+    rows=[]
+    for item in (items or [])[:256]:
+        jid=str(item.get('job_id',''))
+        if not re.fullmatch(r'[0-9a-f]{32}',jid): continue
+        part=re.sub(r'[^A-Za-z0-9._-]','',str(item.get('part','')))[:24] or 'Teil'
+        color=re.sub(r'[^0-9]','',str(item.get('color','')))[:6] or '0'
+        quantity=max(0,min(int(item.get('quantity',0)),100000))
+        state=item.get('status','WAITING')
+        prefix='Abbr ' if state=='CANCELLED' else ('Fehl ' if state=='FAILED' or item.get('failed_plates') else '')
+        rows.append([jid,'%s%sx %s C%s'%(prefix,quantity,part,color)])
+    text=json.dumps(rows,ensure_ascii=True,separators=(',',':'))
+    script=(('\nCATALOG_PAGE_REVISION' if refresh_revision else '')+
+            "\nSET_GCODE_VARIABLE MACRO=_CATALOG_UI VARIABLE=pending_parts VALUE='%s'\n"
+            'SET_GCODE_VARIABLE MACRO=_CATALOG_UI VARIABLE=pending_parts_offset VALUE=0\n'
+            'SET_GCODE_VARIABLE MACRO=_CATALOG_UI VARIABLE=pending_parts_total VALUE=%d')%(text,len(items or []))
+    if plan and re.fullmatch(r'(?:Teileplan|Batch)-[0-9a-f]{32}',str(plan)):
+        script += ("\nCATALOG_PROGRESS_PLAN KEY=%s\n"
+                   "SET_GCODE_VARIABLE MACRO=_CATALOG_UI VARIABLE=progress_key VALUE='\"%s\"'\n"
+                   'SET_GCODE_VARIABLE MACRO=_CATALOG_UI VARIABLE=ready_parts VALUE=0\n'
+                   'SET_GCODE_VARIABLE MACRO=_CATALOG_UI VARIABLE=requested_parts VALUE=%d')%(plan,plan,max(0,int(total)))
+    return script
+
+
+def _remember_catalog_plan(directory, manifest):
+    """Remember the latest visible plan, not a user file or an intermediate."""
+    from r2_catalog import atomic
+    rel=os.path.relpath(manifest,directory).replace(os.sep,'/')
+    if not re.fullmatch(r'(?:Bricks/Teileplan|BricksPractical/Batch)-[0-9a-f]{32}/manifest\.json',rel):
+        raise ValueError('invalid catalog progress path')
+    path=os.path.join(os.path.dirname(os.path.abspath(directory).rstrip('/')),'.r2-catalog-current.json')
+    atomic(path,(json.dumps({'root':os.path.basename(os.path.abspath(directory)),'plan':rel})+'\n').encode())
+
+
+def _restore_catalog_progress(directory):
+    """Restore the last plan's display after Klipper/watcher restart."""
+    path=os.path.join(os.path.dirname(os.path.abspath(directory).rstrip('/')),'.r2-catalog-current.json')
+    if not os.path.isfile(path) or os.path.islink(path):return True
+    try:
+        with open(path,encoding='utf8') as stream:current=json.load(stream)
+        rel=current['plan']
+        if (current['root']!=os.path.basename(os.path.abspath(directory)) or
+            not re.fullmatch(r'(?:Bricks/Teileplan|BricksPractical/Batch)-[0-9a-f]{32}/manifest\.json',rel)):
+            raise ValueError('invalid catalog progress pointer')
+        parts=rel.split('/');plan=os.path.join(directory,*parts)
+        if any(os.path.islink(os.path.join(directory,*parts[:i])) for i in range(1,len(parts)+1)):
+            raise ValueError('catalog progress symlink')
+        from r2_queue_intake import MAX_CATALOG_REPORT_BYTES
+        fd=os.open(plan,os.O_RDONLY|getattr(os,'O_NOFOLLOW',0))
+        with os.fdopen(fd,encoding='utf8') as stream:
+            import stat
+            st=os.fstat(stream.fileno())
+            if not stat.S_ISREG(st.st_mode) or st.st_size>MAX_CATALOG_REPORT_BYTES:
+                raise ValueError('catalog progress too large or unsafe')
+            doc=json.load(stream)
+        pending=[item for item in doc.get('pending_parts',[]) if item.get('status') in ('WAITING','FAILED','CANCELLED') or item.get('failed_plates')]
+        for plate in doc.get('plates',[]):
+            if plate.get('status') in ('FAILED','CANCELLED'):
+                pending.append(dict(job_id=plate.get('job_id'),part='Platte'+str(plate.get('number','')),color='0',quantity=len(plate.get('instances',[])) or 1,status=plate['status']))
+        ready=sum(int(p.get('finished_quantity',1)) for p in doc.get('plates',[]) if p.get('status')=='DONE')
+        ready+=sum(int(p.get('quantity',0)) for item in doc.get('pending_parts',[]) for p in item.get('finished_plates',[]))
+        total=int(doc.get('requested_instances',0));key=parts[1]
+        script=('CATALOG_PAGE_REVISION\nCATALOG_PRESERVE_WINDOW KEY=%s KIND=missing\nCATALOG_PRESERVE_WINDOW KEY=%s KIND=pending\n'%(key,key)
+                +_catalog_missing_script(doc.get('missing_parts',[]))+_catalog_pending_script(pending,key,total,refresh_revision=False))
+        script+='\nCATALOG_PROGRESS KEY=%s READY=%d TOTAL=%d'%(key,ready,total)
+        return bool(_moonraker_gcode(script,retries=1))
+    except (OSError,ValueError,TypeError,KeyError) as error:
+        print('[catalog] Fortschritt konnte nicht geladen werden: %r'%error,flush=True)
+        return False
 
 
 def _gen_nozzle(directory):
@@ -6765,6 +7659,65 @@ def _make_stamp_handle(fit, out_dir='.', material='PLA', nozzle=0.6,
     return out, info
 
 
+def _atomic_labels_output(generator):
+    """Stage direct label sets and publish completed plates without clobbering."""
+    import functools
+    import inspect
+    import tempfile
+    from r2_output_group import publish_group
+    from r2_output_names import b_suffix
+    signature = inspect.signature(generator)
+
+    @functools.wraps(generator)
+    def run(*args, **kwargs):
+        bound = signature.bind(*args, **kwargs)
+        bound.apply_defaults()
+        if bound.arguments['plan_only']:
+            return generator(*bound.args, **bound.kwargs)
+        directory = os.path.abspath(os.fspath(bound.arguments['out_dir']))
+        texts = bound.arguments['texts']
+        stem = re.sub(r'[^A-Za-z0-9-]', '', _safe_label_name(str(texts[0]))).strip('-') if texts else ''
+        stem = stem or 'Labels'
+        with tempfile.TemporaryDirectory(prefix='.r2labels-build-', dir=directory) as private:
+            bound.arguments['out_dir'] = private
+            output, info = generator(*bound.args, **bound.kwargs)
+            names = list(info.get('files') or [os.path.basename(output)])
+            handle = info.get('handle_file')
+            if handle:
+                names.append(handle)
+            if (not names or len(set(names)) != len(names) or
+                    any(not isinstance(n, str) or os.path.basename(n) != n for n in names) or
+                    os.path.dirname(os.path.abspath(output)) != os.path.abspath(private) or
+                    os.path.basename(output) != names[0]):
+                raise ValueError('labels returned invalid output names')
+            stamp = info.get('stamp', False)
+            handle_only = info.get('kind') == 'stamp-handle'
+            plate_count = len(names) - (1 if handle else 0)
+            pairs = []
+            for i, name in enumerate(names):
+                source = os.path.join(private, name)
+                with open(source, 'rb') as stream:
+                    import stat
+                    if not stat.S_ISREG(os.fstat(stream.fileno()).st_mode):
+                        raise ValueError('label output is not a regular file')
+                    os.fsync(stream.fileno())
+                marker = ('Handle' if handle_only or name == handle else
+                          ('Stamp' if stamp else 'Labels') +
+                          (str(i + 1) if plate_count > 1 else ''))
+                pairs.append((source, os.path.join(directory, stem + '-' + marker + '.gcode')))
+            tick = bound.arguments['tick']
+            outputs = publish_group(pairs, collision=lambda path: os.path.join(
+                directory, b_suffix(os.path.basename(path))), tick=tick, coherent=True)
+            info['file'] = os.path.basename(outputs[0])
+            if info.get('files'):
+                info['files'] = [os.path.basename(p) for p in outputs[:plate_count]]
+            if handle:
+                info['handle_file'] = os.path.basename(outputs[-1])
+            return outputs[0], info
+    return run
+
+
+@_atomic_labels_output
 def make_labels(texts, w=60.0, h=30.0, font='SMOOTH', base_layers=4, text_layers=2,
                 layer_h=0.2, first_h=0.28, ironing=True, hole_side=0, hole_d=5.0,
                 brim=True, gap=12.0, color2=True, material='PLA', bed=None,
@@ -6774,7 +7727,7 @@ def make_labels(texts, w=60.0, h=30.0, font='SMOOTH', base_layers=4, text_layers
                 border_gap=0.0, sparse_pct=8.0, ring=False, ring_d=6.0,
                 ring_h=0.0, mirror_x=0, mirror_y=0, stamp=0,
                 stamp_base=5.0, stamp_tol=0.25, handle=0,
-                stamp_infill=10.0, walls=0, flip=0):
+                stamp_infill=10.0, walls=0, flip=0, tick=None, plan_only=False):
     """Generate printable label plate file(s). Returns (path, info).
 
     R170 (field report .128): an overflow no longer ERRORS - the job splits
@@ -6792,6 +7745,8 @@ def make_labels(texts, w=60.0, h=30.0, font='SMOOTH', base_layers=4, text_layers
         handle_i = max(0, min(int(handle or 0), 3))
     except (TypeError, ValueError):
         handle_i = 0
+    if stamp_b and handle_i == 3 and plan_only:
+        return None, {'batches': [{'texts':list(texts), 'job_cfgs':job_cfgs, 'handle_only':True}]}
     if stamp_b and handle_i == 3:
         # handle ONLY - no label plate, bed center (reprint a lost handle)
         _lh170h = max(0.06, min(float(layer_h or 0.2), 0.34))
@@ -6803,7 +7758,7 @@ def make_labels(texts, w=60.0, h=30.0, font='SMOOTH', base_layers=4, text_layers
             wid=max(0.4, nozzle * 1.08), layer_h=_lh170h,
             src_stem=_safe_label_name(str(texts[0]) if texts else 'IMG'))
 
-    def _one170(txts, cfgs, part=0, dry=False):
+    def _one170(txts, cfgs, part=0, dry=False, omit_handle=False):
         return _make_labels_one(
             txts, w=w, h=h, font=font, base_layers=base_layers,
             text_layers=text_layers, layer_h=layer_h, first_h=first_h,
@@ -6816,8 +7771,30 @@ def make_labels(texts, w=60.0, h=30.0, font='SMOOTH', base_layers=4, text_layers
             border_gap=border_gap, sparse_pct=sparse_pct, ring=ring,
             ring_d=ring_d, ring_h=ring_h, mirror_x=mirror_x,
             mirror_y=mirror_y, stamp=stamp, stamp_base=stamp_base,
-            stamp_tol=stamp_tol, handle=handle, stamp_infill=stamp_infill,
-            part=part, dry_layout=dry, walls=walls, flip=flip)
+            stamp_tol=stamp_tol, handle=0 if omit_handle else handle, stamp_infill=stamp_infill,
+            part=part, dry_layout=dry, walls=walls, flip=flip, tick=tick)
+
+    if plan_only:
+        remaining=list(texts); cfg_remaining=list(job_cfgs) if job_cfgs else None
+        batches=[]
+        while remaining:
+            if tick:tick()
+            n=len(remaining)
+            while n:
+                try:
+                    _one170(remaining[:n], cfg_remaining[:n] if cfg_remaining else None,dry=True)
+                    break
+                except ValueError as exc:
+                    if 'do not fit the bed' not in str(exc) or n==1:raise
+                    n-=1
+            batches.append({'texts':remaining[:n], 'job_cfgs':cfg_remaining[:n] if cfg_remaining else None,
+                            'handle_only':False})
+            remaining=remaining[n:]
+            if cfg_remaining is not None:cfg_remaining=cfg_remaining[n:]
+        if stamp_b and handle_i==2:
+            batches.append({'texts':list(texts[:1]),'job_cfgs':None,'handle_only':True})
+        if not batches:raise ValueError('no label text')
+        return None, {'batches':batches}
 
     _fiterr170 = 'labels do not fit the bed'      # R221: except-names are unbound
     try:                                          # after the block - 'raise e170'
@@ -6832,6 +7809,7 @@ def make_labels(texts, w=60.0, h=30.0, font='SMOOTH', base_layers=4, text_layers
     _outs170, _infos170 = [], []
     _part170 = 0
     while _rest170:
+        if tick: tick()
         _k170 = len(_rest170)
         while _k170 > 1:
             try:
@@ -6845,7 +7823,7 @@ def make_labels(texts, w=60.0, h=30.0, font='SMOOTH', base_layers=4, text_layers
         _part170 += 1
         _outp170, _infop170 = _one170(
             _rest170[:_k170], (_cfgs170[:_k170] if _cfgs170 else None),
-            part=_part170)
+            part=_part170, omit_handle=stamp_b and handle_i == 2)
         _outs170.append(_outp170)
         _infos170.append(_infop170)
         _rest170 = _rest170[_k170:]
@@ -6856,6 +7834,13 @@ def make_labels(texts, w=60.0, h=30.0, font='SMOOTH', base_layers=4, text_layers
     _info170 = dict(_infos170[0])
     _info170['files'] = [i['file'] for i in _infos170]
     _info170['parts'] = len(_infos170)
+    if stamp_b and handle_i == 2:
+        _lh = max(0.06, min(float(layer_h or 0.2), 0.34))
+        _fit = _StampFit168(tol=max(0.10, min(float(stamp_tol or 0.25), 0.50)), layer_h=_lh)
+        _handle_path, _ = _make_stamp_handle(_fit, out_dir=out_dir, material=material,
+            nozzle=nozzle, wid=max(0.4, nozzle * 1.08), layer_h=_lh,
+            src_stem=_safe_label_name(str(texts[0]) if texts else 'IMG'))
+        _info170['handle_file'] = os.path.basename(_handle_path)
     return _outs170[0], _info170
 
 
@@ -6868,7 +7853,7 @@ def _make_labels_one(texts, w=60.0, h=30.0, font='SMOOTH', base_layers=4, text_l
                      border_gap=0.0, sparse_pct=8.0, ring=False, ring_d=6.0,
                 ring_h=0.0, mirror_x=0, mirror_y=0, stamp=0,
                 stamp_base=5.0, stamp_tol=0.25, handle=0,
-                stamp_infill=10.0, part=0, dry_layout=False, walls=0, flip=0):
+                stamp_infill=10.0, part=0, dry_layout=False, walls=0, flip=0, tick=None):
     """Generate ONE printable label plate file. Returns (path, info).
 
     R74: every entry may carry up to 3 lines separated by '~' (LCD: Labels >
@@ -8055,6 +9040,7 @@ def _make_labels_one(texts, w=60.0, h=30.0, font='SMOOTH', base_layers=4, text_l
 
     if not flip:
         for li in range(1, base_layers + 1):
+            if tick: tick()
             z, order = _layer_head(li)
             top = (li == base_layers)
             for lb in order:
@@ -8089,6 +9075,7 @@ def _make_labels_one(texts, w=60.0, h=30.0, font='SMOOTH', base_layers=4, text_l
                     border_block(lb, li)
         # ---- raised text layers (text_layers 3/4: 'addieren auf Hoehe') ----
         for li in range(base_layers + 1, _NT231 + 1):
+            if tick: tick()
             z, order = _layer_head(li)
             if tower:
                 tower_block(z, li, False, prime=False)
@@ -8101,6 +9088,7 @@ def _make_labels_one(texts, w=60.0, h=30.0, font='SMOOTH', base_layers=4, text_l
         # FLIP: logical layer lo = _NT231+1-p (the model stands on its
         # text face); every block keeps its LOGICAL surface type
         for p in range(1, _NT231 + 1):
+            if tick: tick()
             lo = _NT231 + 1 - p
             z, order = _layer_head(p)
             first = (p == 1)
@@ -8148,6 +9136,7 @@ def _make_labels_one(texts, w=60.0, h=30.0, font='SMOOTH', base_layers=4, text_l
     # here - the travels are safely above the finished labels)
     if _hplate170 and _hl170 > total_layers:
         for li in range(total_layers + 1, _hl170 + 1):
+            if tick: tick()
             z = round(first_h + (li - 1) * layer_h, 3)
             L.append(';LAYER_CHANGE')
             L.append(';Z:%.3f' % z)
@@ -8452,6 +9441,7 @@ def _fit_one_shaper(name, freqs, psd, scv):
     best_res = None
     results = []
     for test_freq in reversed(tf):
+        _job_tick()
         A, T = _shaper_get(name, test_freq)
         smoothing = _shaper_smoothing(A, T, 5000.0, scv)
         max_accel = _shaper_max_accel(A, T, scv)
@@ -8597,8 +9587,12 @@ def _find_resonance_csv(axis, dirs):
 
 def _parse_resonance_csv(path):
     """Klipper resonance CSV -> dict(freqs, psd, shapers, normalized)."""
-    with open(path) as f:
-        lines = [l.rstrip('\n') for l in f]
+    with open(path, 'r', encoding='utf-8', errors='strict') as f:
+        text=f.read(8 * 1024 * 1024 + 1)
+    if len(text.encode('utf-8')) > 8 * 1024 * 1024:
+        raise ValueError('resonance CSV exceeds 8 MiB')
+    lines=text.splitlines()
+    if len(lines)>20001: raise ValueError('resonance CSV exceeds 20000 data rows')
     if not lines:
         raise ValueError('%s: empty CSV' % os.path.basename(path))
     cols = [c.strip() for c in lines[0].split(',')]
@@ -8633,6 +9627,8 @@ def _parse_resonance_csv(path):
             pv = float(parts[psd_idx])
         except (IndexError, ValueError):
             continue
+        if not math.isfinite(fr) or not math.isfinite(pv) or fr < 0 or pv < 0 or pv > 1e100:
+            raise ValueError('%s: invalid resonance frequency or PSD' % os.path.basename(path))
         freqs.append(fr)
         psd.append(pv)
     if len(freqs) < 8:
@@ -8643,26 +9639,38 @@ def _parse_resonance_csv(path):
             'normalized': base.startswith(('calibrated', 'calibration_data'))}
 
 
-def _resonance_axis_data(axis, dirs, scv=5.0):
+def _resonance_axis_data(axis, dirs, scv=5.0, source_path=None):
     """CSV for one axis -> {'file', 'freqs', 'psd', 'table', 'best'}."""
-    p = _find_resonance_csv(axis, dirs)
+    p = source_path if source_path is not None else _find_resonance_csv(axis, dirs)
     if not p:
         raise ValueError('no resonance CSV for axis %s (looked in %s) - run '
                          'CALIBRATE_SHAPER or DUMP_RESONANCES first'
                          % (axis.upper(), ', '.join(dirs)))
+    # Detect ordinary replacement or modification while the CSV is read.
+    # This is not an exclusive lock on external writers.
+    import stat
+    before = os.stat(p)
+    if not stat.S_ISREG(before.st_mode):
+        raise ValueError('resonance CSV is not a regular file')
     d = _parse_resonance_csv(p)
+    if _image_stat_identity(os.stat(p)) != _image_stat_identity(before):
+        raise ValueError('resonance CSV changed while reading: %s' % os.path.basename(p))
     freqs, psd = d['freqs'], d['psd']
     if not d['normalized']:
         psd = _normalize_psd(freqs, psd)
     keep = [i for i, f in enumerate(freqs) if f < 200.0]
     freqs = [freqs[i] for i in keep]
     psd = [psd[i] for i in keep]
+    if len(freqs)<8: raise ValueError('resonance CSV needs at least 8 frequency rows below 200 Hz')
     table = []
     if d['shapers']:
         # SHAPER_CALIBRATE already fitted these - keep ITS frequencies
         for name, freq, _ci in d['shapers']:
             if name not in SHAPER_MIN_FREQ:
                 continue
+            if not math.isfinite(freq) or not 0 < freq <= 1000:
+                raise ValueError('invalid shaper frequency in resonance CSV')
+            _job_tick()
             A, T = _shaper_get(name, freq)
             vibrs = 0.0
             for dr in SHAPER_TEST_DAMPINGS:
@@ -8672,7 +9680,7 @@ def _resonance_axis_data(axis, dirs, scv=5.0):
             table.append({'name': name, 'freq': freq, 'vibrs': vibrs,
                           'smoothing': _shaper_smoothing(A, T, 5000.0, scv),
                           'score': None, 'max_accel': _shaper_max_accel(A, T, scv)})
-    else:
+    if not table:
         _best, table = _fit_shapers(freqs, psd, scv)
     for s in table:
         if s['score'] is None:
@@ -8859,7 +9867,7 @@ def _render_texts(texts, font):
 def make_resonance(axes=('x', 'y'), mode='print', out_dir='.', bed=None, version=1,
                    material='PLA', var_path=None, csv_dirs=None, scv=5.0,
                    layer_h=0.2, first_h=0.28, base_layers=3, feat_layers=2,
-                   nozzle=0.6):
+                   nozzle=0.6, source_paths=None, plot_values=None, preview=True):
     """R64: render the resonance diagram plate(s). Returns (files, info)."""
     mode = str(mode).lower()
     if mode not in ('print', 'plot'):
@@ -8869,7 +9877,10 @@ def make_resonance(axes=('x', 'y'), mode='print', out_dir='.', bed=None, version
         raise ValueError('AXIS must be X, Y or BOTH')
     if csv_dirs is None:
         csv_dirs = ['/tmp']
-    data = {ax: _resonance_axis_data(ax, csv_dirs, scv=scv) for ax in axes}
+    if source_paths is not None and (set(source_paths) != set(axes)):
+        raise ValueError('resonance sources do not match axes')
+    data = {ax: _resonance_axis_data(ax, csv_dirs, scv=scv,
+                                    source_path=source_paths[ax] if source_paths is not None else None) for ax in axes}
 
     if bed is None:
         bed = (0.0, -1.0, 244.0, 238.0)
@@ -8883,6 +9894,32 @@ def make_resonance(axes=('x', 'y'), mode='print', out_dir='.', bed=None, version
     suffix = ''.join(a.upper() for a in axes)
     # both axes side by side if that fits, otherwise one file per axis
     grouped = len(axes) == 2 and (2 * RESO_PLATE_W + 6.0) <= uw and RESO_PLATE_H <= uh
+    if mode == 'print' and len(axes) == 2 and not grouped:
+        # Never stack two full-size axis diagrams on the same XY footprint.
+        # The queue already schedules each axis independently; direct legacy
+        # callers get two complete files published together without overwrite.
+        import tempfile
+        from r2_output_group import publish_group
+        combined={'axes':{},'mode':mode};pairs=[]
+        directory=os.path.abspath(os.fspath(out_dir))
+        with tempfile.TemporaryDirectory(prefix='.r2resonance-split-',dir=directory) as private:
+            for axis in axes:
+                files_one, info_one = make_resonance(axes=[axis],mode=mode,out_dir=private,
+                    bed=bed,version=version,material=material,var_path=var_path,csv_dirs=csv_dirs,
+                    scv=scv,layer_h=layer_h,first_h=first_h,base_layers=base_layers,
+                    feat_layers=feat_layers,nozzle=nozzle,
+                    source_paths={axis:source_paths[axis]} if source_paths is not None else None,
+                    plot_values=plot_values,preview=False)
+                pairs.append((files_one[0],os.path.join(directory,os.path.basename(files_one[0]))))
+                combined['axes'].update(info_one['axes'])
+            if preview:pairs=_prepare_direct_preview(pairs,private)
+            result=publish_group(pairs,collision=_preview_group_collision,tick=_job_tick,coherent=True)
+            from r2_preview_data import is_preview
+            files=[path for path in result if not is_preview(path)]
+        combined['files']=[os.path.basename(path) for path in files]
+        combined['file']=combined['files'][0]
+        combined['layers']=base_layers+feat_layers
+        return files,combined
     if grouped:
         plates = []
         gx0 = ux0 + (uw - (2 * RESO_PLATE_W + 6.0)) / 2.0
@@ -8907,7 +9944,7 @@ def make_resonance(axes=('x', 'y'), mode='print', out_dir='.', bed=None, version
 
     if mode == 'plot':
         # ---- pen plotter variant ------------------------------------------------
-        v = _read_vars(var_path) if var_path else {}
+        v = dict(plot_values) if plot_values is not None else (_read_vars(var_path) if var_path else {})
 
         def _vf(key, dflt):
             try:
@@ -8936,16 +9973,14 @@ def make_resonance(axes=('x', 'y'), mode='print', out_dir='.', bed=None, version
             for pl in polys:
                 lays.append([(bx + (px / RESO_PLATE_W) * pw * sx,
                               oy + (py / RESO_PLATE_H) * ph * sy) for px, py in pl])
-        fname = 'V%02d_Resonance_%s_plot.gcode' % (
-            _next_gen_version(out_dir), suffix)
-        fname = _dedupe_gen_fname(out_dir, fname)
-        out = os.path.join(out_dir, fname)
         notes = ['; R2-RESONANCE diagram (pen plot) from %s'
                  % ', '.join(data[ax]['file'] for ax in axes),
                  '; shaper table + response curves - pick one, then Vibration Cal > Apply %s'
                  % '/'.join(a.upper() for a in axes)]
-        _plot_write(out, lays, notes, var_path,
-                    extrude=int(_vf('plot_extrude', 0)) == 1)
+        out, fname, _ = _publish_generated_callback(
+            out_dir, suffix, 'ResonancePlot',
+            lambda path: _plot_write(path, lays, notes, values=v,
+                                     extrude=int(_vf('plot_extrude', 0)) == 1), preview=preview)
         files.append(out)
         info['file'] = fname
         return files, info
@@ -9072,20 +10107,83 @@ def make_resonance(axes=('x', 'y'), mode='print', out_dir='.', bed=None, version
     a('M107')
     a('PRINT_END')
 
-    fname = 'V%02d_Resonance_%s.gcode' % (
-        _next_gen_version(out_dir), suffix)
-    fname = _dedupe_gen_fname(out_dir, fname)
-    out = os.path.join(out_dir, fname)
-    with open(out, 'w') as f:
-        f.write('\n'.join(L) + '\n')
-    try:
-        process(out)
-    except Exception as e:                                  # noqa: BLE001
-        print('[reso] WARNING: post-process failed for %s: %r' % (fname, e), flush=True)
+    def write_resonance(path):
+        with open(path, 'w', encoding='utf-8', newline='\n') as stream:
+            stream.write('\n'.join(L) + '\n')
+        process(path)
+    out, fname, _ = _publish_generated_callback(out_dir, suffix, 'Resonance', write_resonance, preview=preview)
     files.append(out)
     info['file'] = fname
     info['layers'] = total_layers
     return files, info
+
+
+_RESO_REPORT_PREFIX = '; R2-RESONANCE-REPORT '
+
+
+def _resonance_report_record(info, axis):
+    """Keep only machine-readable, bounded recommendation data in the output."""
+    item=info['axes'][axis]
+    rows=[]
+    for name,freq,_v,_smooth in item['table']:
+        freq=float(freq)
+        if name not in SHAPER_MIN_FREQ or not math.isfinite(freq) or not 0 < freq <= 1000:
+            raise ValueError('invalid resonance recommendation')
+        rows.append([name,freq])
+    best=str(item['best_txt'])
+    if not rows or len(rows)>16 or len(best)>100 or not re.fullmatch(r'[A-Za-z0-9@. %_-]+',best):
+        raise ValueError('invalid resonance report')
+    return {'axis':axis,'table':rows,'best':best}
+
+
+def _resonance_attach_report(path, report):
+    import tempfile
+    raw=(_RESO_REPORT_PREFIX + json.dumps(report,sort_keys=True,separators=(',',':'),allow_nan=False) + '\n').encode('ascii')
+    directory=os.path.dirname(os.path.abspath(path))
+    fd,tmp=tempfile.mkstemp(prefix='.reso-report-',dir=directory)
+    try:
+        with os.fdopen(fd,'wb') as out,open(path,'rb') as inp:
+            out.write(raw)
+            shutil.copyfileobj(inp,out,1024*1024)
+            out.flush();os.fsync(out.fileno())
+        os.replace(tmp,path);tmp=None
+    finally:
+        if tmp is not None:
+            try:os.unlink(tmp)
+            except FileNotFoundError:pass
+
+
+def _resonance_apply_report(path, expected_axis):
+    """Validate output and idempotently store recommendations, retrying transport failure."""
+    from r2_job_service import validate_job_output
+    check=validate_job_output(path,root_dir=None)
+    if not check['ok']: raise ValueError('invalid resonance output: '+ '; '.join(check['errors']))
+    report=None
+    with open(path,encoding='utf-8',errors='replace') as stream:
+        for _ in range(4000):
+            line=stream.readline(8193)
+            if not line:break
+            if len(line)>8192:break
+            if line.startswith(_RESO_REPORT_PREFIX):
+                report=json.loads(line[len(_RESO_REPORT_PREFIX):]);break
+    if not isinstance(report,dict) or report.get('axis') != expected_axis:
+        raise ValueError('missing resonance report in output')
+    axis=report['axis'];table=report.get('table');best=report.get('best')
+    if (axis not in ('x','y') or not isinstance(table,list) or not 1<=len(table)<=16 or
+        not isinstance(best,str) or len(best)>100 or not re.fullmatch(r'[A-Za-z0-9@. %_-]+',best)):
+        raise ValueError('invalid resonance output report')
+    script=[];seen=set()
+    for row in table:
+        if not isinstance(row,list) or len(row)!=2 or row[0] not in SHAPER_MIN_FREQ or row[0] in seen:
+            raise ValueError('invalid resonance output table')
+        try:freq=float(row[1])
+        except (TypeError,ValueError):raise ValueError('invalid resonance output frequency')
+        if not math.isfinite(freq) or not 0 < freq <= 1000:raise ValueError('invalid resonance output frequency')
+        seen.add(row[0]);script.append('SAVE_VARIABLE VARIABLE=shaper_rec_%s_%s VALUE=%.1f'%(axis,row[0],freq))
+    script.append(_sv_line('shaper_best_'+axis,best))
+    if not _moonraker_gcode('\n'.join(script),retries=1):
+        raise ConnectionError('Resonanzwerte warten auf Klipper - automatische Wiederholung')
+
 
 
 # ======================================================================================
@@ -9192,7 +10290,7 @@ def _text_page_polys(cols, page_w, page_h, size, font, solid=False, line_w=0.65)
     return polys
 
 
-def _plot_write(path, polys, notes, var_path=None, extrude=False):
+def _plot_write(path, polys, notes, var_path=None, extrude=False, values=None):
     """shared pen-plotter g-code writer (single pen).
 
     R73 FILAMENT mode: the old writer dragged the nozzle at the PEN z (0mm) -
@@ -9202,7 +10300,7 @@ def _plot_write(path, polys, notes, var_path=None, extrude=False):
     travels between nearby strokes (no hop, no retract = far fewer 'hops').
     Pen mode keeps the classic up/down taps. Travel is capped at 80mm/s.
     """
-    v = _read_vars(var_path) if var_path else {}
+    v = dict(values) if values is not None else (_read_vars(var_path) if var_path else {})
 
     def _vf(key, dflt):
         try:
@@ -9318,10 +10416,58 @@ def _travel(L, cx, cy, x, y, trv, extrude, z_up, z_dn, connect_mm=2.2):
         L.append('G0 Z%.2f F600' % z_dn)
 
 
-def text_convert(path, out=None, var_path=None):
+def _write_plot_lines(path, lines):
+    with open(path, 'w', encoding='utf-8', newline='\n') as stream:
+        stream.write('\n'.join(lines) + '\n')
+
+
+def _publish_plot_body(source, revision, out, writer, collision):
+    """Build privately, recheck the source and hard-link without overwriting."""
+    import tempfile
+    from r2_output_group import publish_group
+    from r2_output_names import b_suffix
+    destination = os.path.abspath(os.fspath(out))
+    directory = os.path.dirname(destination)
+    with tempfile.TemporaryDirectory(prefix='.r2plot-build-', dir=directory) as private:
+        staged = os.path.join(private, 'plot.gcode')
+        writer(staged)
+        with open(staged, 'rb') as stream:
+            os.fsync(stream.fileno())
+        if _image_revision(source) != revision:
+            raise ValueError('plot source changed during generation')
+        from r2_preview_publish import prepare as prepare_preview
+        pairs,notes=prepare_preview([(staged,destination)],private,embed_metadata=False)
+        for status,path,reason in notes:
+            print('[preview] %s: %s (%s)'%(os.path.basename(path),status,reason),flush=True)
+        def next_name(path):
+            suffix='.png.gcode'
+            if path.endswith(suffix):
+                owner=path[:-len(suffix)]
+                return os.path.join(directory,b_suffix(os.path.basename(owner)))+suffix
+            return os.path.join(directory,b_suffix(os.path.basename(path)))
+        paths=publish_group(pairs, collision=next_name if collision else None,coherent=len(pairs)>1)
+        return paths[0]
+
+
+def _save_legacy_plot_request(directory, source, values, as_text=False):
+    """Turn an old nonce request into the same frozen, restartable intake job."""
+    import uuid
+    from r2_queue_intake import PLOT_SETTING_KEYS, persist
+    settings = {key: values[key] for key in PLOT_SETTING_KEYS if key in values}
+    settings['plot_src'] = source
+    settings['plot_as_text'] = int(bool(as_text))
+    if not as_text and source.lower().endswith('.gcode'):
+        settings['plot_legacy_wrapped'] = 1
+    # persist copies the source and fsyncs the queue record before returning.
+    return persist(directory, 'plot', settings, uuid.uuid4().hex)
+
+
+def text_convert(path, out=None, var_path=None, values=None, source_revision=None):
     """R64: convert a plain text file into a pen-plotter g-code page."""
-    with open(path, 'rb') as f:
-        data = f.read()
+    revision = _image_revision(path)
+    if source_revision is not None and revision != tuple(source_revision):
+        raise ValueError('plot source changed since request')
+    data = _read_image_bytes(path, expected_revision=revision)
     text = data.decode('utf-8', errors='replace')
     text = text.replace('\r\n', '\n').replace('\r', '\n').replace('\t', '    ')
     allowed = set(LABEL_CHARSET) | {' '}
@@ -9330,7 +10476,7 @@ def text_convert(path, out=None, var_path=None):
         raw.append(''.join(ch if ch in allowed else '?' for ch in l.rstrip()))
     if not [l for l in raw if l.strip()]:
         raise ValueError('%s: no printable text' % os.path.basename(path))
-    v = _read_vars(var_path) if var_path else {}
+    v = dict(values) if values is not None else (_read_vars(var_path) if var_path else {})
 
     def _vf(key, dflt):
         try:
@@ -9350,63 +10496,88 @@ def text_convert(path, out=None, var_path=None):
     polys = _text_page_polys(cols, page_w, page_h, size, font,
                              solid=extrude, line_w=0.65)
     polys = [[(px + bmin_x + 4.0, py + bmin_y + 4.0) for (px, py) in pl] for pl in polys]
-    out = out or (path if path.endswith('.gcode') else path + '.gcode')
+    if out is None:
+        stem = _image_output_stem(os.path.splitext(os.path.basename(path))[0])
+        out = os.path.join(os.path.dirname(os.path.abspath(path)), stem + '-Plot.gcode')
     n_lines = sum(len(c) for c in cols)
     notes = ['; text plot: %d line(s) in %d column(s), font %s, %.1fmm CAP letters'
              % (n_lines, len(cols), font, size),
              '; source: %s' % os.path.basename(path)]
-    _plot_write(out, polys, notes, var_path, extrude=extrude)
+    out = _publish_plot_body(path, revision, out,
+        lambda target: _plot_write(target, polys, notes, var_path, extrude=extrude, values=values),
+        collision=True)
     return out, n_lines, size
 
 
-def _printer_busy(host='127.0.0.1', port=7125):
-    """R133c (field logs .95/.96): lean busy probe - start phase INCLUDED.
+def _watcher_status_probe(host, port, timeout, need_print_stats):
+    """Request separate Moonraker objects and only the fields these gates use.
 
-    print_stats only says 'printing' once the SD card job streams - but
-    homing, heating, mesh and purge run BEFORE that, with the state still
-    'standby' (the .96 field log: 'Missed scheduling of next digital out
-    event' while the bed heated and a litho job churned). The R2 _STATE
-    mode covers that window: waiting (start dialog + its homing),
-    starting, printing, paused, filament. Unreachable moonraker = 'not
-    busy' (never block the watcher).
+    A single quoted string containing spaces is ONE object, not four: that
+    error made real homing look idle and kept preview requests deferred.
+    Missing or malformed fields are unknown, never confirmation of idle.
     """
-    def _probe162():
-        import urllib.parse
-        import urllib.request
-        url = ('http://%s:%d/printer/objects/query?%s'
-               % (host, port,
-                  urllib.parse.quote(
-                      'print_stats gcode_macro _STATE idle_timeout '
-                      'toolhead')))
-        with urllib.request.urlopen(url, timeout=1.5) as r:
-            js = json.loads(r.read().decode())
-        _st = ((js.get('result') or {}).get('status') or {})
-        if (_st.get('print_stats') or {}).get('state', '') \
-                in ('printing', 'paused'):
-            return True
-        # R246d: motion is busy too - a manual preheat + G28/homing runs
-        # in mode 'idle' (the 04:04 blind spot). Same query, no extra
-        # request; _motion_active246d compares print_time against the
-        # last pass (idle_timeout alone lingers 'Printing' for the
-        # configured 3600 s after the last move - see there).
-        if _motion_active246d(_st, 'busy'):
-            return True
-        _mode = (_st.get('gcode_macro _STATE') or {}).get('mode', '')
-        # R255: 'homing' is a mode the macros set BEFORE G28 - the start
-        # dialog's homing ran with mode 'idle' and every gate was blind.
-        return _mode in ('waiting', 'starting', 'homing', 'printing',
-                         'paused', 'filament')
-    # R162 (.121 field log): a probe TIMEOUT returned 'not busy' on the
-    # memory-pressured Pi - a litho build started DURING the print and the
-    # MCU died with 'Timer too close'. One retry closes the transient
-    # hole; a truly unreachable moonraker still reads as not busy.
-    for _try162 in (1, 2):
+    import urllib.parse
+    import urllib.request
+    fields = [('idle_timeout', 'state'), ('toolhead', 'print_time'),
+              ('gcode_macro _STATE', 'mode'), ('manual_probe', 'is_active')]
+    if need_print_stats:
+        fields.insert(0, ('print_stats', 'state'))
+    url = 'http://%s:%d/printer/objects/query?%s' % (
+        host, port, urllib.parse.urlencode(fields))
+    with urllib.request.urlopen(url, timeout=timeout) as response:
+        st = (json.loads(response.read().decode()).get('result') or {}).get('status')
+    if not isinstance(st, dict):
+        raise ValueError('missing printer status')
+    idle, head, state = st.get('idle_timeout'), st.get('toolhead'), st.get('gcode_macro _STATE')
+    if (not isinstance(idle, dict) or idle.get('state') not in ('Idle', 'Ready', 'Printing')
+            or not isinstance(head, dict) or type(head.get('print_time')) not in (int, float)
+            or not math.isfinite(head['print_time']) or not isinstance(state, dict)
+            or not isinstance(state.get('mode'), str) or not state['mode'].strip()):
+        raise ValueError('incomplete printer motion status')
+    probe = st.get('manual_probe')
+    if not isinstance(probe, dict) or type(probe.get('is_active')) is not bool:
+        raise ValueError('incomplete manual probe status')
+    if need_print_stats:
+        ps = st.get('print_stats')
+        if (not isinstance(ps, dict) or ps.get('state') not in
+                ('standby', 'printing', 'paused', 'complete', 'cancelled', 'error')):
+            raise ValueError('incomplete print state')
+    return st
 
+
+def _printer_busy(host='127.0.0.1', port=7125, allow_offline=False, allow_waiting=False):
+    """Unknown means busy: queued generators wait and retry, not discard.
+
+    The explicit --once offline scan retains its old development behaviour
+    only on a transport failure, never on an incomplete response.
+    """
+    import urllib.error
+    for attempt in (1, 2):
         try:
-            return _probe162()
-        except Exception:                               # noqa: BLE001
-            if _try162 == 2:
-                return False
+            st = _watcher_status_probe(host, port, 1.5, True)
+            mode = st['gcode_macro _STATE']['mode'].strip().lower()
+            ps = st['print_stats']['state']
+            if st['manual_probe']['is_active'] or _motion_active246d(st, 'busy'):
+                return True
+            if allow_waiting and mode == 'waiting' and ps in ('standby', 'paused'):
+                more = _moonraker_status(host, port, objs=['virtual_sdcard', 'gcode_macro _FLOW_SD'])
+                sd, flow = more.get('virtual_sdcard'), more.get('gcode_macro _FLOW_SD')
+                if not isinstance(sd, dict) or not isinstance(flow, dict):
+                    return True
+                if any(flow.get(k, True) for k in ('active', 'abort_pending', 'cleanup_pending')):
+                    return True
+                return not (sd.get('is_active') is False and sd.get('file_path') and
+                            type(sd.get('file_position')) in (int, float) and sd['file_position'] == 0)
+            if ps in ('printing', 'paused', 'error'):
+                return True
+            return mode not in ('idle', 'finished')
+        except urllib.error.HTTPError:
+            return True  # a server error is not an offline transport failure
+        except (OSError, TimeoutError):
+            if attempt == 2:
+                return not allow_offline
+        except Exception:  # malformed or unknown state is never idle
+            return True
 
 
 # R255 (.142k, the 12.11. FIELD LOG that kept dying at the same place):
@@ -9457,80 +10628,29 @@ def _motion_active246d(st, slot='busy'):
 
 
 def _printer_moving(host='127.0.0.1', port=7125):
-    """R246d (.142b field log 04:04): MOTION probe for the preview push.
-
-    A manual preheat + G28/homing runs with _STATE mode 'idle' AND
-    print_stats 'idle' - both busy checks were blind exactly there while
-    the 04:04 print start died with 'Timer too close' in a reactor window
-    that carried our own status queries and a 2 KB preview script.
-    Uses _motion_active246d (print_time delta vs the sample the pass
-    already took - see there why idle_timeout alone would lie for up to
-    an hour). Unreachable moonraker counts as moving (fail-safe: defer)."""
-    import urllib.parse
-    import urllib.request
+    """Motion/preview gate; unknown replies defer instead of guessing."""
     try:
-        url = ('http://%s:%d/printer/objects/query?%s'
-               % (host, port,
-                  urllib.parse.quote('idle_timeout toolhead '
-                                     'gcode_macro _STATE')))
-        with urllib.request.urlopen(url, timeout=2.0) as r:
-            js = json.loads(r.read().decode())
-        _st = ((js.get('result') or {}).get('status') or {})
-        # R255: the G28 guard wrapper marks EVERY homing as mode 'homing'.
-        # That is the reliable signal for the whole probe sequence - a probe
-        # dwell can be longer than the 2 s motion hold, and the two contacts
-        # are exactly where the field log died. 'waiting' (the open start
-        # dialog) is NOT motion: that is when the preview is wanted.
-        _m255 = ((_st.get('gcode_macro _STATE') or {}).get('mode') or '')
-        if str(_m255).strip().lower() in ('homing', 'starting'):
+        st = _watcher_status_probe(host, port, 2.0, False)
+        mode = st['gcode_macro _STATE']['mode'].strip().lower()
+        if st['manual_probe']['is_active'] or mode not in ('idle', 'finished', 'waiting', 'printing', 'paused', 'filament'):
             _MOTION_SEEN255[0] = time.time()
             return True
-        return _motion_active246d(_st, 'preview')
-    except Exception:                                       # noqa: BLE001
-        return True         # cannot say -> assume motion, defer
+        return _motion_active246d(st, 'preview')
+    except Exception:
+        return True
 
 
 def _printer_idle_strict(host='127.0.0.1', port=7125):
-    """R246c (.142 field log 00:08): the PUSH gate - confirmed idle ONLY.
-
-    _printer_busy() must never block the watcher itself, so an unreachable
-    moonraker reads as 'not busy' there. That is the right default for
-    jobs and checks - and the wrong one for VARIABLE pushes: during the
-    00:03-00:08 frame print the daemon kept flooding the console with the
-    full _SDM mirror every cycle, its own load made the 1.5 s busy probe
-    time out, 'not busy' opened the gate again and the spiral ended in
-    'MCU shutdown: Timer too close' at 00:08:21. For pushes the fail-safe
-    direction flips: an UNANSWERED probe counts as BUSY. A moonraker that
-    cannot answer a 3 s query will not accept the push anyway, and a
-    push into a struggling klippy is exactly what must never happen.
-    One probe, no retry - the next cycle gets a fresh vote.
-    """
-    import urllib.parse
-    import urllib.request
+    """Push to Klipper only when every queried state confirms idle."""
     try:
-        url = ('http://%s:%d/printer/objects/query?%s'
-               % (host, port,
-                  urllib.parse.quote(
-                      'print_stats gcode_macro _STATE idle_timeout '
-                      'toolhead')))
-        with urllib.request.urlopen(url, timeout=3.0) as r:
-            js = json.loads(r.read().decode())
-        _st = ((js.get('result') or {}).get('status') or {})
-        if (_st.get('print_stats') or {}).get('state', '') \
-                in ('printing', 'paused'):
+        st = _watcher_status_probe(host, port, 3.0, True)
+        if st['manual_probe']['is_active'] or st['print_stats']['state'] in ('printing', 'paused', 'error'):
             return False
-        # R246d: motion blocks pushes too (mode 'idle' homing/preheat -
-        # the 04:04 field crash). Same query, zero extra requests; the
-        # print_time delta is the truth (idle_timeout lingers).
-        if _motion_active246d(_st, 'strict'):     # R255: own sample slot
+        if _motion_active246d(st, 'strict'):
             return False
-        _mode = (_st.get('gcode_macro _STATE') or {}).get('mode', '')
-        # R255: 'homing' closes this gate too - the SD mirror push is the
-        # biggest script the daemon sends, it must never land in a probe.
-        return _mode not in ('waiting', 'starting', 'homing', 'printing',
-                             'paused', 'filament')
-    except Exception:                                       # noqa: BLE001
-        return False        # probe failed -> treat as busy, do NOT push
+        return st['gcode_macro _STATE']['mode'].strip().lower() in ('idle', 'finished')
+    except Exception:
+        return False
 
 
 # R133b (field log .95): generator jobs run ONE AT A TIME through a queue -
@@ -9540,7 +10660,7 @@ def _printer_idle_strict(host='127.0.0.1', port=7125):
 # loops, klipper always wins the CPU (os.nice on the watcher).
 _JOB_YIELD = {'on': False, 'n': 0}
 import threading as _threading133
-_JOB_STATE = {'queue': [], 'keys': set(), 'busy': False,
+_JOB_STATE = {'queue': [], 'keys': set(), 'busy': False, 'aux_busy': False,
               'lock': _threading133.Lock(),
               # R224 (.136v field review): the CURRENT build thread (normal
               # or abandoned-stuck) + the zombie marker. gen_busy and the
@@ -9549,15 +10669,21 @@ _JOB_STATE = {'queue': [], 'keys': set(), 'busy': False,
               # RAM/CPU, so a print could start straight into the overload
               # the flag exists to prevent.
               'job_ids': {}, 'registry': None,
+              'durable_jobs': {}, 'durable_journal': None, 'durable_ready': False,
               'thread': None, 'zombie': None, 'zombie_notice': 0.0}
 
 
-def _get_job_registry():
+def _get_job_registry(directory=None):
     reg = _JOB_STATE.get('registry')
     if reg is None:
         try:
             from r2_job_service import JobRegistry as _JR
-            reg = _JR(max_history=64)
+            persist = None
+            if directory:
+                persist = os.path.join(
+                    os.path.dirname(os.path.abspath(directory).rstrip('/')),
+                    '.r2-job-registry.json')
+            reg = _JR(max_history=64, persist_path=persist)
             _JOB_STATE['registry'] = reg
         except Exception:                                  # noqa: BLE001
             return None
@@ -9568,6 +10694,9 @@ def _get_job_registry():
 # used to wedge the single worker thread FOREVER - its key blocked every
 # retry, gen_busy=1 stayed up and blocked print starts. The worker now runs
 # each build in its own thread and abandons it after this timeout.
+# Explicit result for internal queue jobs which update state, not a file.
+_QUEUE_NON_ARTIFACT = object()
+
 JOB_STUCK_S = 1200          # 20 min: every real build stays well under it
 
 # R236 (.136af field log): the queue depth as a save_variable - the LCD
@@ -9576,39 +10705,243 @@ JOB_STUCK_S = 1200          # 20 min: every real build stays well under it
 # on every change (enqueue / dispatch / finish / clear); a failed push
 # simply retries on the next change.
 _GENQ_PUSHED = [None]
+_GENQ_VIEW_PUSHED = [None]
 
 
 class _JobCancelled(Exception):
     """R238 (.136ai): raised inside generator hot loops by _job_tick when
     the user cancels from the queue menu - 'SKIP' kills the CURRENT job
     (the next one starts), 'STOP' also clears the waiting line. The job
-    worker deletes the partial output and reports."""
+    worker reports it; each generator owns its staging cleanup."""
 
 
-def _job_drop_pending_locked(state):
-    """Drop queued items and their dedup keys, preserving any running key.
+def _job_retryable(exc):
+    """Only retry failures that may clear without changing the user's request."""
+    if isinstance(exc, _JobCancelled): return False
+    from r2_retry_policy import is_transient
+    return is_transient(exc)
 
-    Caller must hold state['lock']. Never call external code under this lock.
+
+def _job_finish_key_locked(state, key, final_state, error):
+    """Retire an owned key and its in-memory registry record under queue lock."""
+    # Cancellation of a persisted queued job must be recorded before the
+    # in-memory entry is retired. On I/O failure callers keep it queued.
+    durable = state.get('durable_jobs', {}).get(key)
+    if durable and final_state in ('cancelled', 'failed'):
+        try:
+            if durable.get('claim_uncertain') and final_state == 'cancelled':
+                state['durable_journal'].settle_finished(durable['id'],'cancelled',error or '')
+            else:
+                state['durable_journal'].transition(durable['id'], durable['state'],
+                                                    final_state, error or '')
+            state['durable_jobs'].pop(key, None)
+        except Exception as exc:
+            # Keep a volatile cancellation intent: until it can be recorded,
+            # this process must never dispatch the supposedly cancelled job.
+            state.setdefault('cancel_pending', set()).add(key)
+            print('[queue] durable state could not be saved: %r' % exc, flush=True)
+            return False
+    if durable and final_state in ('cancelled','failed'):
+        state['catalog_progress_restored']=False
+    state.setdefault('cancel_pending', set()).discard(key)
+    state['keys'].discard(key)
+    jid = state.get('job_ids', {}).pop(key, None)
+    registry = state.get('registry')
+    if jid and registry is not None:
+        try:
+            registry.transition(jid, final_state, error=error)
+        except (KeyError, ValueError) as exc:
+            print('[queue] registry transition failed: %r' % exc, flush=True)
+    return True
+
+
+def _job_drop_pending_locked(state, cutoff=None):
+    """Cancel waiting jobs, respecting a durable barrier's rowid cutoff.
+
+    Caller holds state['lock']. A failed journal operation keeps affected
+    requests blocked until the cancellation can be recorded.
     """
     pending = state['queue']
-    count = len(pending)
+    journal = state.get('durable_journal')
+    eligible = None
+    uncertain = False
+    if cutoff is not None:
+        try:
+            if journal is None:
+                raise RuntimeError('journal unavailable')
+            eligible = journal.ids_through(cutoff)
+        except Exception as exc:
+            uncertain = True
+            print('[queue] cancellation boundary unavailable: %r' % exc, flush=True)
+    # A failed attempt that could not yet be saved is logically waiting for
+    # retry. CLEAR must cancel it too, without undoing a completed output.
+    for jid,finished in state.get('durable_finalization_pending',{}).items():
+        if (finished.get('outcome')=='retry' and
+                (cutoff is None or (not uncertain and jid in eligible))):
+            finished['outcome']='cancelled'
+            finished['detail']='removed from queue by operator'
+    kept, count = [], 0
     for item in pending:
-        state['keys'].discard(item[1])
-    pending.clear()
+        durable = state.get('durable_jobs', {}).get(item[1])
+        if durable and cutoff is not None and (uncertain or durable['id'] not in eligible):
+            kept.append(item)
+        elif _job_finish_key_locked(state, item[1], 'cancelled', 'removed from queue'):
+            count += 1
+        else:
+            kept.append(item)
+    pending[:] = kept
+    if journal is not None and not uncertain:
+        try:
+            owned = {v['id'] for v in state.get('durable_jobs', {}).values()}
+            count += journal.cancel_unclaimed(owned, cutoff)
+            state['catalog_progress_restored']=False
+            if hasattr(journal,'retry_waiting'):
+                state['durable_retry_waiting'] = journal.retry_waiting()
+            if hasattr(journal,'unfed_parts'):
+                state['durable_unfed_parts'] = journal.unfed_parts()
+            state['cancel_unclaimed_pending'] = False
+            state.pop('pending_cancel_cutoff', None)
+        except Exception as exc:
+            uncertain = True
+            print('[queue] unclaimed cancellation not saved: %r' % exc, flush=True)
+    else:
+        uncertain = True
+    if uncertain:
+        if state.get('cancel_unclaimed_pending'):
+            previous = state.get('pending_cancel_cutoff')
+            cutoff = None if previous is None or cutoff is None else max(previous, cutoff)
+        state['cancel_unclaimed_pending'] = True
+        state['pending_cancel_cutoff'] = cutoff
     return count
 
 
-def _genq_push():
-    """R236: keep save_variables.gen_queue_cnt == len(job queue)."""
-    with _JOB_STATE['lock']:
-        n = len(_JOB_STATE['queue'])
-    if _GENQ_PUSHED[0] == n:
+def _queue_barrier_cutoff(rv, name, nonce):
+    try:
+        if str(rv.get(name + '_cutoff_nonce', '')) == str(nonce):
+            return max(0, int(rv[name + '_cutoff']))
+    except (TypeError, ValueError, KeyError):
+        pass
+    return None
+
+
+_GENBUSY_HEAL = {'t': -1e9, 'pushed': False}
+
+
+def _genbusy_selfheal():
+    """A38-06: while a job is dispatched, re-assert gen_busy=1 occasionally.
+
+    Klipper's acquire/finish paths own setting and clearing the external
+    busy mirror; a lost SAVE_VARIABLE used to leave it stale and the macro
+    surface refused SKIP as 'nothing running'. This only ever pushes 1
+    (rate-limited) - release stays with acquire/finish, so a queued job
+    never blocks a print start."""
+    if not (_JOB_STATE.get('busy') or _JOB_STATE.get('zombie')):
+        _GENBUSY_HEAL['pushed'] = False
+        return
+    now = time.monotonic()
+    if _GENBUSY_HEAL['pushed'] and now - _GENBUSY_HEAL['t'] < 20.0:
         return
     try:
-        _moonraker_gcode('SAVE_VARIABLE VARIABLE=gen_queue_cnt VALUE=%d' % n)
-        _GENQ_PUSHED[0] = n
+        if _moonraker_gcode('SAVE_VARIABLE VARIABLE=gen_busy VALUE=1',
+                            retries=1):
+            _GENBUSY_HEAL['t'] = now
+            _GENBUSY_HEAL['pushed'] = True
     except Exception:                                       # noqa: BLE001
         pass
+
+
+def _retry_durable_finalizations(state):
+    """Finish uncertain journal writes without restarting or rerunning jobs."""
+    completed=0
+    with state['lock']:
+        pending=state.setdefault('durable_finalization_pending',{})
+        journal=state.get('durable_journal')
+        if journal is None:return 0
+        for jid,item in list(pending.items()):
+            try:
+                result=journal.settle_finished(jid,item['outcome'],item['detail'])
+                if result=='queued':
+                    state.setdefault('durable_retry_forget',set()).add(jid)
+                state.get('durable_jobs',{}).pop(item['key'],None)
+                state['durable_retry_waiting']=journal.retry_waiting()
+                state['catalog_progress_restored']=False
+                del pending[jid]
+                completed+=1
+            except Exception as exc:
+                print('[queue] finished job %s still waiting for storage: %r'%(jid,exc),flush=True)
+    return completed
+
+
+def _catalog_deferred_payload(directory, job_id, payload):
+    """Bound a deferred request while retaining a job-owned basket copy.
+
+    Caller holds snapshot_lock until the queue transaction commits or cleanup
+    has proved the job was not committed.
+    """
+    from r2_queue_intake import _store_catalog_snapshot, MAX_PAYLOAD, MAX_CATALOG_SNAPSHOT_BYTES
+    import hashlib
+    text=json.dumps({'schema':1,'data':payload},ensure_ascii=True,sort_keys=True,allow_nan=False).encode()
+    if len(text)<=MAX_PAYLOAD:return payload
+    rows=payload.get('rows')
+    if not isinstance(rows,list) or not rows:raise ValueError('catalog deferred request too large')
+    raw=json.dumps({'domain':'bricks','parts':rows},ensure_ascii=True,sort_keys=True,allow_nan=False,separators=(',',':')).encode()
+    if len(raw)>MAX_CATALOG_SNAPSHOT_BYTES:raise ValueError('catalog deferred basket too large')
+    ref=_store_catalog_snapshot(directory,job_id,raw)
+    result=dict(payload);result.pop('rows');result['rows_source']={'ref':ref,'sha256':hashlib.sha256(raw).hexdigest()}
+    return result
+
+
+def _catalog_history_tick(journal, state, history, now=None):
+    """Retry bounded report reconciliation periodically without blocking jobs."""
+    if now is None:now=time.monotonic()
+    if len(history)<3:history.append(0.0)
+    if history[1]:
+        if now<history[2]:return False
+        history[0]=0;history[1]=False
+    cursor,done=journal.reconcile_catalog_history(history[0])
+    history[0]=cursor;history[1]=done
+    if done:
+        # Also recover a top-level plan committed just before a power loss,
+        # before its display pointer could be stored.
+        if hasattr(journal,'reconcile_catalog_pointer'):
+            journal.reconcile_catalog_pointer()
+        history[2]=now+300.0
+        state['catalog_progress_restored']=False
+    return True
+
+
+def _genq_push():
+    """Publish count and a bounded volatile view of the actual FIFO."""
+    _genbusy_selfheal()
+    with _JOB_STATE['lock']:
+        waiting_retry = max(0,int(_JOB_STATE.get('durable_retry_waiting',0)))
+        finishing = len(_JOB_STATE.get('durable_finalization_pending',{}))
+        n = len(_JOB_STATE['queue']) + waiting_retry + finishing
+        labels = [re.sub(r'[^A-Za-z0-9 .:/+-]', '_', str(item[0]))[:36]
+                  for item in _JOB_STATE['queue'][:8]]
+        unplanned, unknown = _JOB_STATE.get('durable_unfed_parts',(0,0))
+        if unplanned or unknown:
+            # These are parts awaiting planning, not yet known plate jobs.
+            text='Bricks: %d Teile planen' % unplanned if not unknown else 'Bricks: Teile planen%s' % (' + %d' % unplanned if unplanned else '')
+            labels.insert(0,text[:36]);labels=labels[:8]
+        if waiting_retry and len(labels)<8:
+            labels.append('Wiederholung: %d' % waiting_retry)
+        if finishing and len(labels)<8:
+            labels.append('Abschluss speichern: %d' % finishing)
+    labels += ['--'] * (8 - len(labels))
+    if _GENQ_PUSHED[0] != n:
+        try:
+            if _moonraker_gcode('SAVE_VARIABLE VARIABLE=gen_queue_cnt VALUE=%d' % n):
+                _GENQ_PUSHED[0] = n
+        except Exception:
+            pass
+    if _GENQ_VIEW_PUSHED[0] != labels:
+        try:
+            command = "SET_GCODE_VARIABLE MACRO=_GEN_QUEUE_VIEW VARIABLE=rows VALUE='%s'" % json.dumps(labels, ensure_ascii=True)
+            if _moonraker_gcode(command):
+                _GENQ_VIEW_PUSHED[0] = labels
+        except Exception:
+            pass
 
 
 def _moonraker_filelist_notify(relpath, host='127.0.0.1', port=7125):
@@ -9626,14 +10959,86 @@ def _moonraker_filelist_notify(relpath, host='127.0.0.1', port=7125):
         return 200 <= r.status < 300
 
 
-def _copy_picked_image(directory, relative):
+def _safe_image_name(name):
+    """A root image name safe for the G-code and Python-literal transports."""
+    return (isinstance(name, str) and bool(name) and name == name.strip()
+            and name not in ('.', '..') and '/' not in name and '\\' not in name
+            and not any(c in name for c in ('"', "'", ';', '#'))
+            and not any(ord(c) < 32 or ord(c) == 127 for c in name)
+            and os.path.splitext(name)[1].lower() in ('.png', '.jpg', '.jpeg'))
+
+
+def _root_image_path(directory, name):
+    """Validate a current root image; no persistent reservation is implied."""
+    import stat
+    if not _safe_image_name(name):
+        raise ValueError('unsafe image name')
+    path = os.path.join(directory, name)
+    st = os.lstat(path)
+    if not stat.S_ISREG(st.st_mode):
+        raise ValueError('image is not a regular file')
+    return path
+
+
+def _root_image_entries(directory):
+    """Newest-first list of safe regular root images, no image decoding."""
+    import stat
+    rows = []
+    for name in os.listdir(directory):
+        if not _safe_image_name(name):
+            continue
+        try:
+            st = os.lstat(os.path.join(directory, name))
+            if stat.S_ISREG(st.st_mode):
+                rows.append((st.st_mtime, name))
+        except (OSError, ValueError):
+            continue
+    return sorted(rows, reverse=True)
+
+
+def _copy_image_limited(src, out):
+    import hashlib
+    digest = hashlib.sha256()
+    copied = 0
+    while True:
+        block = src.read(min(1024 * 1024, IMAGE_MAX_FILE_BYTES + 1 - copied))
+        if not block:
+            return copied, digest.digest()
+        copied += len(block)
+        if copied > IMAGE_MAX_FILE_BYTES:
+            raise ValueError('image file exceeds 16 MiB during copy')
+        if out.write(block) != len(block):
+            raise OSError('short image staging write')
+        digest.update(block)
+
+
+def _hash_image_limited(src):
+    """Re-read the opened source, bounded exactly like the staging copy."""
+    import hashlib
+    digest = hashlib.sha256()
+    count = 0
+    src.seek(0)
+    while True:
+        block = src.read(min(1024 * 1024, IMAGE_MAX_FILE_BYTES + 1 - count))
+        if not block:
+            return count, digest.digest()
+        count += len(block)
+        if count > IMAGE_MAX_FILE_BYTES:
+            raise ValueError('image file exceeds 16 MiB during verification')
+        digest.update(block)
+
+
+def _copy_picked_image(directory, relative, *, return_revision=False):
     """Copy a selected image into the root without replacing existing files.
 
-    Return (root basename, copied). A root image is validated but not copied.
+    Return (root basename, copied), or add its observed stat revision and
+    content digest when return_revision is true. A root image is not copied.
     A nested path is opened component by component without following symlinks;
     the output is first written under a private temporary name, then published
     by an atomic no-replace hard link. Unsupported filesystems fail closed.
-    This validates path and regular-file status, not the image's pixel data.
+    For nested sources, compare two bounded reads and file/path revisions to
+    detect ordinary changes before publication. This is not a reservation of
+    the path or its parents, an atomic snapshot, or image validation.
     """
     import secrets
     import stat
@@ -9642,7 +11047,7 @@ def _copy_picked_image(directory, relative):
     parts = name.split('/')
     if (not name or any(p in ('', '.', '..') for p in parts)
             or '\\' in name or any(ord(c) < 32 or ord(c) == 127 for c in name)
-            or any(c in name for c in ('"', "'", ';'))
+            or any(c in name for c in ('"', "'", ';', '#'))
             or os.path.splitext(name)[1].lower() not in ('.png', '.jpg', '.jpeg')):
         raise ValueError('not a safe image path')
     if not all(hasattr(os, flag) for flag in ('O_DIRECTORY', 'O_NOFOLLOW', 'O_NONBLOCK')):
@@ -9663,11 +11068,22 @@ def _copy_picked_image(directory, relative):
             before = os.fstat(src_fd)
             if not stat.S_ISREG(before.st_mode):
                 raise ValueError('image source is not a regular file')
+            if before.st_size > IMAGE_MAX_FILE_BYTES:
+                raise ValueError('image file exceeds 16 MiB - resize or compress it')
         except Exception:
             os.close(src_fd)
             raise
         with os.fdopen(src_fd, 'rb') as src:
             if len(parts) == 1:
+                if return_revision:
+                    count, digest = _hash_image_limited(src)
+                    after = os.fstat(src.fileno())
+                    current = os.stat(parts[0], dir_fd=root_fd, follow_symlinks=False)
+                    if (count != before.st_size or
+                            _image_stat_identity(before) != _image_stat_identity(after) or
+                            _image_stat_identity(before) != _image_stat_identity(current)):
+                        raise OSError('image changed while being selected')
+                    return parts[0], False, _image_stat_identity(before), digest.hex()
                 return parts[0], False
 
             # The temporary file is exclusively created in the root and is
@@ -9684,15 +11100,22 @@ def _copy_picked_image(directory, relative):
             else:
                 raise OSError('cannot create an exclusive image staging file')
             with os.fdopen(temp_fd, 'wb') as out:
-                shutil.copyfileobj(src, out, length=1024 * 1024)
+                copied, digest = _copy_image_limited(src, out)
                 out.flush()
+                checked, verified_digest = _hash_image_limited(src)
                 after = os.fstat(src.fileno())
-                if ((before.st_dev, before.st_ino, before.st_size, before.st_mtime_ns)
-                        != (after.st_dev, after.st_ino, after.st_size, after.st_mtime_ns)):
+                try:
+                    current = os.stat(parts[-1], dir_fd=parent_fd, follow_symlinks=False)
+                except FileNotFoundError as exc:
+                    raise OSError('image changed while being copied') from exc
+                if (copied != before.st_size or checked != copied or digest != verified_digest or
+                        _image_stat_identity(before) != _image_stat_identity(after) or
+                        _image_stat_identity(before) != _image_stat_identity(current)):
                     raise OSError('image changed while being copied')
                 os.fchmod(out.fileno(), stat.S_IMODE(before.st_mode))
                 os.utime(out.fileno(), ns=(before.st_atime_ns, before.st_mtime_ns))
                 os.fsync(out.fileno())
+                staged = os.fstat(out.fileno())
 
         stem, ext = os.path.splitext(parts[-1])
         for number in range(10000):
@@ -9700,6 +11123,25 @@ def _copy_picked_image(directory, relative):
             try:
                 os.link(temp_name, target, src_dir_fd=root_fd, dst_dir_fd=root_fd,
                         follow_symlinks=False)
+                if return_revision:
+                    # Removing the staging hardlink changes inode ctime. Capture
+                    # the revision only afterwards, while checking that the
+                    # public name still points to our staged inode.
+                    os.unlink(temp_name, dir_fd=root_fd)
+                    temp_name = None
+                    fd = os.open(target, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=root_fd)
+                    with os.fdopen(fd, 'rb') as selected:
+                        current = os.fstat(selected.fileno())
+                        if not stat.S_ISREG(current.st_mode) or not os.path.samestat(staged, current):
+                            raise OSError('image destination changed while being selected')
+                        count, selected_digest = _hash_image_limited(selected)
+                        after = os.fstat(selected.fileno())
+                        name_stat = os.stat(target, dir_fd=root_fd, follow_symlinks=False)
+                    if (count != copied or selected_digest != digest or
+                            _image_stat_identity(current) != _image_stat_identity(after) or
+                            _image_stat_identity(current) != _image_stat_identity(name_stat)):
+                        raise OSError('image destination changed while being selected')
+                    return target, True, _image_stat_identity(current), selected_digest.hex()
                 return target, True
             except FileExistsError:
                 continue
@@ -9715,6 +11157,28 @@ def _copy_picked_image(directory, relative):
         os.close(root_fd)
 
 
+def _image_pick_request_command(directory, request):
+    """Prepare the guarded Klipper completion for one browser request.
+
+    The Klipper macro, not this host-side check, decides whether the request
+    is still current when the response is executed.
+    """
+    import shlex
+    match = re.fullmatch(r'([1-9][0-9]{0,14})\|(.+)', str(request))
+    if not match:
+        raise ValueError('invalid image pick request')
+    seq, relative = match.groups()
+    try:
+        name, _, stat_revision, content_hash = _copy_picked_image(directory, relative, return_revision=True)
+        if any(v < 0 or v >= 10**24 for v in stat_revision):
+            raise ValueError('unsupported image revision; re-save image and select again')
+        revision = ':'.join(str(v) for v in stat_revision)
+    except (OSError, ValueError) as exc:
+        print('[imgpick] refused: %r' % exc, flush=True)
+        return '_IMAGE_PICK_COMPLETE SEQ=%s STATUS=ERROR' % seq
+    return '_IMAGE_PICK_COMPLETE SEQ=%s STATUS=OK REV=%s HASH=%s NAME=%s' % (seq, revision, content_hash, shlex.quote(name))
+
+
 def _job_tick(step=1, every=25, pause=0.02):
     """Micro-pause inside generator hot loops - only while a job worker
     owns the call (tests call the generators directly and stay fast).
@@ -9725,6 +11189,9 @@ def _job_tick(step=1, every=25, pause=0.02):
     its own when the machine idles."""
     if not _JOB_YIELD['on']:
         return
+    _worker_thread = threading.current_thread()
+    if hasattr(_worker_thread, 'r2_heartbeat'):
+        _worker_thread.r2_heartbeat = time.monotonic()
     # R238: the cancel door - checked in every generator hot loop
     _k238 = _JOB_STATE.get('kill')
     if _k238:
@@ -9732,9 +11199,11 @@ def _job_tick(step=1, every=25, pause=0.02):
     _JOB_YIELD['n'] += step
     if _JOB_YIELD['n'] >= every:
         _JOB_YIELD['n'] = 0
-        if _JOB_YIELD.get('busy_aware', True) and _printer_busy():
+        if _JOB_YIELD.get('busy_aware', True) and _printer_busy(allow_waiting=True):
             # hold (not abort): the print start has absolute priority
-            while _printer_busy():
+            while _printer_busy(allow_waiting=True):
+                if hasattr(_worker_thread, 'r2_heartbeat'):
+                    _worker_thread.r2_heartbeat = time.monotonic()
                 # .40 / A38-06: STOP/SKIP must work while yielding to a
                 # print too, not only after the printer becomes idle.
                 if _JOB_STATE.get('kill'):
@@ -9836,7 +11305,7 @@ NONCE_KEYS = ('frame_jobs_nonce', 'flow_plan_nonce', 'flow_plan_hello_nonce', 'c
               'opt_nonce', 'opt_load_nonce',
               # R174 (.129 field log): SD browser image click - the copy of an
               # image from a subfolder to the g-codes root (litho/plot sources)
-              'img_pick_nonce',
+              'img_pick_nonce', 'img_pick_request',
               # R2.14 (.136m): object-only OBJ export channel - primed like
               # the rest so a restart never re-fires an old export
               'obj_nonce',
@@ -9885,15 +11354,15 @@ GEN_SUBDIRS = {
     'colorpic': 'ColorPic', 'bricks': 'Bricks', 'kit': 'Kit',
     'figures': 'Figures', 'plot': 'Plot', 'plotcal': 'Plot',
     'range': 'Range', 'texture': 'Texture', 'towers': 'Towers',
-    'scale': 'Scale', 'cake': 'Cake', 'stringart': 'StringArt',
+    'scale': 'Scale', 'cake': 'Cake', 'stringart': 'StringArt', 'giftbox': 'Giftbox',
     'shapes': 'Shapes', 'twist': 'Twist', 'mirror': 'Mirror',
-    'toolchain': 'Toolchain',
+    'toolchain': 'Toolchain', 'blocks': 'Blocks', 'filefix': 'FileFix', 'optimized': 'optimized',
     # R270 (J2): the mold outputs. The 'stencil' entry is the V5 LATENCY
     # BUG fix - the R267 watcher already called _gensub(directory,
     # 'stencil') but the key was never registered: every stencil press
     # would have died in a KeyError at the device (batteries bypass the
     # watcher, so no gate saw it).
-    'stencil': 'Stencil', 'mold': 'Molds',
+    'stencil': 'Stencil', 'collage': 'Collage', 'mold': 'Molds',
 }
 GEN_FOLDER_NAMES = sorted(set(GEN_SUBDIRS.values()))
 _SD_EXT151 = ('.gcode', '.g', '.gco', '.png', '.jpg', '.jpeg',
@@ -9945,86 +11414,14 @@ def _link_is_ours(path, root):
 
 
 def _sync_root_links(directory, quiet=True):
-    """R249: expose every printable file from the subfolders in the gcodes
-    ROOT as a symlink, so Klipper's flat SD list can select and print it.
-    Returns (added, removed, dup) - dup = basename collisions resolved.
+    """Expose bounded subfolder files without taking ownership of user links.
+
+    Legacy/unrecorded links are never deleted or retargeted. New aliases use
+    a persisted ownership manifest; cap/depth remain explicit limitations.
     """
-    added = removed = dup = 0
-    root = directory
-    rroot = os.path.realpath(root)
-    # 1) collect candidates: (mtime, relpath) per basename, subfolders only
-    cand = {}
-    base_depth = root.rstrip(os.sep).count(os.sep)
-    for dp, dns, fns in os.walk(root):
-        dns[:] = [d for d in dns if not d.startswith('.') and d != 'crash_archive']
-        if dp.rstrip(os.sep).count(os.sep) - base_depth >= LINK_MAX_DEPTH:
-            dns[:] = []
-        if os.path.realpath(dp) == rroot:
-            continue                      # the root itself is not a source
-        for fn in fns:
-            if not fn.endswith('.gcode') or fn.lower().endswith(('.stl.gcode', '.obj.gcode')):
-                continue
-            if fn.startswith('.') or "'" in fn or '"' in fn:
-                continue
-            fp = os.path.join(dp, fn)
-            try:
-                if os.path.islink(fp) or not os.path.isfile(fp):
-                    continue
-                cand.setdefault(fn, []).append(
-                    (os.path.getmtime(fp), os.path.relpath(fp, root)))
-            except OSError:
-                continue
-    # 2) decide the link name per candidate (newest wins a contested name)
-    want = {}
-    for fn, lst in cand.items():
-        lst.sort(reverse=True)
-        want[fn] = lst[0][1]
-        for _mt, rel in lst[1:]:
-            dup += 1
-            sub = rel.split(os.sep)[0].replace('/', '_')
-            alt = '%s_%s' % (sub, fn)
-            if alt not in want and not os.path.exists(os.path.join(root, alt)):
-                want[alt] = rel
-    if len(want) > LINK_CAP:
-        newest = sorted(want.items(),
-                        key=lambda kv: max(c[0] for c in cand.get(
-                            os.path.basename(kv[0]), [(0, '')])), reverse=True)
-        want = dict(newest[:LINK_CAP])
-        if not quiet:
-            print('[links] capped at %d of %d' % (LINK_CAP, len(cand)),
-                  flush=True)
-    try:
-        present = os.listdir(root)
-    except OSError:
-        return (0, 0, 0)
-    # 3) create/refresh
-    for name, rel in want.items():
-        lp = os.path.join(root, name)
-        try:
-            if os.path.islink(lp):
-                if os.readlink(lp) == rel:
-                    continue
-                os.unlink(lp)
-            elif os.path.exists(lp):
-                continue                  # real file - the user's, hands off
-            os.symlink(rel, lp)
-            added += 1
-        except OSError as e:
-            if not quiet:
-                print('[links] %s: %r' % (name, e), flush=True)
-    # 4) drop stale links of ours
-    for name in present:
-        lp = os.path.join(root, name)
-        if not _link_is_ours(lp, root):
-            continue
-        tgt = os.path.join(root, os.readlink(lp))
-        if name not in want or not os.path.isfile(tgt):
-            try:
-                os.unlink(lp)
-                removed += 1
-            except OSError:
-                pass
-    return (added, removed, dup)
+    from r2_root_links import sync_root_links
+    return sync_root_links(directory, cap=LINK_CAP,
+                           max_depth=LINK_MAX_DEPTH, quiet=quiet)
 
 
 # R253 (.142i, REAL field file): everything our generators write carries an
@@ -10066,15 +11463,265 @@ def _is_data_file(path):
     grew 27 MB -> 44 MB, the triangle count sat at a garbage offset and no
     viewer could open it). Every text path must ask this first."""
     q = str(path).replace('\\', '/').lower()
-    return q.endswith(('.stl.gcode', '.obj.gcode')) or '/stl/' in q
+    from r2_preview_data import is_preview
+    return q.endswith(('.stl.gcode', '.obj.gcode')) or '/stl/' in q or is_preview(path)
 
 
 def _is_flow_sd(path):
     try:
         with open(path, 'rb') as source:
-            return source.readline(64) in (b'; R2 FLOW SD schema=1\n', b'; R2 SMOOTH SD schema=1\n')
+            return source.readline(64) in (b'; R2 FLOW SD schema=1\n', b'; R2 SMOOTH SD schema=1\n', b'; R2 PA SD schema=1\n', b'; R2 RETRACT SD schema=1\n', b'; R2 TEMP SD schema=1\n', b'; R2 IRON SD schema=1\n')
     except OSError:
         return False
+
+
+def _gen_file_mirror_mismatch(expected):
+    """Compare the volatile generated-file list, only on a confirmed response.
+
+    None means unavailable/invalid, not an empty list and not a restart.
+    The caller rate-limits this query and requires confirmed printer idle.
+    """
+    try:
+        status = _moonraker_status(objs=['gcode_macro _SDM'])
+        mirror = status.get('gcode_macro _SDM') if isinstance(status, dict) else None
+        actual = mirror.get('gen_files') if isinstance(mirror, dict) else None
+        if not isinstance(actual, list) or not all(isinstance(x, str) for x in actual):
+            return None
+        return actual != expected
+    except Exception:
+        return None
+
+
+def _strict_plate_output_dirs(root, scan_cap=4000):
+    """Recent strict-plan output folders, without following directory links."""
+    import stat
+    base = os.path.join(root, 'Bricks')
+    if os.path.islink(base) or not os.path.isdir(base):
+        return []
+    count = 0
+    found = []
+    with os.scandir(base) as entries:
+        plans = []
+        for entry in entries:
+            count += 1
+            if count > scan_cap:
+                raise ValueError('strict output index scan limit exceeded')
+            if re.fullmatch(r'Teileplan-[0-9a-f]{32}', entry.name) and entry.is_dir(follow_symlinks=False):
+                plans.append((entry.stat(follow_symlinks=False).st_mtime_ns, entry.path))
+    for _, plan in sorted(plans, reverse=True)[:24]:
+        with os.scandir(plan) as entries:
+            plates = []
+            for entry in entries:
+                count += 1
+                if count > scan_cap:
+                    raise ValueError('strict output index scan limit exceeded')
+                if re.fullmatch(r'Platte-[0-9]{5,}', entry.name) and entry.is_dir(follow_symlinks=False):
+                    plates.append((entry.stat(follow_symlinks=False).st_mtime_ns, entry.path))
+        for _, plate in sorted(plates, reverse=True)[:24]:
+            bricks = os.path.join(plate, 'Bricks')
+            if os.path.islink(bricks) or not os.path.isdir(bricks):
+                continue
+            with os.scandir(bricks) as entries:
+                for entry in entries:
+                    count += 1
+                    if count > scan_cap:
+                        raise ValueError('strict output index scan limit exceeded')
+                    if re.fullmatch(r'OriginalGcode-V[0-9]+', entry.name) and entry.is_dir(follow_symlinks=False):
+                        found.append(entry.path)
+    return found
+
+
+def _generated_delete_path(root, rel):
+    """Resolve an owned-looking output only through real directories."""
+    import stat
+    if not isinstance(rel, str) or not _gen_file_safe_path(rel) or os.path.isabs(rel):
+        raise ValueError('invalid generated output path')
+    parts = rel.split('/')
+    if any(part in ('', '.', '..') for part in parts):
+        raise ValueError('invalid generated output path')
+    if not (_is_new_gen_path(rel) or (len(parts) <= 2 and _is_gen_name(parts[-1]))):
+        raise ValueError('not a generated output')
+    path = root
+    for part in parts[:-1]:
+        path = os.path.join(path, part)
+        if not stat.S_ISDIR(os.lstat(path).st_mode):
+            raise ValueError('output folder is not a real directory')
+    path = os.path.join(path, parts[-1])
+    if not stat.S_ISREG(os.lstat(path).st_mode):
+        raise ValueError('output is not a regular file')
+    return path
+
+
+def _waiting_generated_files(directory, limit=12, scan_cap=4000):
+    """Bounded read-only generated index; never walk or alter aliases."""
+    rows = []
+    count = 0
+    root = os.path.realpath(directory)
+    for sub in ('', *GEN_FOLDER_NAMES):
+        folder = os.path.join(root, sub)
+        try:
+            if sub and (os.path.islink(folder) or not os.path.isdir(folder)):
+                continue
+            with os.scandir(folder) as entries:
+                for entry in entries:
+                    count += 1
+                    if count > scan_cap:
+                        raise ValueError('generated-file index scan limit exceeded')
+                    name = entry.name
+                    rel = sub + '/' + name if sub else name
+                    if (not name.lower().endswith('.gcode') or name.startswith('.')
+                            or name.lower().endswith(('.stl.gcode', '.obj.gcode'))
+                            or not _gen_file_safe_path(rel)
+                            or any(ch not in 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 _-./()[]+' for ch in rel)
+                            or len(rel) > 512 or (not sub and not _is_gen_name(name))):
+                        continue
+                    try:
+                        if entry.is_file(follow_symlinks=False):
+                            rows.append((entry.stat(follow_symlinks=False).st_mtime_ns, rel))
+                    except FileNotFoundError:
+                        continue
+        except FileNotFoundError:
+            if not sub: raise
+    # Planned catalogue plates are one level deeper. Include only recent,
+    # non-symlink job directories and count them against the same scan budget.
+    for parent, prefixes in (('Bricks', ('OriginalGcode-V',)),
+                             ('BricksPractical', ('Praxis-V', 'Batch-'))):
+        base = os.path.join(root, parent)
+        if os.path.islink(base) or not os.path.isdir(base): continue
+        try:
+            jobs = []
+            with os.scandir(base) as entries:
+                for entry in entries:
+                    count += 1
+                    if count > scan_cap: raise ValueError('generated-file index scan limit exceeded')
+                    if entry.name.startswith(prefixes) and entry.is_dir(follow_symlinks=False):
+                        jobs.append((entry.stat(follow_symlinks=False).st_mtime_ns, entry.name, entry.path))
+            for _, jobname, path in sorted(jobs, reverse=True)[:24]:
+                with os.scandir(path) as entries:
+                    for entry in entries:
+                        count += 1
+                        if count > scan_cap: raise ValueError('generated-file index scan limit exceeded')
+                        rel = parent+'/'+jobname+'/'+entry.name
+                        if (_is_new_gen_path(rel) and _gen_file_safe_path(rel) and len(rel) <= 512
+                                and entry.is_file(follow_symlinks=False)):
+                            rows.append((entry.stat(follow_symlinks=False).st_mtime_ns, rel))
+        except FileNotFoundError:
+            continue
+    # Strict source plans own one separate job folder per plate.
+    for path in _strict_plate_output_dirs(root, scan_cap=max(1, scan_cap-count)):
+        with os.scandir(path) as entries:
+            for entry in entries:
+                count += 1
+                if count > scan_cap:
+                    raise ValueError('generated-file index scan limit exceeded')
+                rel = os.path.relpath(entry.path, root).replace(os.sep, '/')
+                if (_is_new_gen_path(rel) and _gen_file_safe_path(rel) and len(rel) <= 512
+                        and entry.is_file(follow_symlinks=False)):
+                    rows.append((entry.stat(follow_symlinks=False).st_mtime_ns, rel))
+    rows.sort(key=lambda item: (-item[0], item[1]))
+    return [name for _, name in rows[:limit]]
+
+
+def _push_waiting_generated(directory, previous=None):
+    """One bounded refresh; the Klipper macro rechecks the held state."""
+    if _printer_busy(allow_waiting=True): return previous
+    rows = _waiting_generated_files(directory)
+    if rows == previous: return previous
+    command = '_GEN_INDEX_SET FILES="%s"' % '|'.join(rows)
+    return rows if _moonraker_gcode(command, timeout=10.0, retries=1) else previous
+
+
+def _refresh_held_generated_once(state, directory, previous=None, low_ram=False):
+    """Consume at most one bounded held-dialog refresh per output batch.
+
+    Full idle refresh remains independently dirty. A failed or unavailable
+    one-shot is not polled during a held print; direct output announcements
+    and the next idle scan are the fallback. Low memory or an active worker
+    postpones, rather than consumes, the pending attempt.
+    """
+    with state['lock']:
+        if low_ram or state.get('busy') or not state.pop('held_refresh_pending', False):
+            return previous
+    try:
+        return _push_waiting_generated(directory, previous)
+    except Exception as exc:
+        print('[sdfiles] held-dialog one-shot failed; idle refresh remains pending: %r' % exc, flush=True)
+        return previous
+
+
+def _gen_file_safe_path(rel):
+    # These paths enter a Klipper command, not shell-escaped arguments.
+    return (isinstance(rel, str) and rel and all(
+        ch not in "'\"\\;#" and ord(ch) >= 32 and ord(ch) != 127 for ch in rel))
+
+
+def _is_collage_path(rel):
+    # The new naming convention is recognized ONLY in its dedicated folder.
+    return (isinstance(rel, str) and re.fullmatch(
+        r'Collage/[A-Za-z0-9.][A-Za-z0-9.-]*-Collage[1-4]B*\.gcode', rel) is not None
+        and '..' not in rel.split('/'))
+
+
+def _image_output_stem(name):
+    """Short, selectable ASCII stem; collision suffixes remain separate."""
+    from r2_output_names import component
+    stem = component(name)[:64].rstrip('.-')
+    return re.sub(r'\.{2,}', '.', stem) or 'IMG'
+
+
+def _is_new_gen_path(rel):
+    """Recognize current short names only in their dedicated output folder.
+
+    A name is a convention, not cryptographic provenance. Never use this for
+    arbitrary paths or follow an output-folder symlink during deletion.
+    """
+    if not isinstance(rel, str):
+        return False
+    if rel.lower().endswith(('.stl.gcode', '.obj.gcode')):
+        return False
+    # Exact catalogue layouts, including independently generated strict jobs.
+    if re.fullmatch(r'(?:Bricks/(?:OriginalGcode-V[0-9]+|Teileplan-[0-9a-f]{32}/Platte-[0-9]{5,}/Bricks/OriginalGcode-V[0-9]+)/V[0-9]+_Bricks_C[0-9]+_P[0-9]+|BricksPractical/(?:Praxis-V[0-9]+|Batch-[0-9a-f]{32})/Plate-[0-9]+-Color-[0-9]+B*)\.gcode', rel):
+        return True
+    if rel.count('/') != 1:
+        return False
+    folder, name = rel.split('/')
+    patterns = {
+        'Scale': r'S[0-9]{3,}B*', 'Twist': r'Tm?[0-9]{1,4}B*',
+        'Mirror': r'M[xy]B*', 'Cake': r'Cut[UL]B*',
+        'Range': r'R[0-9]+to[0-9]+(?:F[0-9]+)?(?:K[0-9]+)?B*',
+        'Texture': r'Tex[A-Z][A-Za-z0-9]*',
+        'Blocks': r'Blk[A-Z0-9][A-Za-z0-9]*',
+        'Frames': r'(?:Frm[A-Z0-9][A-Za-z0-9]*|Frame(?:P[A-Za-z0-9]+)?[0-9]*B*)',
+        'Toolchain': r'Chain[0-9]*B*',
+        'Labels': r'(?:Labels[0-9]*|Stamp[0-9]*|Handle[0-9]*)B*',
+        'FileFix': r'Fix(?:Retract|Vol|Flowcap|Travel|Travelacc|Segments|Quality|Speed)B*',
+        'optimized': r'OptB*',
+        'Litho': r'(?:Litho|Stamp|Handle)B*',
+        'ColorPic': r'ColorPicB*',
+        'Plot': r'(?:Plot|StatusPlot)B*',
+        'Towers': r'(?:Bridge|Resonance(?:Plot)?)B*',
+        'StringArt': r'StringArtB*',
+        'Giftbox': r'Giftbox(?:P[123])?B*',
+        'Shapes': r'ShapeB*', 'Gaskets': r'SealB*',
+        'CableTies': r'TiesB*', 'Angles': r'AngleB*',
+        'Molds': r'Mold[0-9]*B*',
+        'Bricks': r'Bricks[0-9]*B*', 'Figures': r'Figures[0-9]*B*', 'Kit': r'Kit[0-9]*B*',
+        'Stencil': r'Stencil[1-4]?B*',
+        'Collage': r'Collage[1-4]B*',
+    }
+    pattern = patterns.get(folder)
+    if not pattern or not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9.-]*\.gcode', name):
+        return False
+    stem = name[:-6]
+    parts = stem.split('-')
+    if not (len(parts) > 1 and all(parts) and '..' not in name):
+        return False
+    if folder == 'Toolchain':
+        # Chain outputs use the actual operation history, not necessarily a
+        # synthetic Chain marker. Require a recognized marker in this folder.
+        from r2_output_names import is_marker
+        return any(is_marker(p) for p in parts[1:])
+    return any(re.fullmatch(pattern, p) for p in parts[1:])
 
 
 def _is_gen_name(name):
@@ -10092,7 +11739,7 @@ _FS_KEYS_R160 = frozenset(
         'WALL_OUTER', 'WALL_INNER', 'INFILL_SPARSE', 'INFILL_SOLID',
         'SURFACE_TOP', 'SURFACE_BOTTOM', 'BRIDGE', 'GAPS', 'SUPPORT',
         'IRONING', 'SKIRT', 'BRIM', 'OVERHANG_PERIM', 'INTERNAL_BRIDGE',
-        'PRIME_TOWER', 'CUSTOM'))
+        'PRIME_TOWER', 'CUSTOM', 'C1', 'C2', 'C3', 'C4', 'C5', 'C6', 'C7', 'C8', 'C9'))
 
 
 
@@ -10196,6 +11843,141 @@ def _dedupe_gen_fname(out_dir, fname):
         if not os.path.exists(os.path.join(out_dir or '.', _cand)):
             return _cand
     raise FileExistsError('No free generated filename for %s' % fname)
+
+def _write_named_generator(out_dir, base, operation, lines, tick=None, validate=None):
+    """Write a complete source-free generator result and publish without clobber.
+
+    The temporary is hidden until speed normalization succeeds.  Hard-link
+    publication and the B collision rule also cover parallel invocations.
+    """
+    from r2_output_names import component, Output
+    stem = component(base)[:100].rstrip('.-') or 'Model'
+    name = stem + '-' + operation + '.gcode'
+    with Output(out_dir, name) as output:
+        try:
+            with open(output.path, 'w', encoding='utf-8', newline='\n') as stream:
+                stream.write('\n'.join(lines) + '\n')
+            _gen_normalize_speeds(output.path)
+            if tick: tick()
+            if validate: validate()
+            published = output.publish()
+        finally:
+            # The normalizer uses a sibling scratch file.  It may remain if
+            # normalization or a write fails before its replace step.
+            try: os.unlink(output.path + '.nsx')
+            except FileNotFoundError: pass
+    return published, os.path.basename(published)
+
+
+def _preview_group_collision(path):
+    """Move a G-code and its preview to the same next B variant."""
+    from r2_output_names import b_suffix
+    directory, name = os.path.split(path)
+    suffix = '.png.gcode'
+    if name.lower().endswith(suffix):
+        return os.path.join(directory, b_suffix(name[:-len(suffix)]) + suffix)
+    return os.path.join(directory, b_suffix(name))
+
+
+def _prepare_direct_preview(pairs, private):
+    """Stage path-derived previews with synchronous generator output."""
+    from r2_preview_publish import prepare
+    combined, notes = prepare(pairs, private, tick=_job_tick)
+    for kind, destination, reason in notes:
+        print('[preview] %s: %s: %s' % (kind, destination, reason), flush=True)
+    return combined
+
+
+def _publish_generated_callback(out_dir, base, operation, writer, preview=False):
+    """Complete a generator in a private directory, then publish without clobber.
+
+    The callback can run postprocessing or plot generation on the private path.
+    Any exception leaves no visible result, including postprocessing failures.
+    """
+    import tempfile
+    from r2_output_group import publish_group
+    from r2_output_names import component, b_suffix
+    directory = os.path.abspath(os.fspath(out_dir))
+    stem = component(base)[:100].rstrip('.-') or 'Model'
+    name = stem + '-' + operation + '.gcode'
+    with tempfile.TemporaryDirectory(prefix='.r2generator-build-', dir=directory) as private:
+        staged = os.path.join(private, name)
+        result = writer(staged)
+        with open(staged, 'rb') as stream:
+            import stat
+            if not stat.S_ISREG(os.fstat(stream.fileno()).st_mode):
+                raise ValueError('generator returned non-regular output')
+            os.fsync(stream.fileno())
+        pairs = [(staged, os.path.join(directory, name))]
+        if preview:
+            pairs = _prepare_direct_preview(pairs, private)
+        out = publish_group(pairs, collision=_preview_group_collision,
+                            tick=_job_tick, coherent=True)[0]
+    return out, os.path.basename(out), result
+
+
+def _atomic_image_output(generator):
+    """Stage image generators privately and publish completed bodies together.
+
+    The queue already has durable output receipts; this protects direct calls
+    as well. Existing files (including dangling symlinks) are never replaced.
+    Multi-file publication rolls back on caught errors but is not crash-atomic.
+    """
+    import functools
+    import inspect
+    import tempfile
+    from r2_output_group import publish_group
+    from r2_output_names import b_suffix
+    signature = inspect.signature(generator)
+
+    @functools.wraps(generator)
+    def run(*args, **kwargs):
+        bound = signature.bind(*args, **kwargs)
+        bound.apply_defaults()
+        directory = os.path.abspath(os.fspath(bound.arguments['out_dir']))
+        source = bound.arguments['src']
+        revision = _image_revision(source)
+        expected = bound.arguments.get('source_revision')
+        if expected is not None and tuple(expected) != revision:
+            raise ValueError('image changed since request - select it again')
+        # Bind the actual read to the accepted revision even for direct calls.
+        bound.arguments['source_revision'] = revision
+        stem = _image_output_stem(os.path.splitext(os.path.basename(os.fspath(source)))[0])
+        with tempfile.TemporaryDirectory(prefix='.r2image-build-', dir=directory) as private:
+            bound.arguments['out_dir'] = private
+            output, info = generator(*bound.args, **bound.kwargs)
+            if os.path.dirname(os.path.abspath(output)) != os.path.abspath(private):
+                raise ValueError('image generator returned invalid output path')
+            handle = info.get('handle_file')
+            staged = [output]
+            if handle:
+                if not isinstance(handle, str) or os.path.basename(handle) != handle:
+                    raise ValueError('image generator returned invalid handle name')
+                staged.append(os.path.join(private, handle))
+            for path in staged:
+                with open(path, 'rb') as stream:
+                    import stat
+                    if not stat.S_ISREG(os.fstat(stream.fileno()).st_mode):
+                        raise ValueError('image generator returned non-regular output')
+                    os.fsync(stream.fileno())
+            if _image_revision(source) != revision:
+                raise ValueError('image changed during generation - select it again')
+            marker = ('ColorPic' if generator.__name__ == 'make_colorpic' else
+                      'Handle' if info.get('kind') == 'stamp-handle' else
+                      'Stamp' if info.get('stamp') else 'Litho')
+            target = [os.path.join(directory, stem + '-' + marker + '.gcode')]
+            if handle: target.append(os.path.join(directory, stem + '-Handle.gcode'))
+            result = publish_group(list(zip(staged, target)),
+                collision=lambda p: os.path.join(directory, b_suffix(os.path.basename(p))),
+                tick=_job_tick, coherent=True)
+            info['file'] = os.path.basename(result[0])
+            if handle:
+                info['handle_file'] = os.path.basename(result[1])
+                info['notes'] = [note.replace(handle, info['handle_file']) if isinstance(note, str) else note
+                                 for note in info.get('notes', [])]
+            return result[0], info
+    return run
+
 
 def _parse_ps(out):
     """R76: parse 'ps -eo pcpu,pmem,rss,comm --sort=-pcpu' output -> rows."""
@@ -10616,13 +12398,16 @@ def host_check(host='127.0.0.1', port=7125, cores=None):
     return lines
 
 
-def make_status_plot(out=None, var_path=None, host='127.0.0.1', port=7125):
+def make_status_plot(out=None, var_path=None, host='127.0.0.1', port=7125, snapshot=None, preview=True):
     """R64: draw the SHOW_STATUS report on paper (one page, auto-fit)."""
-    v = _read_vars(var_path) if var_path else {}
-    try:
-        st = _moonraker_status(host, port)
-    except Exception:                                       # noqa: BLE001
-        st = {}
+    v = dict(snapshot['values']) if snapshot is not None else (_read_vars(var_path) if var_path else {})
+    if snapshot is not None:
+        st = snapshot['status']
+    else:
+        try:
+            st = _moonraker_status(host, port)
+        except Exception:                                   # noqa: BLE001
+            st = {}
 
     def g(obj, key, dflt='?'):
         try:
@@ -10651,26 +12436,26 @@ def make_status_plot(out=None, var_path=None, host='127.0.0.1', port=7125):
 
     lines = []
     a = lines.append
-    a('R2 STATUS ' + time.strftime('%Y-%m-%d %H:%M'))
-    a('Version ' + _r2_version())
+    a('R2 STATUS ' + (snapshot['timestamp'][:16] if snapshot is not None else time.strftime('%Y-%m-%d %H:%M')))
+    a('Version ' + (str(snapshot['version']) if snapshot is not None else _r2_version()))
     a('Mode %s | Layer %s' % (g('gcode_macro _STATE', 'mode', '?'),
                               g('gcode_macro _STATE', 'layer', '?')))
-    a('Material %s | File %s' % (v.get('material', 'PLA'),
+    a('Material %s | File %s' % (v.get('material', '?'),
                                  g('gcode_macro _STATE', 'file_material', '?')))
-    a('Hotend %s/%sC Bed %s/%sC' % (n1(g('extruder', 'temperature', 0)),
-                                    n1(g('extruder', 'target', 0)),
-                                    n1(g('heater_bed', 'temperature', 0)),
-                                    n1(g('heater_bed', 'target', 0))))
-    a('PA %s | Smooth %s' % (n4(g('extruder', 'pressure_advance', 0)),
-                             n1(g('extruder', 'smooth_time', 0.04))))
-    a('Flow %s%% | Speed %s%%' % (pct(g('gcode_move', 'extrude_factor', 1)),
-                                  pct(g('gcode_move', 'speed_factor', 1))))
+    a('Hotend %s/%sC Bed %s/%sC' % (n1(g('extruder', 'temperature', '?')),
+                                    n1(g('extruder', 'target', '?')),
+                                    n1(g('heater_bed', 'temperature', '?')),
+                                    n1(g('heater_bed', 'target', '?'))))
+    a('PA %s | Smooth %s' % (n4(g('extruder', 'pressure_advance', '?')),
+                             n1(g('extruder', 'smooth_time', '?'))))
+    a('Flow %s%% | Speed %s%%' % (pct(g('gcode_move', 'extrude_factor', '?')),
+                                  pct(g('gcode_move', 'speed_factor', '?'))))
     a('Accel %s | Vel %s' % (g('toolhead', 'max_accel', '?'),
                              g('toolhead', 'max_velocity', '?')))
     a('IS X %s %s | Y %s %s' % (g('input_shaper', 'shaper_type_x', '?'),
-                                n1(g('input_shaper', 'shaper_freq_x', 0)),
+                                n1(g('input_shaper', 'shaper_freq_x', '?')),
                                 g('input_shaper', 'shaper_type_y', '?'),
-                                n1(g('input_shaper', 'shaper_freq_y', 0))))
+                                n1(g('input_shaper', 'shaper_freq_y', '?'))))
     a('Mesh %s (%s)' % (v.get('mesh_last_profile', '?'),
                         str(v.get('mesh_mode', 'ON')).upper()))
     ovs = []
@@ -10707,16 +12492,27 @@ def make_status_plot(out=None, var_path=None, host='127.0.0.1', port=7125):
     polys = _text_page_polys(cols, page_w, page_h, size, font,
                              solid=extrude, line_w=0.65)
     polys = [[(px + bmin_x + 4.0, py + bmin_y + 4.0) for (px, py) in pl] for pl in polys]
-    # R160 (.120): new name scheme (V leads, no 00_). FIXED V01 on purpose -
-    # a status snapshot is transient, regenerating overwrites it (the .98
-    # never-overwrite rule is for part generators, not reports).
-    out = out or 'V01_R2_Status.gcode'
+    # Status snapshots are normal visible outputs and must not overwrite.
+    out = out or 'R2-StatusPlot.gcode'
     n_lines = sum(len(c) for c in cols)
     notes = ['; status plot: SHOW_STATUS (%d line(s) in %d column(s), %.1fmm caps)'
              % (n_lines, len(cols), size),
-             '; generated ' + time.strftime('%Y-%m-%d %H:%M:%S')]
-    _plot_write(out, polys, notes, var_path, extrude=extrude)
-    return out, n_lines, size
+             '; generated ' + (snapshot['timestamp'] if snapshot is not None else time.strftime('%Y-%m-%d %H:%M:%S'))]
+    import tempfile
+    from r2_output_group import publish_group
+    from r2_output_names import b_suffix
+    destination = os.path.abspath(os.fspath(out))
+    directory = os.path.dirname(destination)
+    with tempfile.TemporaryDirectory(prefix='.r2status-build-', dir=directory) as private:
+        staged = os.path.join(private, 'status.gcode')
+        _plot_write(staged, polys, notes, var_path, extrude=extrude, values=v)
+        with open(staged, 'rb') as stream:
+            os.fsync(stream.fileno())
+        pairs = [(staged, destination)]
+        if preview: pairs = _prepare_direct_preview(pairs, private)
+        published = publish_group(pairs, collision=_preview_group_collision,
+                                  tick=_job_tick, coherent=True)[0]
+    return published, n_lines, size
 
 
 # ======================================================================================
@@ -10728,10 +12524,45 @@ def make_status_plot(out=None, var_path=None, host='127.0.0.1', port=7125):
 #  purge line, temperatures) because it is a regular R2 print file.
 # ======================================================================================
 
+class _BridgeLineSpool:
+    """Write bridge G-code incrementally while preserving the move-rate cap."""
+    _move = re.compile(r'^G[01] X([-0-9.]+) Y([-0-9.]+).*? F([0-9]+)')
+    def __init__(self, stream):
+        self.stream=stream
+        self.previous_xy=None
+    def append(self, line):
+        point=self._move.match(line)
+        if point:
+            xy=(float(point[1]),float(point[2]))
+            if self.previous_xy is not None:
+                distance=math.hypot(xy[0]-self.previous_xy[0],xy[1]-self.previous_xy[1])
+                if distance>0:
+                    safe_feed=max(1,int(distance*60*300))
+                    if int(point[3])>safe_feed:
+                        line=re.sub(r' F[0-9]+',' F%d'%safe_feed,line,count=1)
+            self.previous_xy=xy
+        self.stream.write(line+'\n')
+
+
+def _bridge_spooled(generator):
+    """A private, automatically closed file replaces the in-memory line list."""
+    import functools,inspect,tempfile
+    signature=inspect.signature(generator)
+    @functools.wraps(generator)
+    def wrapper(*args,**kwargs):
+        bound=signature.bind(*args,**kwargs);bound.apply_defaults()
+        with tempfile.TemporaryFile(mode='w+t',encoding='utf-8',newline='\n',
+                                    dir=bound.arguments['out_dir']) as spool:
+            bound.arguments['_bridge_spool']=spool
+            return generator(*bound.args,**bound.kwargs)
+    return wrapper
+
+
+@_bridge_spooled
 def make_bridge(length=160.0, short_pct=30, h_long=35.0, h_short=18.0, version=1,
                 tower=10.0, bridge_layers=1, speed=20.0, fan=255,
                 layer_h=0.2, first_h=0.28, material='PLA', bed=None,
-                bed_margin=8.0, nozzle=0.6, out_dir='.'):
+                bed_margin=8.0, nozzle=0.6, out_dir='.', preview=True, _bridge_spool=None):
     """R64: generate the bridging test file. Returns (path, info)."""
     length = float(length)
     short_pct = int(short_pct)
@@ -10768,7 +12599,8 @@ def make_bridge(length=160.0, short_pct=30, h_long=35.0, h_short=18.0, version=1
     speed = max(5.0, min(speed, 80.0))
     fan = max(0, min(fan, 255))
     # layer-aligned tower heights
-    nl = max(8, int(round((h_long - first_h) / layer_h)) + 1)
+    nl = max(6 + int(math.ceil(10.0 / layer_h)),
+             int(round((h_long - first_h) / layer_h)) + 1)
     h_long = first_h + (nl - 1) * layer_h
     ns = int(round((h_short - first_h) / layer_h)) + 1
     # the short bridge must hang CLEARLY below the long one (>= 10mm air, so a
@@ -10808,7 +12640,7 @@ def make_bridge(length=160.0, short_pct=30, h_long=35.0, h_short=18.0, version=1
                (c1[0] - p[0] * tower / 2.0, c1[1] - p[1] * tower / 2.0)]
         return '[' + ','.join('[%.1f,%.1f]' % (x, y) for x, y in pts) + ']'
 
-    L = []
+    L = _BridgeLineSpool(_bridge_spool)
     a = L.append
     a(_core_stamp())      # R186: the R166 stamp for the normalize-bypassers
     a('; R2-BRIDGE generated bridging test (R64) - start it like any other file')
@@ -10901,6 +12733,7 @@ def make_bridge(length=160.0, short_pct=30, h_long=35.0, h_short=18.0, version=1
         L.append('EXCLUDE_OBJECT_END NAME=%s' % name)
 
     for li in range(1, total_layers + 1):
+        _job_tick()
         z = round(first_h + (li - 1) * layer_h, 3)
         L.append(';LAYER_CHANGE')
         L.append(';Z:%.3f' % z)
@@ -10928,36 +12761,16 @@ def make_bridge(length=160.0, short_pct=30, h_long=35.0, h_short=18.0, version=1
             deck(A, B, 'BRIDGE_LONG', li, z)
     a('M107')
     a('M117 Bridge test done')
-    a('RESPOND MSG="[bridge] done - inspect sag + stringing; better bridges: higher speed, more fan, less flow"')
+    a('RESPOND MSG="[bridge] done - inspect sag + stringing - better bridges: higher speed, more fan, less flow"')
     a('PRINT_END')
 
-    # Local serialized-geometry rate cap: rotated fill starts can create
-    # 0.07mm positioning hops. Keep them, but never emit a 1000+ moves/s
-    # micro-travel. Use the ACTUAL rounded coordinates, not ideal vertices.
-    previous_xy = None
-    for index, line in enumerate(L):
-        point = re.match(r'^G[01] X([-0-9.]+) Y([-0-9.]+).*? F([0-9]+)', line)
-        if not point:
-            continue
-        xy = (float(point[1]), float(point[2]))
-        if previous_xy is not None:
-            distance = math.hypot(xy[0]-previous_xy[0], xy[1]-previous_xy[1])
-            if distance > 0:
-                safe_feed = max(1, int(distance * 60 * 300))
-                if int(point[3]) > safe_feed:
-                    L[index] = re.sub(r' F[0-9]+', ' F%d' % safe_feed, line, count=1)
-        previous_xy = xy
-
-    fname = 'V%02d_Bridge_%dmm_%dpct.gcode' % (
-        _next_gen_version(out_dir), round(length), short_pct)
-    fname = _dedupe_gen_fname(out_dir, fname)
-    out = os.path.join(out_dir, fname)
-    with open(out, 'w') as f:
-        f.write('\n'.join(L) + '\n')
-    try:
-        process(out)
-    except Exception as e:                                  # noqa: BLE001
-        print('[bridge] WARNING: post-process failed for %s: %r' % (fname, e), flush=True)
+    def write_bridge(path):
+        _bridge_spool.flush(); _bridge_spool.seek(0)
+        with open(path, 'w', encoding='utf-8', newline='\n') as stream:
+            shutil.copyfileobj(_bridge_spool, stream, 1024 * 1024)
+        process(path)
+    out, fname, _ = _publish_generated_callback(
+        out_dir, '%dmm%dpct' % (round(length), short_pct), 'Bridge', write_bridge, preview=preview)
     info = {'file': fname, 'length': round(length, 1), 'short_len': round(slen, 1),
             'short_pct': short_pct, 'h_long': round(h_long, 1), 'h_short': round(h_short, 1),
             'tower': tower, 'layers': total_layers, 'bridge_layers': bridge_layers,
@@ -11170,7 +12983,7 @@ def _spread_starts(plan, n_anchors, min_deg=15.0):
 
 def _string_art_plan(iw, ih, lum, n_anchors, n_lines, grid=100, n_cand=240,
                      thread_dark=0.10, min_chord=0.18, seed=170,
-                     rect=None):
+                     rect=None, tick=None):
     """R171: greedy string-art planner - a photo becomes anchor-to-anchor
     chords. The image is center-cropped (square for ROUND, to the frame
     aspect for RECT), mapped onto a grid inside the ring (dark cell =
@@ -11233,6 +13046,7 @@ def _string_art_plan(iw, ih, lum, n_anchors, n_lines, grid=100, n_cand=240,
     chosen = set()
     out = []
     for _it in range(n_lines):
+        if tick: tick()
         # R223 RAM checkpoint: if the host is exhausted MID-build (something
         # else ate the memory), stop with a plain reason instead of grinding
         # the box into swap-thrash - klippy then dies with 'Timer too close'
@@ -11298,7 +13112,8 @@ def make_string_art(src=None, pattern='PHOTO', diameter=180.0, anchors=300,
                     first_h=0.28, line_w=0.0, brim=True, material='PLA',
                     bed=None, bed_margin=6.0, nozzle=0.6, out_dir='.',
                     version=1, seed=170, grid=100, n_cand=240,
-                    shape='ROUND', size_w=180.0, size_h=130.0, arc=2.0):
+                    shape='ROUND', size_w=180.0, size_h=130.0, arc=2.0,
+                    source_revision=None, tick=None):
     """R171: STRING ART - the proven StringArt3D scheme as a native
     generator (field print .128: a 180mm/600-anchor/1700-line portrait
     printed beautifully - this reproduces its architecture exactly).
@@ -11369,6 +13184,7 @@ def make_string_art(src=None, pattern='PHOTO', diameter=180.0, anchors=300,
     pattern = str(pattern or 'PHOTO').strip().upper()
     wid = float(line_w or 0.0) or max(0.42, min(0.5, float(nozzle or 0.6) * 0.9))
     stem = None
+    image_revision = None
     if pattern == 'PHOTO':
         if not src:
             raise ValueError('PHOTO string art needs an image first - '
@@ -11380,8 +13196,10 @@ def make_string_art(src=None, pattern='PHOTO', diameter=180.0, anchors=300,
                              '(got %r)' % ext)
         if not os.path.isfile(src):
             raise ValueError('image not found: %s' % src)
-        with open(src, 'rb') as f:
-            data = f.read()
+        image_revision = _image_revision(src)
+        if source_revision is not None and image_revision != tuple(source_revision):
+            raise ValueError('image changed since request - select it again')
+        data = _read_image_bytes(src, expected_revision=image_revision)
         # R232: the cap dropped 512 -> 288 - the planner grid is <=220x220
         # cells, anything above ~256px of source is invisible to the thread
         # plan. Combined with the row-wise luma handoff this roughly
@@ -11394,7 +13212,7 @@ def make_string_art(src=None, pattern='PHOTO', diameter=180.0, anchors=300,
         plan = _string_art_plan(iw, ih, lum, n_anchors, n_lines,
                                 grid=grid, n_cand=n_cand, seed=seed,
                                 rect=(size_w, size_h)
-                                if shape == 'RECT' else None)
+                                if shape == 'RECT' else None, tick=tick)
         if len(plan) < n_lines:
             notes.append('planner converged after %d chords - the image is '
                          'saturated' % len(plan))
@@ -11445,6 +13263,7 @@ def make_string_art(src=None, pattern='PHOTO', diameter=180.0, anchors=300,
 
     # ---- the anchor ring ------------------------------------------------
     for li in range(1, nl + 1):
+        if tick: tick()
         z = first_h if li == 1 else round(first_h + (li - 1) * layer_h, 3)
         L.append(';LAYER_CHANGE')
         L.append(';Z:%.3f' % z)
@@ -11534,6 +13353,7 @@ def make_string_art(src=None, pattern='PHOTO', diameter=180.0, anchors=300,
         L.append('M106 S%d   ; R2-STRINGART: band %d cooling ramp'
                  % (min(255, 60 + bi * 40), bi + 1))
         for si, (i, j) in enumerate(blk):
+            if tick: tick()
             if si % 2:                   # R216: alternate the pull direction
                 i, j = j, i
             a = (cx + anchor_pts[i][0], cy + anchor_pts[i][1])
@@ -11621,15 +13441,14 @@ def make_string_art(src=None, pattern='PHOTO', diameter=180.0, anchors=300,
                             'M107   ; R2-STRINGART: first layer = fan off']
             + _gen_markers(L[i0:]))
     outl.append('PRINT_END')
-    base = 'V%02d_StringArt_%s' % (_next_gen_version(out_dir), stem or pattern)
+    base = _image_output_stem(os.path.splitext(os.path.basename(str(src)))[0]) if src else 'Spiral'
     if shape == 'RECT':
-        base += '_%dx%d' % (round(size_w), round(size_h))
-    fname = base + '.gcode'
-    fname = _dedupe_gen_fname(out_dir, fname)
-    out = os.path.join(out_dir, fname)
-    with open(out, 'w') as f:
-        f.write('\n'.join(outl) + '\n')
-    _gen_normalize_speeds(out)   # R159: uniform speeds + travel caps
+        base += '%dx%d' % (round(size_w), round(size_h))
+    def verify_source():
+        if image_revision is not None and _image_revision(src) != image_revision:
+            raise ValueError('image changed during string art generation')
+    out, fname = _write_named_generator(out_dir, base, 'StringArt', outl, tick,
+                                        validate=verify_source)
     info = {'file': fname, 'kind': 'string-art', 'pattern': pattern,
             'shape': shape,
             'source': os.path.basename(str(src)) if src else None,
@@ -11645,7 +13464,7 @@ def make_string_art(src=None, pattern='PHOTO', diameter=180.0, anchors=300,
 
 def make_cable_ties(count=6, length=120.0, width=8.0, layers=3, variant='CLASSIC',
                     layer_h=0.2, first_h=0.28, brim=True, material='PLA',
-                    bed=None, bed_margin=6.0, nozzle=0.6, out_dir='.', version=1):
+                    bed=None, bed_margin=6.0, nozzle=0.6, out_dir='.', version=1, tick=None):
     """R89: classic printable cable ties (Kabelbinder) - strap + small head.
 
     Field request R89 (replaces the R86 oversize closure): a CLASSIC tie with
@@ -11913,6 +13732,7 @@ def make_cable_ties(count=6, length=120.0, width=8.0, layers=3, variant='CLASSIC
             _emit_loop(pen, _rect_loop(*b), e_wall, 1500)
 
     for li in range(1, total_layers + 1):
+        if tick: tick()
         z = round(first_h + (li - 1) * layer_h, 3)
         L.append(';LAYER_CHANGE')
         L.append(';Z:%.3f' % z)
@@ -11962,13 +13782,8 @@ def make_cable_ties(count=6, length=120.0, width=8.0, layers=3, variant='CLASSIC
                             'M107   ; R2-TIES: first layer = fan off']
             + _gen_markers(L[i0:]))
 
-    fname = 'V%02d_Ties_%.0fx%.0f_%s.gcode' % (
-        _next_gen_version(out_dir), length, width, variant[:3])
-    fname = _dedupe_gen_fname(out_dir, fname)
-    out = os.path.join(out_dir, fname)
-    with open(out, 'w') as f:
-        f.write('\n'.join(outl) + '\n')
-    _gen_normalize_speeds(out)   # R159: uniform 60/1500 + travel 180/8000
+    out, fname = _write_named_generator(
+        out_dir, '%s%.0fx%.0f' % (variant.title(), length, width), 'Ties', outl, tick)
     if variant == 'CLASSIC':
         notes = (['classic one-way pawl: head %.1fx%.1fmm, slot %.2fmm, '
                   'tooth pitch %.1fmm - pull tight, cut to remove'
@@ -12226,6 +14041,57 @@ def _bite_contour(pts, side, y0, y1, nd):
     return out
 
 
+def _atomic_frame_output(generator):
+    """Privately build direct frame plates, then publish a collision-safe set."""
+    import functools
+    import inspect
+    import tempfile
+    from r2_output_group import publish_group
+    from r2_output_names import b_suffix
+    signature = inspect.signature(generator)
+
+    @functools.wraps(generator)
+    def run(*args, **kwargs):
+        bound = signature.bind(*args, **kwargs)
+        bound.apply_defaults()
+        if bound.arguments['plan_only']:
+            return generator(*bound.args, **bound.kwargs)
+        directory = os.path.abspath(os.fspath(bound.arguments['out_dir']))
+        with tempfile.TemporaryDirectory(prefix='.r2frame-build-', dir=directory) as private:
+            bound.arguments['out_dir'] = private
+            output, info = generator(*bound.args, **bound.kwargs)
+            names = info.get('plates')
+            if (not isinstance(names, list) or not names or len(names) != len(set(names)) or
+                    any(not isinstance(name, str) or os.path.basename(name) != name for name in names) or
+                    os.path.dirname(os.path.abspath(output)) != os.path.abspath(private) or
+                    os.path.basename(output) != names[0]):
+                raise ValueError('frame returned invalid output paths')
+            base = '%s%dx%d' % (info['shape'].title(), round(info['width']), round(info['height']))
+            preset = re.sub(r'[^A-Za-z0-9]', '', info.get('preset', ''))
+            marker = 'Frame' + ('P' + preset if preset else '')
+            selected = bound.arguments['plate_index']
+            pairs = []
+            for i, name in enumerate(names):
+                staged = os.path.join(private, name)
+                with open(staged, 'rb') as stream:
+                    import stat
+                    if not stat.S_ISREG(os.fstat(stream.fileno()).st_mode):
+                        raise ValueError('frame output is not a regular file')
+                    os.fsync(stream.fileno())
+                number = (str(selected + 1) if selected is not None and info['multi'] else
+                          str(i + 1) if len(names) > 1 else '')
+                pairs.append((staged, os.path.join(directory, base + '-' + marker + number + '.gcode')))
+            outputs = publish_group(pairs, collision=lambda path: os.path.join(
+                directory, b_suffix(os.path.basename(path))),
+                tick=bound.arguments['tick'], coherent=True)
+            info['file'] = os.path.basename(outputs[0])
+            info['plates'] = [os.path.basename(path) for path in outputs]
+            info['all_files'] = outputs
+            return outputs[0], info
+    return run
+
+
+@_atomic_frame_output
 def make_frame(preset='', width=148.0, height=210.0, depth=8.0, frame_w=12.0,
                corner=6.0, shape='RECT', closure='BACK', hang='TOP', stand=False,
                hang_ring=False, ring_d=6.0, ring_h=0.0,
@@ -12234,7 +14100,7 @@ def make_frame(preset='', width=148.0, height=210.0, depth=8.0, frame_w=12.0,
                out_dir='.', version=1, front='IRON', disc='NONE', disc_t=1.0,
                disc_side='FRONT', cable=False, s_deep=0.8, s_space=6.0,
                s_angle=45.0, s_amp=1.2, s_size=8.0, s_dir='OUT',
-               top_layers=0, bottom_layers=2, wall_loops=1):
+               top_layers=0, bottom_layers=2, wall_loops=1, tick=None, plan_only=False, plate_index=None):
     # R101 (field log .78): top_layers = solid layers of the FRONT face
     # (0 = auto, the classic ~1mm band) and bottom_layers = solid skin at
     # the BACK face (0 = infill from layer 1 as before, default 2) - both
@@ -12737,6 +14603,11 @@ def make_frame(preset='', width=148.0, height=210.0, depth=8.0, frame_w=12.0,
     else:
         plates = [('', True, True)]
 
+    if plan_only:
+        return None, {'plate_count': len(plates)}
+    if plate_index is not None and (not isinstance(plate_index,int) or not 0 <= plate_index < len(plates)):
+        raise ValueError('invalid planned frame plate')
+
     # R158 (.118): version FIRST, one FOLDER-GLOBAL number per file -
     # plate A and plate B of one build get consecutive numbers, so the
     # 15-character LCD never shows two identical lines again (the A/B
@@ -12764,7 +14635,8 @@ def make_frame(preset='', width=148.0, height=210.0, depth=8.0, frame_w=12.0,
         return _fnames158[sfx]
 
     files = []
-    for sfx, want_frame, want_rest in plates:
+    for sfx, want_frame, want_rest in (plates if plate_index is None else [plates[plate_index]]):
+        if tick: tick()
         L = []
         a = L.append
         a('; ' + TAG)
@@ -13169,6 +15041,7 @@ def make_frame(preset='', width=148.0, height=210.0, depth=8.0, frame_w=12.0,
                                    (st_layers + stud_layers) if stand_ok else 0)
 
             for li in range(1, pl_total + 1):
+                if tick: tick()
                 z = round(first_h + (li - 1) * layer_h, 3)
                 a(';LAYER_CHANGE')
                 a(';Z:%.3f' % z)
@@ -13488,6 +15361,7 @@ def make_frame(preset='', width=148.0, height=210.0, depth=8.0, frame_w=12.0,
                                    (st_layers + stud_layers) if stand_ok else 0)
 
             for li in range(1, pl_total + 1):
+                if tick: tick()
                 z = round(first_h + (li - 1) * layer_h, 3)
                 a(';LAYER_CHANGE')
                 a(';Z:%.3f' % z)
@@ -13667,11 +15541,11 @@ def make_frame(preset='', width=148.0, height=210.0, depth=8.0, frame_w=12.0,
         # files simply stopped dead - no PRINT_END, no end beeps!) --------------
         a('M107   ; R2-FRAME: plate done - fan off')
         a('PRINT_END')
-        if len(plates) > 1 and sfx != plates[-1][0]:
+        if plate_index is None and len(plates) > 1 and sfx != plates[-1][0]:
             nxt = plates[-1][0] if sfx == plates[0][0] else plates[0][0]
             a('')
-            a('RESPOND MSG="R2-FRAME: plate %s of %d done - next file: %s '
-              '(NOT auto-started)"' % (sfx, len(plates), frame_fname(nxt)))
+            a('RESPOND MSG="R2-FRAME: plate %s of %d done - select the other '
+              'frame plate from the file list (NOT auto-started)"' % (sfx, len(plates)))
             a('M117 R2-FRAME: next -> Part %s' % nxt)
             for _k in range(len(plates)):
                 a('M300 P150 S880   ; R2-FRAME: plate beep')
@@ -13754,7 +15628,7 @@ def make_angles(count=2, angle_deg=90, leg_a=60.0, leg_b=60.0, width=25.0,
                 layers=6, holes=2, hole_d=4.0, countersink=True, stiffener=1,
                 flat=False, layer_h=0.2, first_h=0.28, material='PLA',
                 bed=None, bed_margin=6.0, nozzle=0.6, out_dir='.', version=1,
-                walls=2, infill=100.0, ironing=False):
+                walls=2, infill=100.0, ironing=False, tick=None):
     """R86: angle plates (Winkel) + flat connectors (Flachenverbinder).
 
     ANGLE  - flat plate, two legs at angle_deg (30..170), leg lengths a/b
@@ -14023,6 +15897,7 @@ def make_angles(count=2, angle_deg=90, leg_a=60.0, leg_b=60.0, width=25.0,
         L.append('EXCLUDE_OBJECT_END NAME=PLATE_%d' % (idx + 1))
 
     for li in range(1, total_layers + 1):
+        if tick: tick()
         z = round(first_h + (li - 1) * layer_h, 3)
         L.append(';LAYER_CHANGE')
         L.append(';Z:%.3f' % z)
@@ -14062,17 +15937,9 @@ def make_angles(count=2, angle_deg=90, leg_a=60.0, leg_b=60.0, width=25.0,
                             'M107   ; R2-ANGLES: first layer = fan off']
             + _gen_markers(L[i0:]))
 
-    if flat:
-        fname = 'V%02d_Flat_%.0fx%.0f.gcode' % (
-            _next_gen_version(out_dir), la + lb, width)
-    else:
-        fname = 'V%02d_Angle_%ddeg_%.0fx%.0f.gcode' % (
-            _next_gen_version(out_dir), round(theta), la, lb)
-    fname = _dedupe_gen_fname(out_dir, fname)   # R160b: never overwrite
-    out = os.path.join(out_dir, fname)
-    with open(out, 'w') as f:
-        f.write('\n'.join(outl) + '\n')
-    _gen_normalize_speeds(out)   # R159: uniform 60/1500 + travel 180/8000
+    base = ('Flat%.0fx%.0f' % (la + lb, width) if flat else
+            'Angle%ddeg%.0fx%.0f' % (round(theta), la, lb))
+    out, fname = _write_named_generator(out_dir, base, 'Angle', outl, tick)
     info = {'file': fname, 'count': count, 'kind': kind, 'angle': round(theta),
             'legs': (la, lb), 'width': width, 'layers': total_layers,
             'holes': '%d+%d' % (len(holes_a), len(holes_b)), 'hole_d': hole_d,
@@ -14174,7 +16041,7 @@ def _subdivide_poly(pts, max_seg=1.5):
 def make_shape(shape='CYLINDER', size_x=40.0, size_y=40.0, corners=0,
                height=20.0, walls=2, wall_thick=0.0, infill=20.0,
                base=3, top=3, layer_h=0.2, first_h=0.28, material='PLA',
-               bed=None, bed_margin=6.0, nozzle=0.6, out_dir='.', version=1):
+               bed=None, bed_margin=6.0, nozzle=0.6, out_dir='.', version=1, tick=None):
     """R216 (.136n): simple geometric bodies - triangles, squares/rectangles,
     regular polygons and cylinders (round or with an explicit segment count).
 
@@ -14240,7 +16107,14 @@ def make_shape(shape='CYLINDER', size_x=40.0, size_y=40.0, corners=0,
     n_base = base
     n_top = top
     total_layers = max(1, int(round(height / layer_h)))
-    if not vase:
+    if vase:
+        z_body = round(first_h + (n_base - 1) * layer_h, 3)
+        remaining = height - z_body
+        if remaining < layer_h * 0.5:
+            raise ValueError('vase height leaves no room above the requested %d floor layers' % n_base)
+        revs = max(1, int(round(remaining / layer_h)))
+        total_layers = n_base + revs
+    else:
         total_layers = max(n_base + n_top + 1, total_layers)
 
     # ---- bed placement (centered) ----------------------------------------
@@ -14255,13 +16129,6 @@ def make_shape(shape='CYLINDER', size_x=40.0, size_y=40.0, corners=0,
     cx = (ux0 + ux1) / 2.0
     cy = (uy0 + uy1) / 2.0
     oxs = [(cx + px, cy + py) for (px, py) in pts]
-
-    fname_kind = kind.replace(' ', '')
-    fname = 'V%02d_Shape_%s_%.0fx%.0fx%.0f%s.gcode' % (
-        _next_gen_version(out_dir), fname_kind, w, h, height,
-        '_vase' if vase else '')
-    fname = _dedupe_gen_fname(out_dir, fname)
-    out = os.path.join(out_dir, fname)
 
     L = []
     a = L.append
@@ -14293,6 +16160,7 @@ def make_shape(shape='CYLINDER', size_x=40.0, size_y=40.0, corners=0,
     # continuous extrusion below (no per-layer travels at all)
     loop_layers = n_base if vase else total_layers
     for li in range(1, loop_layers + 1):
+        if tick: tick()
         z = round(first_h + (li - 1) * layer_h, 3)
         a(';LAYER_CHANGE')
         a(';Z:%.3f' % z)
@@ -14334,11 +16202,10 @@ def make_shape(shape='CYLINDER', size_x=40.0, size_y=40.0, corners=0,
 
     # ---- vase spiral body -------------------------------------------------
     if vase:
-        z_body = round(first_h + n_base * layer_h, 3)
-        # spiral starts on top of the solid floor and rises to the target
-        # height; the loop count follows the LAYER budget the vase asked for
-        body_h = max(4.0, height - (z_body - first_h))
-        revs = max(3, int(round(body_h / layer_h)))
+        # The spiral starts at the *last* floor Z and climbs by one layer
+        # per revolution. Starting one layer higher made the very first
+        # extruding move jump across an unsupported layer. A fixed 4 mm
+        # minimum body also made short vases much taller than requested.
         a(';LAYER_CHANGE')
         a(';Z:%.3f' % z_body)
         a(';TYPE:Outer wall')
@@ -14351,6 +16218,13 @@ def make_shape(shape='CYLINDER', size_x=40.0, size_y=40.0, corners=0,
         # body below otherwise carries only one texture sample per corner
         segs_loop = _subdivide_poly(oxs) + [_subdivide_poly(oxs)[0]]
         for rev in range(revs):
+            if tick: tick()
+            # A spiral has no Z-jump, but each completed revolution is one
+            # logical layer. Mark at its seam without inserting any movement.
+            # The ordinary LAYER_MARK/Range machinery can then keep working.
+            if rev > 0:
+                a(';LAYER_CHANGE')
+                a(';Z:%.3f' % (z_body + rev * layer_h))
             for j in range(1, len(segs_loop)):
                 (x0, y0) = segs_loop[j - 1]
                 (x1, y1) = segs_loop[j]
@@ -14383,19 +16257,10 @@ def make_shape(shape='CYLINDER', size_x=40.0, size_y=40.0, corners=0,
     pts_j = ','.join('[%.1f,%.1f]' % (px, py) for px, py in oxs)
     hdr = ['EXCLUDE_OBJECT_DEFINE NAME=SHAPE_1 CENTER=%.1f,%.1f POLYGON=[%s]'
            % ((minx + maxx) / 2.0, (miny + maxy) / 2.0, pts_j)]
-    types_s = ['WALL-OUTER', 'SURFACE-BOTTOM']
-    if not vase:
-        types_s += ['WALL-INNER', 'SURFACE-TOP']
-        # R217: honest TYPES - solid base/top layers are labeled
-        # 'Bottom/Top surface' (SURFACE-*); INFILL-SOLID only belongs in
-        # the list when internal solid fill really occurs (infill >= 99.5)
-        if infill >= 99.5:
-            types_s.append('INFILL-SOLID')
-        elif 0 < infill < 99.5:
-            types_s.append('INFILL-SPARSE')
-    else:
-        pass    # R217: honest TYPES - the vase spiral is ONE wall (the
-        # body never emits an Inner wall label, so WALL-INNER would lie)
+    # Derive the inventory from every emitted feature tag, including later
+    # solid floor layers. Handwritten conditions drifted from the actual paths.
+    types_s = list(dict.fromkeys(_lookup_type(line[6:].strip().lower()) or 'CUSTOM'
+                                for line in L if line.startswith(';TYPE:')))
     hdr.append('_FILE_INFO MATERIAL=%s LAYER_HEIGHT=%.2g TOTAL_LAYERS=%d '
                'LINE_WIDTH=%.2g LINE_WIDTH_FIRST=%.2g LINE_WIDTH_WALL=%.2g '
                'FLOW_RATIO=1 NOZZLE=%.1f WALL_LOOPS=%d SPEED_OUTER=40 '
@@ -14410,9 +16275,8 @@ def make_shape(shape='CYLINDER', size_x=40.0, size_y=40.0, corners=0,
                             'M107   ; R2-SHAPE: first layer = fan off']
             + _gen_markers(L[i0:]))
 
-    with open(out, 'w') as f:
-        f.write('\n'.join(outl) + '\n')
-    _gen_normalize_speeds(out)
+    base_name = '%s%.0fx%.0fx%.0f%s' % (kind, w, h, height, 'Vase' if vase else '')
+    out, fname = _write_named_generator(out_dir, base_name, 'Shape', outl, tick)
     info = {'file': fname, 'kind': kind.lower(), 'shape': shape, 'w': w,
             'h': h, 'height': height, 'walls': walls, 'wall_thick':
             round(walls * wid, 2), 'infill': infill, 'vase': vase,
@@ -14429,15 +16293,20 @@ def _img_header_dims(path):
     never raises, never allocates pixel planes (the early-PC rule: read 24
     bytes, not the picture)."""
     try:
-        with open(path, 'rb') as f:
-            head = f.read(64)
+        import stat
+        if not all(hasattr(os, n) for n in ('O_NOFOLLOW', 'O_NONBLOCK')):
+            return ''
+        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+        with os.fdopen(fd, 'rb') as f:
+            if not stat.S_ISREG(os.fstat(f.fileno()).st_mode):
+                return ''
+            data = f.read(65536)
+        head = data[:64]
         if head[:8] == b'\x89PNG\r\n\x1a\n' and len(head) >= 24:
             w = int.from_bytes(head[16:20], 'big')
             h = int.from_bytes(head[20:24], 'big')
             return '%dx%d' % (w, h) if w and h else ''
         if head[:2] == b'\xff\xd8':
-            with open(path, 'rb') as f:
-                data = f.read(65536)
             i = 2
             while i + 9 < len(data):
                 if data[i] != 0xFF:
@@ -14470,7 +16339,7 @@ def _img_luma(data, kind, max_dim=0):
     if kind == 'png':
         w, h, px = _png_to_rgb(data, max_dim)
     elif kind in ('jpg', 'jpeg'):
-        w, h, px = _jpeg_to_rgb(data, max_dim)   # raises a clear message on progressive
+        w, h, px = _jpeg_to_rgb(data, max_dim)
     else:
         raise ValueError('unsupported image type %r (png/jpg/jpeg only)' % kind)
     if w < 8 or h < 8:
@@ -14492,7 +16361,8 @@ def _img_luma(data, kind, max_dim=0):
     return w, h, lum
 
 
-def _litho_grid(lum, w, h, cols, rows, gamma=1.0, levels=0, mirror=True):
+def _litho_grid(lum, w, h, cols, rows, gamma=1.0, levels=0, mirror=True, edge_aware=False,
+                mapping='LINEAR', t_min=0.8, t_max=3.0):
     """R89: the 'always beautiful without visual feedback' image pipeline.
 
     1. robust contrast stretch (2..98 percentiles - a dark photo or a washed
@@ -14556,11 +16426,38 @@ def _litho_grid(lum, w, h, cols, rows, gamma=1.0, levels=0, mirror=True):
         for x in range(cols):
             xl = x - 1 if x > 0 else 0
             xr = x + 1 if x < cols - 1 else cols - 1
-            br.append((k[0] * (yp[xl] + yp[xr] + yn[xl] + yn[xr])
-                       + k[1] * (yp[x] + yn[x] + yc[xl] + yc[xr])
-                       + 4.0 / 16.0 * yc[x]))
+            if edge_aware:
+                # Range-weighted smoothing: suppress isolated noise while
+                # retaining real high-contrast stencil boundaries. The
+                # physical resolution remains limited by the nozzle grid.
+                center = yc[x]
+                points = ((yp[xl],1),(yp[x],2),(yp[xr],1),
+                          (yc[xl],2),(center,4),(yc[xr],2),
+                          (yn[xl],1),(yn[x],2),(yn[xr],1))
+                num = den = 0.0
+                for value, spatial in points:
+                    diff = (value - center) / 0.12
+                    weight = spatial / (1.0 + diff * diff)
+                    num += value * weight
+                    den += weight
+                br.append(num / den)
+            else:
+                br.append((k[0] * (yp[xl] + yp[xr] + yn[xl] + yn[xr])
+                           + k[1] * (yp[x] + yn[x] + yc[xl] + yc[xr])
+                           + 4.0 / 16.0 * yc[x]))
         blur.append(br)
     grid = blur
+    mapping = str(mapping or 'LINEAR').upper()
+    if mapping not in ('LINEAR', 'BEER'):
+        raise ValueError('lithophane mapping must be LINEAR or BEER')
+    if mapping == 'BEER':
+        import r2_imaging as _rim
+        if t_max <= t_min:
+            raise ValueError('Beer mapping requires positive thickness range')
+        thickness = _rim.beer_thickness(grid, t_min=t_min, t_max=t_max,
+                                        levels_stretch_on=False)
+        grid = [[1.0 - (v - t_min) / (t_max - t_min) for v in row]
+                for row in thickness]
     if levels >= 2:
         n1 = float(levels - 1)
         grid = [[round(v * n1) / n1 for v in row] for row in grid]
@@ -14568,10 +16465,14 @@ def _litho_grid(lum, w, h, cols, rows, gamma=1.0, levels=0, mirror=True):
     grid = [[1.0 - v for v in row] for row in grid]
     if mirror:
         grid = [list(reversed(r)) for r in grid]  # STANDING: front view reads
-    rep = ('auto-optimize: contrast %d..%d%% stretched, smoothed, mirrored'
-           % (round(lo * 100), round(hi * 100)))
+    rep = ('auto-optimize: contrast %d..%d%% stretched, %s%s'
+           % (round(lo * 100), round(hi * 100),
+              'edge-aware smoothed' if edge_aware else 'smoothed',
+              ', mirrored' if mirror else ''))
     if levels >= 2:
         rep += ', %d brightness levels' % levels
+    if mapping == 'BEER':
+        rep += ', Beer-Lambert mapping (estimated material)'
     return grid, rep
 
 
@@ -14596,6 +16497,15 @@ class _Sink:
             self.buf = []
 
 
+def _tone_level(value, count):
+    """Nearest of count uniformly spaced tones (darkness 0..1)."""
+    return min(count - 1, max(0, int(value * (count - 1) + 0.5)))
+
+
+def _invert_grid(grid):
+    return [[1.0 - value for value in row] for row in grid]
+
+
 def _img_boost128(grid, factor):
     """R128: contrast boost on a 0..1 grid - pushes midtones apart so level
     edges stand out (sketch lines, logos, text contours)."""
@@ -14614,7 +16524,8 @@ def _make_litho_flat(src, height_mm=100.0, layer_h=0.12, levels=0, frame=True,
                      version=1, border=0.0, corner_r=0.0, col_mode='OFF',
                      contrast=True, mirror_x=0, mirror_y=0, contour=0,
                      stamp=0, stamp_base=5.0, stamp_tol=0.25, handle=0,
-                     stamp_infill=10.0):
+                     stamp_infill=10.0, invert=False, source_revision=None, mapping='LINEAR',
+                     stamp_algorithm='LINEAR', stamp_speckle_area=0.0, stamp_grow_mm=0.0):
     """R128 (field report): photo -> lithophane printed FLAT as clean STEPS.
 
     The old terraced thickness map printed wavy Z relief - the nozzle dove
@@ -14667,6 +16578,9 @@ def _make_litho_flat(src, height_mm=100.0, layer_h=0.12, levels=0, frame=True,
     except (TypeError, ValueError):
         contour = 0
     stamp = 1 if str(stamp).strip().lower() in ('1', 'true', 'on', 'yes') else 0
+    stamp_algorithm = str(stamp_algorithm or 'LINEAR').upper()
+    if stamp and stamp_algorithm not in ('LINEAR', 'ADAPTIVE'):
+        raise ValueError('stamp algorithm must be LINEAR or ADAPTIVE')
     try:
         handle = max(0, min(int(handle or 0), 2))
     except (TypeError, ValueError):
@@ -14695,8 +16609,7 @@ def _make_litho_flat(src, height_mm=100.0, layer_h=0.12, levels=0, frame=True,
         raise ValueError('lithophane source must be .png/.jpg/.jpeg (got %r)' % ext)
     if not os.path.isfile(src):
         raise ValueError('image not found: %s' % src)
-    with open(src, 'rb') as f:
-        data = f.read()
+    data = _read_image_bytes(src, expected_revision=source_revision)
     w, h, lum = _img_luma(data, kind, max_dim=768)   # R223 RAM cap (see _img_luma)
 
     wid = max(0.4, nozzle * 1.08)
@@ -14723,8 +16636,11 @@ def _make_litho_flat(src, height_mm=100.0, layer_h=0.12, levels=0, frame=True,
     # R133g: no mirror (top view reads straight) + image top at the BACK
     # of the bed, so the picture reads correct from the printer's front.
     grid, rep = _litho_grid(lum, w, h, cols, rows, gamma=gamma, levels=0,
-                            mirror=False)
+                            mirror=False, mapping=mapping, t_min=base, t_max=base+dyn)
     grid = grid[::-1]
+    if invert:
+        grid = _invert_grid(grid)
+        rep += ' + inverted'
     if contrast:
         grid = _img_boost128(grid, 1.35)
         rep += ' + contrast boost'
@@ -14741,8 +16657,28 @@ def _make_litho_flat(src, height_mm=100.0, layer_h=0.12, levels=0, frame=True,
     # quantize into steps: 0 = lightest (the base) ... L-1 = darkest.
     # R133g: NEAREST level (not floor) - a clean 3-tone image keeps its
     # middle tone even with the contrast boost on.
-    LV = [[min(L - 1, int(grid[r][c] * L + 0.5)) for c in range(cols)]
-          for r in range(rows)]
+    _adaptive_stamp = bool(stamp and stamp_algorithm == 'ADAPTIVE')
+    if _adaptive_stamp:
+        import r2_imaging as _rim
+        _min_cells = _rim.physical_area_cells(stamp_speckle_area, wid, wid)
+        _mask = _rim.min_feature(_rim.adaptive_ink_mask(_rim.median3(grid)), _min_cells)
+        _mask = _rim.grow_ink(_mask, stamp_grow_mm, wid, wid)
+        notes.append('stamp cleanup: minimum %d cells, grow %.2f mm each side (clipped to image)' % (_min_cells, float(stamp_grow_mm)))
+        # Both levels are deliberate: all dark ink rises to a common height.
+        LV = [[(L - 1) if _mask[r][c] else 0 for c in range(cols)]
+              for r in range(rows)]
+        notes.append('stamp adaptive: binary relief, small components filtered by area (not width)')
+        _ink_cells = sum(sum(row) for row in _mask)
+        if _ink_cells == 0:
+            notes.append('stamp adaptive: no raised motif detected - inspect preview')
+        elif _ink_cells == rows * cols:
+            notes.append('stamp adaptive: entire image becomes raised - inspect preview')
+        if contour == 0:
+            contour = 3
+            notes.append('stamp adaptive: true cell contours and filled ink regions')
+    else:
+        LV = [[min(L - 1, _tone_level(grid[r][c], L)) for c in range(cols)]
+              for r in range(rows)]
 
     # R149 field report: with some images the linear 1/L cuts leave every
     # darker step EMPTY - the file is a base plate + frame, no picture.
@@ -14756,7 +16692,7 @@ def _make_litho_flat(src, height_mm=100.0, layer_h=0.12, levels=0, frame=True,
         return cc
     _cnt149 = _cnt149f()
     _vals149 = None
-    if L > 1 and any(_cnt149[k] == 0 for k in range(1, L)):
+    if not _adaptive_stamp and L > 1 and any(_cnt149[k] == 0 for k in range(1, L)):
         _vals149 = sorted(grid[_r][_c] for _r in range(rows)
                           for _c in range(cols))
         if len(set(_vals149)) < L:
@@ -15247,6 +17183,7 @@ def _make_litho_flat(src, height_mm=100.0, layer_h=0.12, levels=0, frame=True,
             'contrast': bool(contrast), 'tower': tower is not None,
             'mirror_x': mirror_x, 'mirror_y': mirror_y, 'contour': contour,
             'stamp': stamp, 'stamp_base': round(stamp_base, 1),
+            'stamp_algorithm': stamp_algorithm if stamp else None,
             'stamp_tol': round(stamp_tol, 2), 'handle': handle,
             'handle_file': os.path.basename(out_handle) if out_handle
                            else None,
@@ -15263,87 +17200,27 @@ def _make_litho_flat(src, height_mm=100.0, layer_h=0.12, levels=0, frame=True,
 # image browser the lithophane already feeds (Tools > Stencil).
 # =====================================================================================
 
-def _stencil_bridges267(mask, bw):
-    """R267: connect every plate ISLAND to the frame with thin bridges.
-
-    A plate island (material surrounded by cutouts, e.g. the center of an
-    'O') would float off the bed. Bridges are horizontal strips of plate,
-    bw cells tall (= 3x nozzle), running from the island outward LEFT and
-    RIGHT until they hit plate material (the walk stops at the first plate
-    run; if none exists the strip runs to the grid edge = the frame ring,
-    which is always plate). Iterated until one connected component remains
-    (an island chained to another island only gets linked on the next
-    pass). Returns (bridge_count, connected).
-    """
-    R = len(mask)
-    C = len(mask[0]) if R else 0
-    if not R or not C:
+def _stencil_bridges267(mask, bw, allowed=None):
+    """Join spray stencil material without filling registration holes."""
+    from r2_stencil_connect import connect
+    if not mask or not mask[0]:
         return 0, True
-    bridges = 0
-    for _ in range(80):
-        # flood the frame-connected mainland from the grid corner
-        comp = [[False] * C for _ in range(R)]
-        stk = []
-        if mask[0][0]:
-            stk.append((0, 0))
-            comp[0][0] = True
-        while stk:
-            x, y = stk.pop()
-            for nx, ny in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1),
-                           (x + 1, y + 1), (x - 1, y - 1),
-                           (x + 1, y - 1), (x - 1, y + 1)):
-                if 0 <= nx < C and 0 <= ny < R \
-                        and mask[ny][nx] and not comp[ny][nx]:
-                    comp[ny][nx] = True
-                    stk.append((nx, ny))
-        # first island (scan order), its centroid row + x extent
-        isl = None
-        for y in range(R):
-            for x in range(C):
-                if mask[y][x] and not comp[y][x]:
-                    isl = (x, y)
-                    break
-            if isl:
-                break
-        if isl is None:
-            return bridges, True
-        xs = []
-        ys = []
-        seen = [[False] * C for _ in range(R)]
-        stk = [isl]
-        seen[isl[1]][isl[0]] = True
-        while stk:
-            x, y = stk.pop()
-            xs.append(x)
-            ys.append(y)
-            for nx, ny in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1),
-                           (x + 1, y + 1), (x - 1, y - 1),
-                           (x + 1, y - 1), (x - 1, y + 1)):
-                if 0 <= nx < C and 0 <= ny < R \
-                        and mask[ny][nx] and not seen[ny][nx] \
-                        and not comp[ny][nx]:
-                    seen[ny][nx] = True
-                    stk.append((nx, ny))
-        cy = sum(ys) // len(ys)
-        r0 = max(0, cy - bw // 2)
-        r1 = min(R - 1, r0 + bw - 1)
-        x0 = min(xs)
-        while x0 > 0 and not mask[cy][x0 - 1]:
-            x0 -= 1
-        x1 = max(xs)
-        while x1 < C - 1 and not mask[cy][x1 + 1]:
-            x1 += 1
-        for rr in range(r0, r1 + 1):
-            for cc in range(x0, x1 + 1):
-                mask[rr][cc] = True
-        bridges += 1
-    return bridges, False
+    if allowed is None:
+        allowed = [[True] * len(mask[0]) for _ in mask]
+    return connect(mask, allowed, (0, 0), bw, tick=_job_tick)
+
+
+def _collage_connect(mask, allowed, seed, width, limit=None):
+    """Join round-layer material through the disk, avoiding register holes."""
+    from r2_stencil_connect import connect
+    return connect(mask, allowed, seed, width, tick=_job_tick, limit=limit)
 
 
 def make_stencil(src, steps=3, size_mm=100.0, layer_h=0.2, thick=0.8,
                  frame_w=8.0, hole_d=4.2, negative=False, brim_loops=4,
                  material='PLA', bed=None, bed_margin=6.0, nozzle=0.4,
-                 out_dir='.', version=1):
+                 out_dir='.', version=1, source_revision=None, algorithm='LINEAR',
+                 mode='SPRAY', speckle_area_mm2=0.0, _collage_staged=False, plan_only=False, plate_index=None):
     """R267 (J9): image -> SPRAY STENCILS, one flat plate per tone band.
 
     The image is contrast-stretched, quantized into `steps` tone bands
@@ -15352,19 +17229,65 @@ def make_stencil(src, steps=3, size_mm=100.0, layer_h=0.2, thick=0.8,
     frame with 4 registration holes (same bed position in every file - the
     layers align on pins). Floating plate pieces (islands) get bridges
     3x nozzle wide before the gcode is written (measured, not assumed -
-    see r267_stencil_check). negative=1 adds one extra plate where the
-    MOTIF stands and the background (band 0) sprays through - the classic
-    two-color companion. Output like every generator: G-code directly,
+    see r267_stencil_check). negative=1 reverses the cut/solid polarity
+    of every requested tone plate without creating an additional plate.
+    Output like every generator: G-code directly,
     thin plate, no slicer.
     Returns (first_path, info) with info['files'] = all stencil paths.
     """
-    single_stencil = int(steps or 3) == 1
+    mode = str(mode or 'SPRAY').upper()
+    if mode not in ('SPRAY', 'COLLAGE'):
+        raise ValueError('stencil mode must be SPRAY or COLLAGE')
+    current_revision = _image_revision(src)
+    if source_revision is not None and current_revision != tuple(source_revision):
+        raise ValueError('image changed since request - select it again')
+    source_revision = current_revision
+    if not _collage_staged and not plan_only:
+        # Build all layers privately and publish with one collision generation.
+        # Each link is atomic; the complete set is not power-loss atomic.
+        import tempfile
+        from r2_output_group import publish_group
+        from r2_output_names import b_suffix
+        with tempfile.TemporaryDirectory(prefix='.r2stencil-', dir=out_dir) as tmp:
+            _, info = make_stencil(src, steps=steps, size_mm=size_mm, layer_h=layer_h,
+                thick=thick, frame_w=frame_w, hole_d=hole_d, negative=negative,
+                brim_loops=brim_loops, material=material, bed=bed, bed_margin=bed_margin,
+                nozzle=nozzle, out_dir=tmp, version=version, source_revision=source_revision,
+                algorithm=algorithm, mode=mode, speckle_area_mm2=speckle_area_mm2,
+                _collage_staged=True, plate_index=plate_index)
+            names = info['files']
+            if (not names or len(set(names)) != len(names) or
+                    any(not isinstance(name, str) or os.path.basename(name) != name for name in names)):
+                raise ValueError('stencil returned invalid output names')
+            staged = [os.path.join(tmp, name) for name in names]
+            _finalize_before_ready(staged)
+            for path in staged:
+                with open(path, 'rb') as stream:
+                    import stat
+                    if not stat.S_ISREG(os.fstat(stream.fileno()).st_mode):
+                        raise ValueError('stencil output is not a regular file')
+                    os.fsync(stream.fileno())
+            if _image_revision(src) != source_revision:
+                raise ValueError('image changed during generation - select it again')
+            directory = os.path.abspath(os.fspath(out_dir))
+            published = publish_group([(path, os.path.join(directory, name))
+                                       for path, name in zip(staged, names)],
+                collision=lambda path: os.path.join(directory, b_suffix(os.path.basename(path))),
+                tick=_job_tick, coherent=True)
+        info['files'] = [os.path.basename(path) for path in published]
+        info['file'] = info['files'][0]
+        return published[0], info
+    single_stencil = mode == 'SPRAY' and int(steps or 3) == 1
     S = max(2, min(int(steps or 3), 4))
     size_mm = max(40.0, min(float(size_mm or 100.0), 220.0))
     layer_h = max(0.08, min(float(layer_h or 0.2), 0.24))
     thick = max(0.4, min(float(thick or 0.8), 2.0))
     frame_w = max(5.0, min(float(frame_w or 8.0), 14.0))
     hole_d = max(3.0, min(float(hole_d or 4.2), 6.0))
+    speckle_area_mm2 = float(speckle_area_mm2 or 0.0)
+    if not math.isfinite(speckle_area_mm2):
+        raise ValueError('speckle area must be finite')
+    speckle_area_mm2 = max(0.0, min(speckle_area_mm2, 36.0))
     brim_loops = max(_brim_min_loops(max(.4, nozzle*1.08)), min(int(brim_loops or 0), 10))
     negative = 1 if str(negative).strip().lower() in ('1', 'true', 'on', 'yes') else 0
     if bed is None:
@@ -15375,8 +17298,7 @@ def make_stencil(src, steps=3, size_mm=100.0, layer_h=0.2, thick=0.8,
         raise ValueError('stencil source must be .png/.jpg/.jpeg (got %r)' % ext)
     if not os.path.isfile(src):
         raise ValueError('image not found: %s' % src)
-    with open(src, 'rb') as f:
-        data = f.read()
+    data = _read_image_bytes(src, expected_revision=source_revision)
     w, h, lum = _img_luma(data, kind, max_dim=768)
 
     wid = max(0.4, nozzle * 1.08)
@@ -15392,8 +17314,19 @@ def make_stencil(src, steps=3, size_mm=100.0, layer_h=0.2, thick=0.8,
     ux1, uy1 = bx1 - bed_margin, by1 - bed_margin
     FR = max(3, int(round(frame_w / wid)))
     notes = []
-    _sc267 = min(1.0, (ux1 - ux0 - 2 * frame_w) / (cols * wid),
-                 (uy1 - uy0 - 2 * frame_w) / (rows * wid))
+    if mode == 'COLLAGE':
+        # A complete rectangle fits inside the circular image window: scale by
+        # its diagonal, never silently crop a portrait or landscape image.
+        FR = max(FR, int(math.ceil((hole_d + 4 * wid) / wid)))
+        reserve = _brim_gap(wid) + max(0, brim_loops - 1) * wid + wid
+        available = min(ux1 - ux0, uy1 - uy0) - 2 * reserve - 2 * FR * wid - 2 * wid
+        _diagonal = math.hypot(cols, rows) * wid
+        _sc267 = min(1.0, available / _diagonal)
+        if _sc267 <= 0:
+            raise ValueError('bed too small for round collage, registration and brim')
+    else:
+        _sc267 = min(1.0, (ux1 - ux0 - 2 * frame_w) / (cols * wid),
+                     (uy1 - uy0 - 2 * frame_w) / (rows * wid))
     if _sc267 < 0.999:
         cols = max(8, int(cols * _sc267))
         rows = max(8, int(rows * _sc267))
@@ -15403,14 +17336,24 @@ def make_stencil(src, steps=3, size_mm=100.0, layer_h=0.2, thick=0.8,
     height_real = rows * wid
     W = width_real + 2 * frame_w
     H = height_real + 2 * frame_w
+    if mode == 'COLLAGE':
+        # Make the full image rectangle fit within a circular window, retaining
+        # its aspect ratio. Outside the picture the background is tone zero.
+        _side = int(math.ceil(math.hypot(cols, rows))) + 2
+        W = H = (_side + 2 * FR) * wid
+        if W + 2 * reserve > min(ux1 - ux0, uy1 - uy0) + 1e-7:
+            raise ValueError('round collage plus brim does not fit the bed')
+        notes.append('round collage: entire aspect-ratio image fitted without cropping')
+        if negative:
+            notes.append('negative setting applies to spray stencils only')
 
     # image pipeline exactly like the litho FLAT mode: percentile stretch,
     # blur, contrast boost, NO mirror (top view reads straight), top at
     # the back of the bed
     grid, rep = _litho_grid(lum, w, h, cols, rows, gamma=1.0, levels=0,
-                            mirror=False)
+                            mirror=False, edge_aware=True)
     grid = grid[::-1]
-    grid = _img_boost128(grid, 1.35)
+    grid = _img_boost128(grid, 1.10)
     rep += ' + contrast boost'
 
     # quantize into S tone bands (0 = lightest = background). R267 rules:
@@ -15431,75 +17374,153 @@ def make_stencil(src, steps=3, size_mm=100.0, layer_h=0.2, thick=0.8,
         return cc
 
     def _lin267(n):
-        return [[min(n - 1, int(grid[r][c] * n + 0.5))
+        return [[min(n - 1, _tone_level(grid[r][c], n))
                  for c in range(cols)] for r in range(rows)]
 
     def _recut267(n):
-        cut = []
-        for _k in range(1, n):
-            _pos = min(len(_vals267) - 1,
-                       max(0, int(round(_k * len(_vals267) / float(n)))))
-            cut.append(_vals267[_pos])
-
-        def _lvl(v):
-            for _k, _cv in enumerate(cut):
-                if v < _cv:
-                    return _k
-            return len(cut)
-        return [[max(0, min(n - 1, _lvl(grid[r][c])))
-                 for c in range(cols)] for r in range(rows)]
+        # Minimum-error 1-D tonal clustering on a bounded histogram. Unlike
+        # percentile cuts this can preserve a small but printable accent
+        # when a flat background occupies most of the image. Equal tones
+        # never get split into arbitrary spatial speckles.
+        hist = [0] * 256
+        for v in _vals267:
+            hist[min(255, max(0, int(v * 255 + 0.5)))] += 1
+        counts, sums, squares = [0], [0], [0]
+        for i, count in enumerate(hist):
+            counts.append(counts[-1] + count)
+            sums.append(sums[-1] + i * count)
+            squares.append(squares[-1] + i * i * count)
+        minimum = max(1, int(math.ceil(rows * cols * 0.02)))
+        previous = [float('inf')] * 257
+        previous[0] = 0.0
+        cuts = []
+        for _ in range(n):
+            current = [float('inf')] * 257
+            back = [-1] * 257
+            for end in range(1, 257):
+                for start in range(end):
+                    cnt = counts[end] - counts[start]
+                    if cnt < minimum or not math.isfinite(previous[start]):
+                        continue
+                    sm = sums[end] - sums[start]
+                    cost = previous[start] + squares[end] - squares[start] - sm * sm / cnt
+                    if cost < current[end]:
+                        current[end], back[end] = cost, start
+            cuts.append(back)
+            previous = current
+        if not math.isfinite(previous[256]):
+            return None
+        bounds = []
+        end = 256
+        for k in range(n - 1, 0, -1):
+            end = cuts[k][end]
+            bounds.append(end)
+        bounds.reverse()
+        return [[sum(int(v * 255 + 0.5) >= boundary for boundary in bounds)
+                 for v in row] for row in grid]
 
     def _thin267(cc):
         return any(k < rows * cols * 0.02 for k in cc)
 
-    LV = _lin267(S)
+    algorithm = str(algorithm or 'LINEAR').upper()
+    if algorithm not in ('LINEAR', 'KMEANS', 'ADAPTIVE'):
+        raise ValueError('stencil algorithm must be LINEAR, KMEANS or ADAPTIVE')
+    def _select267(n):
+        if algorithm == 'LINEAR':
+            return _lin267(n)
+        import r2_imaging as _rim
+        return _rim.quantize(grid, n, method=algorithm)[0]
+
+    LV = _select267(S)
     _cnt267 = _cnt267f(LV, S)
-    if _thin267(_cnt267) and len(set(_vals267)) >= S:
+    if algorithm == 'LINEAR' and _thin267(_cnt267) and len(set(_vals267)) >= S:
         _lv2 = _recut267(S)
-        _cc2 = _cnt267f(_lv2, S)
-        if not _thin267(_cc2):
+        _cc2 = _cnt267f(_lv2, S) if _lv2 is not None else [0] * S
+        if _lv2 is not None and not _thin267(_cc2):
             LV, _cnt267 = _lv2, _cc2
-            notes.append('tone bands recut at pixel percentiles (linear '
+            notes.append('tone bands recut by weighted tonal clusters (linear '
                          'cuts left a band under 2%)')
     while S > 2 and _thin267(_cnt267):
         S -= 1
-        LV = _lin267(S)
+        LV = _select267(S)
         _cnt267 = _cnt267f(LV, S)
-        if _thin267(_cnt267) and len(set(_vals267)) >= S:
+        if algorithm == 'LINEAR' and _thin267(_cnt267) and len(set(_vals267)) >= S:
             _lv2 = _recut267(S)
-            _cc2 = _cnt267f(_lv2, S)
-            if not _thin267(_cc2):
+            _cc2 = _cnt267f(_lv2, S) if _lv2 is not None else [0] * S
+            if _lv2 is not None and not _thin267(_cc2):
                 LV, _cnt267 = _lv2, _cc2
         notes.append('steps reduced to %d - the image cannot fill more '
                      'healthy tone bands (a band under 2%% of the area '
                      'is not worth its own plate)' % S)
+    notes.append('tone algorithm: ' + algorithm)
+    if speckle_area_mm2:
+        notes.append('image component area filter: %.2f mm2; small detail may disappear, not a minimum-width guarantee' % speckle_area_mm2)
     notes.append('tone band cells: ' + ', '.join(
         'band %d=%d' % (k, _cnt267[k]) for k in range(S)))
 
     # the full plate grid: frame ring + window; registration holes sit in
     # the four frame corners (identical cells in EVERY file = pin registry)
-    GR = rows + 2 * FR
-    GC = cols + 2 * FR
+    GR = (_side if mode == 'COLLAGE' else rows) + 2 * FR
+    GC = (_side if mode == 'COLLAGE' else cols) + 2 * FR
     _hr267 = (hole_d / 2.0) / wid
-    _hc267 = (FR / 2.0, FR / 2.0, GC - FR / 2.0, GR - FR / 2.0)
-    _holes267 = ((_hc267[0], _hc267[1]), (_hc267[2], _hc267[1]),
-                 (_hc267[0], _hc267[3]), (_hc267[2], _hc267[3]))
+    if mode == 'COLLAGE':
+        _cr = GC / 2.0
+        _reg_radius = (_side + FR) / 2.0
+        _holes267 = ((_cr - _reg_radius, _cr), (_cr + _reg_radius, _cr),
+                     (_cr, _cr - _reg_radius), (_cr, _cr + _reg_radius))
+        # Cell-centred round plate; register holes remain forbidden to bridges.
+        _allowed267 = [[(c + .5 - _cr)**2 + (r + .5 - _cr)**2 <= _cr**2 and
+                         all((c + .5 - hx)**2 + (r + .5 - hy)**2 > _hr267**2
+                             for hx, hy in _holes267)
+                        for c in range(GC)] for r in range(GR)]
+        _image_x = FR + (_side - cols) // 2
+        _image_y = FR + (_side - rows) // 2
+    else:
+        _hc267 = (FR / 2.0, FR / 2.0, GC - FR / 2.0, GR - FR / 2.0)
+        _holes267 = ((_hc267[0], _hc267[1]), (_hc267[2], _hc267[1]),
+                     (_hc267[0], _hc267[3]), (_hc267[2], _hc267[3]))
+        _allowed267 = [[all((c-hx)**2 + (r-hy)**2 > _hr267**2
+                            for hx, hy in _holes267)
+                        for c in range(GC)] for r in range(GR)]
     bw = max(2, int(round(3.0 * nozzle / wid)))
     notes.append('bridges: %dx nozzle = %.1fmm (%d cells), registration '
-                 'holes %d x D%.1fmm in the frame corners'
-                 % (3, 3.0 * nozzle, bw, 4, hole_d))
+                 'holes %d x D%.1fmm in the %s'
+                 % (3, 3.0 * nozzle, bw, 4, hole_d,
+                    'round rim' if mode == 'COLLAGE' else 'frame corners'))
+    if mode == 'COLLAGE':
+        notes.append('manual stacking: base first then darker layers, align four holes on separate pins')
+        notes.append('carrier and joining webs remain visible, colors and pin fit require physical tests')
 
     def _plate267(band):
-        """plate mask for one stencil: frame + all window cells whose tone
-        is NOT `band` (band=-1: the negative - plate = motif = bands 1..)"""
+        """Spray cutout or a round, cumulative printed collage layer."""
+        # Optional *area* filtering applies only to image components, never
+        # to registration holes or the carrier. It does not prove wall width.
+        motif = [[(LV[r][c] >= band if mode == 'COLLAGE' else
+                    ((LV[r][c] != band) if negative else (LV[r][c] == band)))
+                  for c in range(cols)] for r in range(rows)]
+        if speckle_area_mm2 > 0 and not (mode == 'COLLAGE' and band == 0):
+            from r2_imaging import min_feature
+            motif = min_feature(motif, max(1, int(math.ceil(speckle_area_mm2 / (wid * wid)))))
+        if mode == 'COLLAGE':
+            inner_radius = _side / 2.0
+            m = [[False] * GC for _ in range(GR)]
+            for r in range(GR):
+                for c in range(GC):
+                    if not _allowed267[r][c]:
+                        continue
+                    radial = math.hypot(c + .5 - _cr, r + .5 - _cr)
+                    # Continuous rim and base disk; upper layers contain only
+                    # increasingly dark areas plus the connecting rim.
+                    if radial >= inner_radius or band == 0:
+                        m[r][c] = True
+                    elif (_image_y <= r < _image_y + rows and
+                          _image_x <= c < _image_x + cols):
+                        m[r][c] = motif[r - _image_y][c - _image_x]
+            return m
         m = [[True] * GC for _ in range(GR)]
         for r in range(rows):
             for c in range(cols):
-                if band < 0:
-                    cut = LV[r][c] == 0
-                else:
-                    cut = LV[r][c] == band
-                if cut:
+                if motif[r][c]:
                     m[FR + r][FR + c] = False
         for (hx, hy) in _holes267:
             r0 = max(0, int(math.floor(hy - _hr267)))
@@ -15551,147 +17572,386 @@ def make_stencil(src, steps=3, size_mm=100.0, layer_h=0.2, thick=0.8,
     files = []
     masks = []
     bridges_all = []
-    jobs = ([(1, 'SchabloneMotiv')] if single_stencil else
-            [(k, 'Schablone%d' % (k + 1)) for k in range(S)])
-    if negative:
-        jobs.append((-1, 'SchabloneNeg'))
-
+    jobs = ([(k, 'Collage%d' % (k + 1)) for k in range(S)] if mode == 'COLLAGE' else
+            ([(1, 'SchabloneMotiv')] if single_stencil else
+             [(k, 'Schablone%d' % (k + 1)) for k in range(S)]))
+    if plan_only:
+        if _image_revision(src) != source_revision:
+            raise ValueError('image changed during planning - select it again')
+        return None, {'plate_count': len(jobs), 'bands': _cnt267, 'steps': S}
+    if plate_index is not None:
+        if not isinstance(plate_index,int) or not 0 <= plate_index < len(jobs):
+            raise ValueError('planned stencil plate no longer exists')
+        jobs = [jobs[plate_index]]
     for (band, label) in jobs:
         mask = _plate267(band)
-        nbr, ok = _stencil_bridges267(mask, bw)
+        if mode == 'COLLAGE':
+            # Start on an actual rim cell away from the four register holes.
+            seed = next(((_r, _c) for _r in range(GR) for _c in range(GC)
+                         if mask[_r][_c] and math.hypot(_c+.5-_cr, _r+.5-_cr) >= _side/2.0), None)
+            if seed is None:
+                raise ValueError('round collage has no carrier rim')
+            nbr, ok = _collage_connect(mask, _allowed267, seed, bw)
+        else:
+            nbr, ok = _stencil_bridges267(mask, bw, _allowed267)
         bridges_all.append(nbr)
         if not ok:
-            notes.append('%s: bridge fallback - an island stayed separate'
-                         ' after 80 bridges' % label)
+            if mode == 'COLLAGE':
+                raise ValueError('%s: could not connect all islands to the carrier' % label)
+            raise ValueError('%s: could not connect all stencil islands while preserving registration holes' % label)
         masks.append((label, mask))
-        fname = 'V%02d_%s_%s.gcode' % (
-            _next_gen_version(out_dir), label, stem)
-        fname = _dedupe_gen_fname(out_dir, fname)
-        out = os.path.join(out_dir, fname)
+        from r2_output_names import component, Output
+        marker = ('Collage%d' % (band + 1) if mode == 'COLLAGE' else
+                  ('Stencil' if single_stencil else 'Stencil%d' % (band + 1)))
+        fname = '%s-%s.gcode' % (_image_output_stem(stem), marker)
+        publisher = Output(out_dir, fname)
         contours = _cell_contours(mask, x0, y0, wid)
         blocks = _blocks267(mask)
-        with open(out, 'w') as f:
-            sk = _Sink(f)
-            a = sk.append
-            a('; R267-STENCIL generated spray stencil - print it like any'
-              ' other file')
-            a(TAG)
-            a('; source %s (%dx%d px) -> %dx%d cells, band %s of %d,'
-              ' plate %.1f x %.1fmm, %d layers @%.2gmm = %.1fmm thick'
-              % (os.path.basename(src), w, h, cols, rows,
-                 band + 1 if band >= 0 else 'NEGATIVE', S,
-                 W, H, n_layers, layer_h, n_layers * layer_h))
-            a('; %s' % rep)
-            a('; plate = frame %.1fmm + material; cutouts = tone band %s;'
-              ' bridges %d x %.1fmm (3x nozzle) keep islands on the plate'
-              % (frame_w, 'ALL' if band < 0 else str(band + 1), nbr,
-                 3.0 * nozzle))
-            a('; registration: 4 holes D%.1fmm at the SAME bed position in'
-              ' every stencil - stack the plates on pins and spray in'
-              ' order: lightest first, darkest last (each darker layer'
-              ' sprays THROUGH its own stencil on top of the previous)'
-              % hole_d)
-            a('; %s' % ('NEGATIVE: the motif stands, the background sprays'
-                        ' through - the two-color companion'
-                        if band < 0 else
-                        'band %d of %d: cutout = this tone only'
-                        % (band + 1, S)))
-            for _n267 in notes:
-                a('; note: %s' % _n267)
-            a('; filament_type = %s' % material)
-            a('; layer_height = %.2g' % layer_h)
-            a('; nozzle_diameter = %.1f' % nozzle)
-            a('; line_width = %.2g' % wid)
-            a('; inner_wall_speed = 18')
-            a('; initial_layer_speed = 10')
-            a('; travel_speed = 120')
-            types = ['WALL-OUTER', 'SURFACE-BOTTOM', 'INFILL-SOLID',
-                     'SURFACE-TOP']
-            if brim_loops:
-                types.insert(0, 'BRIM')
-            a('_FILE_INFO MATERIAL=%s LAYER_HEIGHT=%.2g TOTAL_LAYERS=%d '
-              'LINE_WIDTH=%.2g LINE_WIDTH_FIRST=%.2g LINE_WIDTH_WALL=%.2g '
-              'FLOW_RATIO=1 NOZZLE=%.1f WALL_LOOPS=2 SPEED_INNER=18 '
-              'SPEED_FIRST=10 SPEED_TRAVEL=120 TYPES=%s BY_OBJECT=0'
-              % (material, layer_h, n_layers, wid, layer_h, wid, nozzle,
-                 ','.join(types)))
-            fpoly = ('[[%.1f,%.1f],[%.1f,%.1f],[%.1f,%.1f],[%.1f,%.1f]]'
-                     % (x0, y0, x0 + W, y0, x0 + W, y0 + H, x0, y0 + H))
-            a('EXCLUDE_OBJECT_DEFINE NAME=SCHABLONE CENTER=%.1f,%.1f '
-              'POLYGON=%s' % (cx, cy, fpoly))
-            a('PRINT_START MATERIAL=%s LAYER_HEIGHT=%.2g TOTAL_LAYERS=%d'
-              ' OUTER_WALL_SPEED=18' % (material, layer_h, n_layers))
-            a('G90')
-            a('M83')
-            a('M107   ; R267-STENCIL: first layer = fan off')
-            pen = _Pen(sk, jump_d=6.0)
-            outer_c = _rect_loop(x0, y0, x0 + W, y0 + H)
-            for li in range(1, n_layers + 1):
-                _job_tick()
-                z = round(li * layer_h, 3)
-                a(';LAYER_CHANGE')
-                a(';Z:%.3f' % z)
-                a('LAYER_MARK')
-                pen.set_z(z)
-                if li == 2:
-                    a('M106 S178   ; R267-STENCIL: part fan from layer 2')
-                a('EXCLUDE_OBJECT_START NAME=SCHABLONE')
-                if li == 1 and brim_loops:
-                    a(_apply_type_lines('BRIM'))
-                    for _b267 in range(brim_loops - 1, -1, -1):
-                        off = _brim_gap(wid) + _b267 * wid
-                        _emit_loop(pen, _poly_offset(outer_c, off),
-                                   e_wall, 900)
-                a(_apply_type_lines('WALL-OUTER'))
-                for _lp267 in contours:
-                    _emit_loop(pen, _lp267, e_wall,
-                               900 if li == 1 else 1800)
-                _ty267 = ('SURFACE-BOTTOM' if li == 1 else
-                          'SURFACE-TOP' if li == n_layers else 'INFILL-SOLID')
-                a(';TYPE:%s' % {'SURFACE-BOTTOM': 'Bottom surface',
-                                'SURFACE-TOP': 'Top surface',
-                                'INFILL-SOLID': 'Internal solid infill',
-                                }[_ty267])
-                a('APPLY_TYPE TYPE=%s' % _ty267)
-                # Fill the actual boolean material mask, not diagonal hatches
-                # of zero-height one-row rectangles. NEVER extrude connectors
-                # across cutouts (the generic serpentine helper may bridge gaps).
-                for r, row in enumerate(mask):
-                    for c_a, c_b in _runs267(row):
-                        yy = y0 + (r + .5) * wid
-                        left, right = x0 + (c_a + .5)*wid, x0 + (c_b + .5)*wid
-                        if c_a == c_b:
-                            p, q = (left, yy-wid*.25), (left, yy+wid*.25)
-                        else:
-                            p, q = (left, yy), (right, yy)
-                            if r % 2: p, q = q, p
-                        pen.travel(*p)
-                        pen.extrude(q[0], q[1], math.dist(p,q)*e_wall,
-                                    1200 if li == 1 else 2400)
-                a('EXCLUDE_OBJECT_END NAME=SCHABLONE')
-            a('M107')
-            a('PRINT_END')
-            sk.flush()
-        _gen_normalize_speeds(out)
-        files.append(fname)
+        with publisher as _publisher:
+            with open(_publisher.path, 'w') as f:
+                sk = _Sink(f)
+                a = sk.append
+                a('; R2-COLLAGE round stacked color layer - manual assembly' if mode == 'COLLAGE' else
+                  '; R267-STENCIL generated spray stencil - print it like any other file')
+                a(TAG)
+                a('; source %s (%dx%d px) -> %dx%d cells, band %s of %d,'
+                  ' plate %.1f x %.1fmm, %d layers @%.2gmm = %.1fmm thick'
+                  % (os.path.basename(src), w, h, cols, rows,
+                     band + 1 if band >= 0 else 'NEGATIVE', S,
+                     W, H, n_layers, layer_h, n_layers * layer_h))
+                a('; %s' % rep)
+                if mode == 'COLLAGE':
+                    a('; round layer %d/%d: base then cumulative dark regions; printed separately' % (band + 1, S))
+                    a('; four identical holes in the carrier rim; align on separate pins')
+                    a('; visible connecting webs remain part of the artwork; review and fit-test')
+                else:
+                    a('; plate = frame %.1fmm + material; cutouts = tone band %s;'
+                      ' bridges %d x %.1fmm (3x nozzle) keep islands on the plate'
+                      % (frame_w, 'ALL' if band < 0 else str(band + 1), nbr,
+                         3.0 * nozzle))
+                    a('; registration: 4 holes D%.1fmm at the SAME bed position in'
+                      ' every stencil - stack the plates on pins and spray in'
+                      ' order: lightest first, darkest last (each darker layer'
+                      ' sprays THROUGH its own stencil on top of the previous)'
+                      % hole_d)
+                    a('; %s' % ('NEGATIVE: cutouts and material swapped for band %d of %d'
+                                % (band + 1, S) if negative else
+                                'band %d of %d: cutout = this tone only'
+                                % (band + 1, S)))
+                for _n267 in notes:
+                    a('; note: %s' % _n267)
+                a('; filament_type = %s' % material)
+                a('; layer_height = %.2g' % layer_h)
+                a('; nozzle_diameter = %.1f' % nozzle)
+                a('; line_width = %.2g' % wid)
+                a('; inner_wall_speed = 18')
+                a('; initial_layer_speed = 10')
+                a('; travel_speed = 120')
+                types = ['WALL-OUTER', 'SURFACE-BOTTOM', 'INFILL-SOLID',
+                         'SURFACE-TOP']
+                if brim_loops:
+                    types.insert(0, 'BRIM')
+                a('_FILE_INFO MATERIAL=%s LAYER_HEIGHT=%.2g TOTAL_LAYERS=%d '
+                  'LINE_WIDTH=%.2g LINE_WIDTH_FIRST=%.2g LINE_WIDTH_WALL=%.2g '
+                  'FLOW_RATIO=1 NOZZLE=%.1f WALL_LOOPS=2 SPEED_INNER=18 '
+                  'SPEED_FIRST=10 SPEED_TRAVEL=120 TYPES=%s BY_OBJECT=0'
+                  % (material, layer_h, n_layers, wid, layer_h, wid, nozzle,
+                     ','.join(types)))
+                fpoly = ('[[%.1f,%.1f],[%.1f,%.1f],[%.1f,%.1f],[%.1f,%.1f]]'
+                         % (x0, y0, x0 + W, y0, x0 + W, y0 + H, x0, y0 + H))
+                a('EXCLUDE_OBJECT_DEFINE NAME=SCHABLONE CENTER=%.1f,%.1f '
+                  'POLYGON=%s' % (cx, cy, fpoly))
+                a('PRINT_START MATERIAL=%s LAYER_HEIGHT=%.2g TOTAL_LAYERS=%d'
+                  ' OUTER_WALL_SPEED=18' % (material, layer_h, n_layers))
+                a('G90')
+                a('M83')
+                a('M107   ; R267-STENCIL: first layer = fan off')
+                pen = _Pen(sk, jump_d=6.0)
+                outer_c = (_circle(cx, cy, W / 2.0, 96) if mode == 'COLLAGE'
+                           else _rect_loop(x0, y0, x0 + W, y0 + H))
+                for li in range(1, n_layers + 1):
+                    _job_tick()
+                    z = round(li * layer_h, 3)
+                    a(';LAYER_CHANGE')
+                    a(';Z:%.3f' % z)
+                    a('LAYER_MARK')
+                    pen.set_z(z)
+                    if li == 2:
+                        a('M106 S178   ; R267-STENCIL: part fan from layer 2')
+                    a('EXCLUDE_OBJECT_START NAME=SCHABLONE')
+                    if li == 1 and brim_loops:
+                        a(_apply_type_lines('BRIM'))
+                        for _b267 in range(brim_loops - 1, -1, -1):
+                            off = _brim_gap(wid) + _b267 * wid
+                            _emit_loop(pen, _poly_offset(outer_c, off),
+                                       e_wall, 900)
+                    a(_apply_type_lines('WALL-OUTER'))
+                    for _lp267 in contours:
+                        _emit_loop(pen, _lp267, e_wall,
+                                   900 if li == 1 else 1800)
+                    _ty267 = ('SURFACE-BOTTOM' if li == 1 else
+                              'SURFACE-TOP' if li == n_layers else 'INFILL-SOLID')
+                    a(';TYPE:%s' % {'SURFACE-BOTTOM': 'Bottom surface',
+                                    'SURFACE-TOP': 'Top surface',
+                                    'INFILL-SOLID': 'Internal solid infill',
+                                    }[_ty267])
+                    a('APPLY_TYPE TYPE=%s' % _ty267)
+                    # Fill the actual boolean material mask, not diagonal hatches
+                    # of zero-height one-row rectangles. NEVER extrude connectors
+                    # across cutouts (the generic serpentine helper may bridge gaps).
+                    for r, row in enumerate(mask):
+                        for c_a, c_b in _runs267(row):
+                            yy = y0 + (r + .5) * wid
+                            left, right = x0 + (c_a + .5)*wid, x0 + (c_b + .5)*wid
+                            if c_a == c_b:
+                                p, q = (left, yy-wid*.25), (left, yy+wid*.25)
+                            else:
+                                p, q = (left, yy), (right, yy)
+                                if r % 2: p, q = q, p
+                            pen.travel(*p)
+                            pen.extrude(q[0], q[1], math.dist(p,q)*e_wall,
+                                        1200 if li == 1 else 2400)
+                    a('EXCLUDE_OBJECT_END NAME=SCHABLONE')
+                a('M107')
+                a('PRINT_END')
+                sk.flush()
+            _gen_normalize_speeds(_publisher.path)
+            out = _publisher.publish()
+        files.append(os.path.basename(out))
 
     info = {'file': files[0], 'files': list(files), 'source':
             os.path.basename(src), 'kind': 'stencil-set',
             'width': W, 'height': H, 'layers': n_layers, 'steps': 1 if single_stencil else S,
             'thickness': n_layers * layer_h, 'bridges': bridges_all,
-            'hole_d': hole_d, 'frame': frame_w, 'notes': notes,
+            'hole_d': hole_d, 'frame': (FR * wid if mode == 'COLLAGE' else frame_w), 'notes': notes,
             'masks': masks, 'bands': _cnt267, 'grid': (GR, GC),
-            'window': (FR, FR, cols, rows)}
+            'window': ((_image_x, _image_y, cols, rows) if mode == 'COLLAGE'
+                       else (FR, FR, cols, rows)),
+            'mode': mode, 'speckle_area_mm2': speckle_area_mm2, 'registration_cells': _holes267,
+            'negative': bool(negative) if mode == 'SPRAY' else False}
     return os.path.join(out_dir, files[0]), info
 
 
+def make_giftbox(width=30, depth=30, height=30, variant='BOX', layers=2,
+                 adhesion='OFF', ironing=False, speed=30.0, material='PLA',
+                 priority=('width','depth','height'), bed=None, bed_margin=6.0,
+                 nozzle=0.6, out_dir='.', tick=None, fold_width=0.0, clearance=0.5):
+    """Generate a thin, one-piece folding blank with slots and fold bands.
+
+    Closure/hinge/handle fit is experimental and depends on printed material.
+    The most recently edited dimension has highest fitting priority.
+    """
+    from r2_giftbox_plan import fit_dimensions, VARIANTS
+    from r2_giftbox_geometry import blank_mask
+    variant = str(variant).upper()
+    adhesion = str(adhesion).upper()
+    material = str(material or 'PLA').upper()
+    speed, nozzle = float(speed), float(nozzle)
+    fold_width, clearance = float(fold_width), float(clearance)
+    if not math.isfinite(fold_width) or not 0 <= fold_width <= 4 or not math.isfinite(clearance) or not 0 <= clearance <= 2:
+        raise ValueError('invalid giftbox fold width or clearance')
+    layers = int(layers)
+    if variant not in VARIANTS or adhesion not in ('OFF','BRIM','SKIRT'):
+        raise ValueError('unknown giftbox variant or adhesion')
+    if material not in ('PLA','PETG','ABS','ASA','TPU'):
+        raise ValueError('unsupported material')
+    if not math.isfinite(speed) or not 10 <= speed <= 100 or not math.isfinite(nozzle) or not .2 <= nozzle <= 1.2:
+        raise ValueError('invalid speed or nozzle')
+    if layers not in (1,2,3):
+        raise ValueError('giftbox layers must be 1..3')
+    if bed is None:
+        bed = (0,-3,220,217)
+    pitch=max(.2,nozzle)
+    reserve = max(4.0, 5.0*pitch) if adhesion != 'OFF' else 0.0
+    fit=fit_dimensions(width,depth,height,bed,variant=variant,margin=bed_margin+pitch,
+                       brim=reserve,priority=tuple(priority))
+    actual_fold = max(pitch, min(4.0, fold_width if fold_width else 2*pitch))
+    geo=blank_mask(fit['width'],fit['depth'],fit['height'],variant,pitch=pitch,
+                   fold_width=actual_fold, clearance=clearance, tick=tick)
+    mask=geo['mask'];folds=geo['folds']
+    if fit['rotated']:
+        mask=[list(row) for row in zip(*mask[::-1])]
+        folds=[list(row) for row in zip(*folds[::-1])]
+    rows,cols=len(mask),len(mask[0]);W,H=cols*pitch,rows*pitch
+    bx0,by0,bx1,by1=map(float,bed)
+    x0=(bx0+bx1-W)/2;y0=(by0+by1-H)/2
+    if x0-reserve-pitch < bx0+bed_margin or y0-reserve-pitch < by0+bed_margin or x0+W+reserve+pitch > bx1-bed_margin or y0+H+reserve+pitch > by1-bed_margin:
+        raise ValueError('gift blank exceeds bed reserve')
+    layer_h=min(.2,nozzle*.65);ew=layer_h*pitch/FIL_AREA
+    lines=[];a=lines.append
+    a('; R2 GIFTBOX - EXPERIMENTAL one-piece flat folding net; check fit and flexibility')
+    a('; Nominal assembled W%.1f D%.1f H%.1f mm, %s, layers %d; cutouts and thin fold bands'
+      % (fit['width'],fit['depth'],fit['height'],variant,layers))
+    a('; Fold band %.2f mm, slot clearance %.2f mm; one-layer hinges' % (actual_fold, clearance))
+    a('; Dimensions may be reduced to fit bed. Test closures with actual filament.')
+    types=['WALL-OUTER','SURFACE-BOTTOM','INFILL-SOLID','SURFACE-TOP']
+    if adhesion != 'OFF': types.insert(0,adhesion)
+    if ironing:types.append('IRONING')
+    a('_FILE_INFO MATERIAL=%s LAYER_HEIGHT=%.2f TOTAL_LAYERS=%d LINE_WIDTH=%.2f '
+      'FLOW_RATIO=1 NOZZLE=%.2f SPEED_INNER=%.1f SPEED_FIRST=%.1f SPEED_TRAVEL=120 TYPES=%s BY_OBJECT=0'
+      % (material,layer_h,layers,pitch,nozzle,speed,speed,','.join(types)))
+    a('EXCLUDE_OBJECT_DEFINE NAME=GIFTBOX CENTER=%.2f,%.2f POLYGON=[[%.2f,%.2f],[%.2f,%.2f],[%.2f,%.2f],[%.2f,%.2f]]'
+      % ((bx0+bx1)/2,(by0+by1)/2,x0,y0,x0+W,y0,x0+W,y0+H,x0,y0+H))
+    a('PRINT_START MATERIAL=%s LAYER_HEIGHT=%.2f TOTAL_LAYERS=%d OUTER_WALL_SPEED=%.1f'
+      % (material,layer_h,layers,speed))
+    a('G90');a('M83');a('M107')
+    pen=_Pen(lines,jump_d=6.0)
+    def runs(row):
+        start=None
+        for i,v in enumerate(row+[False]):
+            if v and start is None:start=i
+            elif not v and start is not None:
+                yield start,i-1;start=None
+    for li in range(1,layers+1):
+        if tick:tick()
+        z=round(li*layer_h,3);a(';LAYER_CHANGE');a(';Z:%.3f'%z);a('LAYER_MARK');pen.set_z(z)
+        a('EXCLUDE_OBJECT_START NAME=GIFTBOX')
+        current=mask if li==1 else [[mask[r][c] and not folds[r][c] for c in range(cols)] for r in range(rows)]
+        contours=_cell_contours(current,x0,y0,pitch)
+        if li == 1 and adhesion != 'OFF':
+            a(_apply_type_lines(adhesion))
+            if adhesion == 'SKIRT':
+                for distance in (4*pitch,3*pitch):
+                    _emit_loop(pen,_rect_loop(x0-distance,y0-distance,x0+W+distance,y0+H+distance),ew,speed*60)
+            else:
+                # Grow only outside the actual net, then trace its largest
+                # boundary. This avoids fragile offsets of concave corners and
+                # never draws a brim inside the locking or handle holes.
+                pad=4
+                grown=[[False]*(cols+2*pad) for _ in range(rows+2*pad)]
+                for rr in range(rows):
+                    grown[rr+pad][pad:pad+cols]=mask[rr][:]
+                rings=[]
+                for _ in range(3):
+                    if tick:tick()
+                    hh,ww=len(grown),len(grown[0])
+                    expanded=[[False]*ww for _ in range(hh)]
+                    for rr in range(hh):
+                        for cc in range(ww):
+                            expanded[rr][cc]=any(grown[yy][xx]
+                                for yy in range(max(0,rr-1),min(hh,rr+2))
+                                for xx in range(max(0,cc-1),min(ww,cc+2)))
+                    grown=expanded
+                    loops=_cell_contours(grown,x0-pad*pitch,y0-pad*pitch,pitch)
+                    if not loops:raise ValueError('giftbox brim has no perimeter')
+                    rings.append(max(loops,key=lambda loop:abs(sum(loop[i][0]*loop[(i+1)%len(loop)][1]-loop[(i+1)%len(loop)][0]*loop[i][1] for i in range(len(loop))))))
+                for loop in reversed(rings):_emit_loop(pen,loop,ew,speed*60)
+        a(_apply_type_lines('WALL-OUTER'))
+        for loop in contours:
+            if tick:tick()
+            _emit_loop(pen,loop,ew,speed*60)
+        feature='SURFACE-BOTTOM' if li==1 else ('SURFACE-TOP' if li==layers else 'INFILL-SOLID')
+        a(_apply_type_lines(feature))
+        for r,row in enumerate(current):
+            if tick and r%16==0:tick()
+            for left,right in runs(row):
+                yy=y0+(r+.5)*pitch
+                p=(x0+(left+.5)*pitch,yy);q=(x0+(right+.5)*pitch,yy)
+                if left==right:q=(p[0],p[1]+pitch*.25)
+                if r%2:p,q=q,p
+                pen.travel(*p);pen.extrude(q[0],q[1],math.dist(p,q)*ew,speed*60)
+        if ironing and li==layers:
+            a(_apply_type_lines('IRONING'))
+            for r,row in enumerate(current):
+                if tick and r%16==0:tick()
+                for left,right in runs(row):
+                    if left==right:continue
+                    yy=y0+(r+.5)*pitch;p=(x0+(left+.5)*pitch,yy);q=(x0+(right+.5)*pitch,yy)
+                    if r%2:p,q=q,p
+                    pen.travel(*p);pen.extrude(q[0],q[1],math.dist(p,q)*ew*.1,speed*60)
+        a('EXCLUDE_OBJECT_END NAME=GIFTBOX')
+    a('M107');a('PRINT_END')
+    os.makedirs(out_dir, exist_ok=True)
+    base = '%s%dx%dx%d' % (variant.title(), round(fit['width']), round(fit['depth']), round(fit['height']))
+    def write_giftbox(path):
+        with open(path, 'w', encoding='utf8', newline='\n') as stream:
+            stream.write('\n'.join(lines) + '\n')
+        _gen_normalize_speeds(path, print_f=speed*60, travel_f=7200, first_fraction=1.0)
+        if tick: tick()
+    output, fname, _ = _publish_generated_callback(out_dir, base, 'Giftbox', write_giftbox)
+    return output, {'file':fname,'kind':'giftbox','fit':fit,'variant':variant,'layers':layers,
+                    'grid':(cols,rows),'footprint':(W,H),'fold_width':actual_fold,
+                    'clearance':clearance,'experimental':True}
+
+
+def _atomic_mold_generation(blank=False):
+    """Stage complete mold plates and publish without overwriting existing files.
+
+    A blank creates its own private silhouette; it is not a printable result.
+    Source-based molds bind publication to the accepted source revision.
+    """
+    import functools
+    import inspect
+    import tempfile
+    from r2_output_group import publish_group
+    from r2_output_names import b_suffix, insert_marker
+
+    def decorate(generator):
+        signature = inspect.signature(generator)
+        @functools.wraps(generator)
+        def run(*args, **kwargs):
+            bound = signature.bind(*args, **kwargs)
+            bound.apply_defaults()
+            directory = os.path.abspath(os.fspath(bound.arguments['out_dir']))
+            source = None if blank else os.fspath(bound.arguments['src'])
+            revision = None if blank else _preview_key('', source)
+            if not blank and revision is None:
+                raise ValueError('mold source missing or not a regular file')
+            with tempfile.TemporaryDirectory(prefix='.r2mold-build-', dir=directory) as private:
+                bound.arguments['out_dir'] = private
+                output, info = generator(*bound.args, **bound.kwargs)
+                if not blank and _preview_key('', source) != revision:
+                    raise ValueError('mold source changed during generation')
+                if blank and info.get('blank'):
+                    # The reference was deliberately private and is removed
+                    # with the build directory, not a selectable print file.
+                    info['blank']['file'] = None
+                    info['blank']['reference'] = 'temporary parametric silhouette'
+                    if 'source' in info:
+                        info['source'] = 'parametric blank'
+                if bound.arguments['plan_only']:
+                    return output, info
+                names = info.get('files')
+                if (not isinstance(names, list) or not names or len(set(names)) != len(names) or
+                        any(not isinstance(name, str) or os.path.basename(name) != name for name in names) or
+                        os.path.dirname(os.path.abspath(output)) != os.path.abspath(private) or
+                        os.path.basename(output) != names[0]):
+                    raise ValueError('mold returned invalid output paths')
+                index = bound.arguments['plate_index']
+                pairs = []
+                for i, name in enumerate(names):
+                    staged = os.path.join(private, name)
+                    with open(staged, 'rb') as stream:
+                        import stat
+                        if not stat.S_ISREG(os.fstat(stream.fileno()).st_mode):
+                            raise ValueError('mold output is not a regular file')
+                        os.fsync(stream.fileno())
+                    number = (str(index + 1) if index is not None else
+                              str(i + 1) if len(names) > 1 else '')
+                    marker = 'Mold' + number
+                    if blank:
+                        stem = str(info['blank']['shape']).title() + '-' + marker
+                    else:
+                        stem = insert_marker(os.path.basename(source), marker)
+                    pairs.append((staged, os.path.join(directory, stem + '.gcode')))
+                tick = bound.arguments.get('tick') or _job_tick
+                outputs = publish_group(pairs, collision=lambda path: os.path.join(
+                    directory, b_suffix(os.path.basename(path))), tick=tick, coherent=True)
+                info['file'] = os.path.basename(outputs[0])
+                info['files'] = [os.path.basename(path) for path in outputs]
+                return outputs[0], info
+        return run
+    return decorate
+
+
+@_atomic_mold_generation()
 def make_mold(src, wall=5.0, layer_h=0.2, gap=0.15, pour_d=8.0,
               funnel='CONICAL', vent_d=2.5, pin_d=3.0, draft=0.0,
               surface='STANDARD', part='BOTH', plane='AUTO', z_off=0.0,
               master=False, sectors=0, sec_half='AUTO', layout='AUTO',
               pocket_d=0.0, pocket_w=0.0, pocket_h=0.0, pocket_t=0.0,
               brim_loops=4, material='PLA', bed=None, bed_margin=6.0,
-              nozzle=0.4, out_dir='.', version=1):
+              nozzle=0.4, out_dir='.', version=1, plan_only=False, plate_index=None):
     """R270 (J2 bite 1): G-code file -> CASTING MOLD, two flat halves.
 
     The finished print file is the truth (same rule as the STL export):
@@ -16581,16 +18841,26 @@ def make_mold(src, wall=5.0, layer_h=0.2, gap=0.15, pour_d=8.0,
             r_i = r_j + 1
         return blocks
 
+    _plate_cursor270 = [0]
     pending270 = []        # (tmp, final) - committed when the WHOLE set
                           # is green (a refused half leaves no orphan)
 
     def _cleanup270():
         for (tmp270, _o270) in pending270:
+            if tmp270 is None: continue
             try:
                 os.unlink(tmp270)
             except OSError:
                 pass
         del pending270[:]
+
+    def _publish270():
+        from r2_output_group import publish_group
+        try:
+            selected=[item for item in pending270 if item[0] is not None]
+            if selected: publish_group(selected, tick=_job_tick)
+        finally:
+            _cleanup270()
 
     def _fuzz270(pts, li, amp=0.12):
         """R272 FUZZY surface: deterministic jitter on a wall loop, ONLY
@@ -16632,6 +18902,9 @@ def make_mold(src, wall=5.0, layer_h=0.2, gap=0.15, pour_d=8.0,
         pending list - a BOTH request is all-or-nothing).
         piece_rect = the bed rect of ONE sector piece (None = the full
         block): brim, exclude polygon and center follow the piece."""
+        current=_plate_cursor270[0];_plate_cursor270[0]+=1
+        if plan_only or (plate_index is not None and current != plate_index):
+            return None
         if piece_rect is None:
             piece_rect = (x0, y0, x0 + W, y0 + H)
         qx0, qy0, qx1, qy1 = piece_rect
@@ -17180,8 +19453,11 @@ def make_mold(src, wall=5.0, layer_h=0.2, gap=0.15, pour_d=8.0,
                      os.path.join(out_dir, fn290)))
                 files290.append(fn290)
 
-            for (t290, o290) in pending270:
-                os.replace(t290, o290)
+            _publish270()
+            if plan_only:return None, {'plate_count':len(files290)}
+            if plate_index is not None:
+                if not isinstance(plate_index,int) or not 0 <= plate_index < len(files290):raise ValueError('invalid planned mold plate')
+                files290=[files290[plate_index]]
             if filled290:
                 notes.append('%d enclosed-hole cell fills across the '
                              'slabs - silhouette mode: through-holes '
@@ -17643,8 +19919,11 @@ def make_mold(src, wall=5.0, layer_h=0.2, gap=0.15, pour_d=8.0,
                      os.path.join(out_dir, fn290)))
                 files290.append(fn290)
 
-            for (t290, o290) in pending270:
-                os.replace(t290, o290)
+            _publish270()
+            if plan_only:return None, {'plate_count':len(files290)}
+            if plate_index is not None:
+                if not isinstance(plate_index,int) or not 0 <= plate_index < len(files290):raise ValueError('invalid planned mold plate')
+                files290=[files290[plate_index]]
             if filled290:
                 notes.append('%d enclosed-hole cell fills across the '
                              'slabs - silhouette mode: through-holes '
@@ -18210,10 +20489,13 @@ def make_mold(src, wall=5.0, layer_h=0.2, gap=0.15, pour_d=8.0,
         if _commit270_done[0]:
             return
         _commit270_done[0] = True
-        for (tmp270, out270) in pending270:
-            os.replace(tmp270, out270)
+        _publish270()
 
     _commit270()
+    if plan_only:return None, {'plate_count':len(files)}
+    if plate_index is not None:
+        if not isinstance(plate_index,int) or not 0 <= plate_index < len(files):raise ValueError('invalid planned mold plate')
+        files=[files[plate_index]]
 
     if _carried270[0]:
         notes.append('%d cavity windows carried a neighbour section '
@@ -18267,6 +20549,7 @@ def make_mold(src, wall=5.0, layer_h=0.2, gap=0.15, pour_d=8.0,
     return os.path.join(out_dir, files[0]), info
 
 
+@_atomic_mold_generation(blank=True)
 def make_mold_blank(shape='MEDALLION', dia=40.0, thick=8.0,
                     pocket_d=0.0, pocket_t=2.0,
                     width=60.0, height=40.0, corner=4.0,
@@ -18276,7 +20559,7 @@ def make_mold_blank(shape='MEDALLION', dia=40.0, thick=8.0,
                     funnel='CONICAL', vent_d=2.5, pin_d=3.0, draft=0.0,
                     surface='STANDARD', part='TOP', plane='OFF',
                     z_off=0.0, master=False, sectors=0, sec_half='AUTO',
-                    material='PLA', bed=None, out_dir='.', version=1):
+                    material='PLA', bed=None, out_dir='.', version=1, nozzle=0.4, tick=None, plan_only=False, plate_index=None):
     """R273 (J2 bite 2): parametric BLANK -> casting mold. No source
     file needed: the blank (MEDALLION / PLAQUE / BAR) is generated as a
     silhouette-reference G-code (contours per layer - NOT a print job),
@@ -18306,7 +20589,7 @@ def make_mold_blank(shape='MEDALLION', dia=40.0, thick=8.0,
     must fit the top cavity (make_mold's 2-cell clearance check), the
     pocket needs a floor under it (2 spare layers) and a rim around
     it (>= 4mm). Returns (first_path, info); info['blank'] carries the
-    shape parameters and the reference file name.
+    shape parameters. The private reference is removed after generation.
     """
     shape = str(shape or 'MEDALLION').upper()
     if shape not in ('MEDALLION', 'PLAQUE', 'BAR'):
@@ -18460,6 +20743,7 @@ def make_mold_blank(shape='MEDALLION', dia=40.0, thick=8.0,
         f.write(';TYPE:Outer wall\nM82\nG90\n')
         e = 0.0
         for li in range(1, nl + 1):
+            if tick: tick()
             z = round(li * layer_h, 3)
             poly = _contour(z)
             f.write(';LAYER_CHANGE\nG1 Z%.3f F600\n' % z)
@@ -18479,13 +20763,15 @@ def make_mold_blank(shape='MEDALLION', dia=40.0, thick=8.0,
         layout='FLAT',
         pocket_d=pd, pocket_w=pw, pocket_h=ph,
         pocket_t=(pocket_t if (pd or (pw and ph)) else 0.0),
-        material=material, bed=bed, out_dir=out_dir, version=version)
+        material=material, bed=bed, nozzle=nozzle, out_dir=out_dir, version=version,
+        plan_only=plan_only, plate_index=plate_index)
     info['blank'] = {'shape': shape, 'file': fname, 'layers': nl,
                      'dims': dims,
                      'pocket_mm': (round(pocket_t, 2) if pocket_t else 0.0)}
     return out, info
 
 
+@_atomic_image_output
 def make_lithophane(src, height_mm=100.0, layer_h=0.12, levels=0, frame=True,
                     brim_loops=6, ironing=False, base=0.7, dyn=2.3, gamma=1.0,
                     material='PLA', bed=None, bed_margin=6.0, nozzle=0.6,
@@ -18493,7 +20779,8 @@ def make_lithophane(src, height_mm=100.0, layer_h=0.12, levels=0, frame=True,
                     col_layers=0, border=0.0, corner_r=0.0, col_mode='OFF',
                     contrast=True, mirror_x=0, mirror_y=0, contour=0,
                     stamp=0, stamp_base=5.0, stamp_tol=0.25, handle=0,
-                    stamp_infill=10.0, stands=1):
+                    stamp_infill=10.0, stands=1, invert=False, source_revision=None, mapping='LINEAR',
+                    stamp_algorithm='LINEAR', stamp_speckle_area=0.0, stamp_grow_mm=0.0):
     """R89: photo -> lithophane g-code, printed STANDING (vertical).
 
     Why standing (the field recipe from itslitho/3dp.rocks research): the
@@ -18510,6 +20797,7 @@ def make_lithophane(src, height_mm=100.0, layer_h=0.12, levels=0, frame=True,
     contour/stamp/handle are FLAT-only (STANDING raises - blind-safe:
     the error names the fix instead of silently ignoring).
     """
+    invert = str(invert).strip().lower() in ('1', 'true', 'on', 'yes')
     _or106 = str(orient or 'STANDING').upper()
     if _or106 not in ('STANDING', 'FLAT'):
         raise ValueError('litho ORIENT must be STANDING or FLAT')
@@ -18534,6 +20822,8 @@ def make_lithophane(src, height_mm=100.0, layer_h=0.12, levels=0, frame=True,
         raise ValueError('Handle=1 (on the plate) works with LABEL stamps - '
                          'Litho: 2 = separate handle file, 3 = handle only')
     if _or106 == 'FLAT' and _hd168 == 3:
+        if source_revision is not None and _image_revision(src) != tuple(source_revision):
+            raise ValueError('image changed since request - select it again')
         # handle ONLY (reprint): no picture processing at all
         _bed168 = bed if bed else (0.0, -3.0, 244.0, 238.0)
         _fit168 = _StampFit168(tol=stamp_tol, layer_h=layer_h)
@@ -18559,7 +20849,9 @@ def make_lithophane(src, height_mm=100.0, layer_h=0.12, levels=0, frame=True,
                                 mirror_x=_mx168, mirror_y=_my168,
                                 contour=_ct168, stamp=_st168,
                                 stamp_base=stamp_base, stamp_tol=stamp_tol,
-                                handle=_hd168, stamp_infill=stamp_infill)
+                                handle=_hd168, stamp_infill=stamp_infill, invert=invert, mapping=mapping,
+                                stamp_algorithm=stamp_algorithm, stamp_speckle_area=stamp_speckle_area,
+                                stamp_grow_mm=stamp_grow_mm, source_revision=source_revision)
     height_mm = max(30.0, min(float(height_mm or 100.0), 200.0))
     layer_h = max(0.08, min(float(layer_h or 0.12), 0.2))
     levels = max(0, min(int(levels or 0), 16))
@@ -18574,8 +20866,7 @@ def make_lithophane(src, height_mm=100.0, layer_h=0.12, levels=0, frame=True,
         raise ValueError('lithophane source must be .png/.jpg/.jpeg (got %r)' % ext)
     if not os.path.isfile(src):
         raise ValueError('image not found: %s' % src)
-    with open(src, 'rb') as f:
-        data = f.read()
+    data = _read_image_bytes(src, expected_revision=source_revision)
     w, h, lum = _img_luma(data, kind, max_dim=768)   # R223 RAM cap (see _img_luma)
 
     wid = max(0.4, nozzle * 1.08)
@@ -18610,7 +20901,11 @@ def make_lithophane(src, height_mm=100.0, layer_h=0.12, levels=0, frame=True,
         notes.append('too tall - height clamped %.0f -> %.0fmm' % (old_h, height_real))
     width_mm = cols * wid
 
-    grid, rep = _litho_grid(lum, w, h, cols, rows, gamma=gamma, levels=levels)
+    grid, rep = _litho_grid(lum, w, h, cols, rows, gamma=gamma, levels=levels,
+                            mapping=mapping, t_min=base, t_max=base+dyn)
+    if invert:
+        grid = _invert_grid(grid)
+        rep += ' + inverted'
     # R168: the user's mirror on the STANDING plate - applied after the
     # built-in front-view mirror, so mirror_x/mirror_y flip exactly what
     # the front view shows
@@ -18905,7 +21200,7 @@ COLORPIC_DEFAULTS = {
 }
 
 
-def make_plot_cal(out_dir='.', version=1, var_path=None):
+def make_plot_cal(out_dir='.', version=1, var_path=None, values=None, preview=True):
     """R122: pen-plotter calibration test plot - offset, dot raster, lines.
 
     One page, three tests (pen OR filament mode - _plot_write decides):
@@ -18918,6 +21213,8 @@ def make_plot_cal(out_dir='.', version=1, var_path=None):
          pairs 0.5mm apart (line width / bleed) and concentric circles
          (curve smoothness - servo/pen lag shows as wobble).
     """
+    v = dict(values) if values is not None else (_read_vars(var_path) if var_path else {})
+    extrude = str(v.get('plot_extrude', 0)).strip().lower() in ('1', 'true', 'on', 'yes')
     W, H = 100.0, 140.0
     polys = []
     # ---- offset: border + corner ticks + center cross ----
@@ -18960,11 +21257,9 @@ def make_plot_cal(out_dir='.', version=1, var_path=None):
                ' wobble on the circles = pen play or speed too high',
              '; pen Z / speed / mode come from the Plotter menu settings'
                ' (live: speed %, babystepping = pen pressure)']
-    fname = 'V%02d_PlotCal.gcode' % (
-        _next_gen_version(out_dir),)
-    fname = _dedupe_gen_fname(out_dir, fname)
-    out = os.path.join(out_dir, fname)
-    n = _plot_write(out, polys, notes, var_path=var_path)
+    out, fname, n = _publish_generated_callback(
+        out_dir, 'Calibration', 'Plot',
+        lambda path: _plot_write(path, polys, notes, values=v, extrude=extrude), preview=preview)
     info = {'file': fname, 'kind': 'plotcal', 'dots': n_dots,
             'strokes': len(polys) - n_dots, 'area': (W, H), 'lines': n}
     return out, info
@@ -19188,13 +21483,72 @@ def _brick_studs(kind, w, l, x, y, bw, bl, pitch):
     return grid
 
 
+def _atomic_parts_output(kind):
+    """Stage directly generated brick/figure plate sets before publishing."""
+    import functools
+    import inspect
+    import tempfile
+    from r2_output_group import publish_group
+    from r2_output_names import b_suffix, component
+
+    def decorate(generator):
+        signature = inspect.signature(generator)
+        @functools.wraps(generator)
+        def run(*args, **kwargs):
+            bound = signature.bind(*args, **kwargs)
+            bound.apply_defaults()
+            if kind == 'bricks' and bound.arguments['jobs'] is not None:
+                # Keep a stable request for naming even if a caller supplies an iterator.
+                bound.arguments['jobs'] = list(bound.arguments['jobs'])
+            directory = os.path.abspath(os.fspath(bound.arguments['out_dir']))
+            with tempfile.TemporaryDirectory(prefix='.r2parts-build-', dir=directory) as private:
+                bound.arguments['out_dir'] = private
+                output, info = generator(*bound.args, **bound.kwargs)
+                filenames = info.get('plate_files')
+                if (not isinstance(filenames, list) or not filenames or len(filenames) != len(set(filenames)) or
+                        any(not isinstance(name, str) or os.path.basename(name) != name for name in filenames) or
+                        os.path.dirname(os.path.abspath(output)) != os.path.abspath(private) or
+                        os.path.basename(output) != filenames[0]):
+                    raise ValueError('%s returned invalid plate paths' % kind)
+                if kind == 'bricks':
+                    code, count = bound.arguments['jobs'][0]
+                    base = component('%s%d%s' % (code, int(count), 'More' if len(bound.arguments['jobs']) > 1 else ''))
+                    marker = 'Bricks'
+                else:
+                    base = 'Figure%d' % round(info['scale'])
+                    marker = 'Figures'
+                selected = bound.arguments['plate_index']
+                pairs = []
+                for i, name in enumerate(filenames):
+                    path = os.path.join(private, name)
+                    with open(path, 'rb') as stream:
+                        import stat
+                        if not stat.S_ISREG(os.fstat(stream.fileno()).st_mode):
+                            raise ValueError('%s plate is not a regular file' % kind)
+                        os.fsync(stream.fileno())
+                    number = (str(selected + 1) if selected is not None else
+                              str(i + 1) if len(filenames) > 1 else '')
+                    pairs.append((path, os.path.join(directory, base + '-' + marker + number + '.gcode')))
+                outputs = publish_group(pairs, collision=lambda path: os.path.join(
+                    directory, b_suffix(os.path.basename(path))),
+                    tick=bound.arguments['tick'] or _job_tick, coherent=True)
+                info['file'] = os.path.basename(outputs[0])
+                info['plate_files'] = [os.path.basename(path) for path in outputs]
+                return outputs[0], info
+        return run
+    return decorate
+
+
+@_atomic_parts_output('bricks')
 def make_bricks(jobs, layer_h=0.2, material='PLA', bed=None, bed_margin=6.0,
                 nozzle=0.6, out_dir='.', version=1, brim=2, colors=1,
-                mode='BY_LAYER', scale=100):
+                mode='BY_LAYER', scale=100, tick=None, plate_index=None):
     """R121/R132: print exact stud-and-tube building bricks.
 
-    jobs = [('B2x4', 3), ...] - catalog codes, counts 1..99.
-    brim = 0..8 loops around every part (0 = off, 2 = the classic anchor).
+    jobs = [('B2x4', 3), ...] - catalog codes, counts 1..120,
+    with no more than 120 parts in total.
+    brim = requested 0..8 loops around every part; a roughly 1 mm minimum
+           is enforced even when 0 is requested.
     colors 1..8 + mode (R132):
       BY_LAYER  = one PLATE per color - the plate change IS the color
                   change, zero M600 (files Vnn_Bricks_A/B/C...)
@@ -19253,8 +21607,8 @@ def make_bricks(jobs, layer_h=0.2, material='PLA', bed=None, bed_margin=6.0,
             raise ValueError("unknown brick %r - catalog: %s"
                              % (code, ', '.join(sorted(BRICK_CATALOG))))
         count = int(count)
-        if not (1 <= count <= 99):
-            raise ValueError('count for %s must be 1..99' % code)
+        if not (1 <= count <= 120):
+            raise ValueError('count for %s must be 1..120' % code)
         if code not in codes_seen:
             codes_seen.append(code)
         parts.extend([code] * count)
@@ -19382,6 +21736,11 @@ def make_bricks(jobs, layer_h=0.2, material='PLA', bed=None, bed_margin=6.0,
         if colors > 1 and mode == 'BY_OBJECT':
             plates[0][2].sort(key=lambda c: c['ci'])
 
+    if plate_index is not None:
+        if not isinstance(plate_index, int) or not 0 <= plate_index < len(plates):
+            raise ValueError('invalid planned plate index')
+        plates = [plates[plate_index]]
+
     out_files = []
     first_out = None
     total_layers = 0
@@ -19391,6 +21750,7 @@ def make_bricks(jobs, layer_h=0.2, material='PLA', bed=None, bed_margin=6.0,
     # LCD cuts off.
     v = _next_gen_version(out_dir) - 1
     for (label, plate_ci, plist) in plates:
+        if tick: tick()
         v += 1
         # ---- layout: row packing, tallest first --------------------------
         plist.sort(key=lambda c: (-(c['nl'] + c['sl']), -c['bw'] * c['bl']))
@@ -19440,6 +21800,7 @@ def make_bricks(jobs, layer_h=0.2, material='PLA', bed=None, bed_margin=6.0,
             a('; R2-BRICKS generated building bricks (R121/R132) - start it'
               ' like any other file')
             a(TAG)
+            a('; GENERIC substitute geometry; not verified original parts; fit test required')
             a('; %d part(s): %s - %s, every part its own EXCLUDE_OBJECT'
               % (len(plist),
                  ', '.join('%d %s(s)' % (n, k) for k, n in n_by.items()),
@@ -20181,6 +22542,7 @@ def make_bricks(jobs, layer_h=0.2, material='PLA', bed=None, bed_margin=6.0,
                     prev_ci = c['ci']
                     pen.holes = []
                     for li in range(1, c['nl'] + c['sl'] + 1):
+                        if tick: tick()
                         z = round(first_h + (li - 1) * layer_h, 3)
                         _layer_head(li, z)
                         pen.holes = [(tx, ty, _TO216 / 2.0 - 0.6)
@@ -20189,6 +22551,7 @@ def make_bricks(jobs, layer_h=0.2, material='PLA', bed=None, bed_margin=6.0,
                         brick_block(c, li)
             else:
                 for li in range(1, pl_layers + 1):
+                    if tick: tick()
                     z = round(first_h + (li - 1) * layer_h, 3)
                     _layer_head(li, z)
                     for c in plist:
@@ -20231,7 +22594,7 @@ KIT_MAX_PARTS = 800
 KIT_PLATE_PARTS = 110          # soft cap per plate (row packing decides the fit)
 
 
-def _kit_moves(path):
+def _kit_moves(path, tick=None):
     """stream (x0,y0,z0, x1,y1,z1, canon_type) for every EXTRUDING move.
 
     Modal X/Y/Z/E tracking like process(); ;TYPE: comments AND APPLY_TYPE
@@ -20244,7 +22607,8 @@ def _kit_moves(path):
     canon = None
     num = re.compile(r'([XYZE])(-?\d+(?:\.\d+)?)')
     with open(path, 'r', errors='replace') as f:
-        for raw in f:
+        for line_number, raw in enumerate(f):
+            if tick and line_number % 2048 == 0: tick()
             ls = raw.strip()
             if not ls or ls[0] == ';':
                 m = re.match(r'^;\s*TYPE\s*:\s*(.+?)\s*$', ls, re.IGNORECASE)
@@ -20302,7 +22666,7 @@ def _kit_moves(path):
             x, y, z = nx, ny, nz
 
 
-def _kit_voxelize(path):
+def _kit_voxelize(path, tick=None):
     """two-pass streaming rasterization onto the 8 x 8 x 3.2mm grid.
 
     Returns (cells, stats, bbox): cells = {(gx, gy, bz)} with bz at PLATE
@@ -20312,7 +22676,7 @@ def _kit_voxelize(path):
     # pass A: bbox + category lengths
     x0 = y0 = x1 = y1 = z1 = None
     wall = infill = other = 0.0
-    for (ax, ay, az, bx, by, bz, canon) in _kit_moves(path):
+    for (ax, ay, az, bx, by, bz, canon) in _kit_moves(path, tick=tick):
         for cx, cy in ((ax, ay), (bx, by)):
             x0 = cx if x0 is None else min(x0, cx)
             y0 = cy if y0 is None else min(y0, cy)
@@ -20333,9 +22697,10 @@ def _kit_voxelize(path):
     gy0 = math.floor(y0 / BRICK_PITCH) * BRICK_PITCH
     cells = set()
     step = 0.8
-    for (ax, ay, az, bx, by, bz, canon) in _kit_moves(path):
+    for (ax, ay, az, bx, by, bz, canon) in _kit_moves(path, tick=tick):
         n = max(1, int(math.ceil(math.hypot(bx - ax, by - ay) / step)))
         for i in range(n + 1):
+            if tick and i % 2048 == 0: tick()
             t = i / float(n)
             px = ax + (bx - ax) * t
             py = ay + (by - ay) * t
@@ -20418,9 +22783,72 @@ def _kit_decompose(cells, kind):
     return parts
 
 
+def _atomic_brickkit_output(generator):
+    """Protect direct kit plate sets and reject ordinary source changes."""
+    import functools
+    import inspect
+    import stat
+    import tempfile
+    from r2_output_group import publish_group
+    from r2_output_names import b_suffix, component, insert_marker
+    signature = inspect.signature(generator)
+
+    def revision(path):
+        st = os.lstat(path)
+        if not stat.S_ISREG(st.st_mode):
+            raise ValueError('kit source is not a regular file')
+        return _image_stat_identity(st)
+
+    @functools.wraps(generator)
+    def run(*args, **kwargs):
+        bound = signature.bind(*args, **kwargs)
+        bound.apply_defaults()
+        src = bound.arguments['src']
+        expected = revision(src)
+        if bound.arguments['plan_only']:
+            result = generator(*bound.args, **bound.kwargs)
+            if revision(src) != expected:
+                raise ValueError('kit source changed during planning')
+            return result
+        directory = os.path.abspath(os.fspath(bound.arguments['out_dir']))
+        with tempfile.TemporaryDirectory(prefix='.r2kit-build-', dir=directory) as private:
+            bound.arguments['out_dir'] = private
+            output, info = generator(*bound.args, **bound.kwargs)
+            names = info.get('plates')
+            if (not isinstance(names, list) or not names or len(names) != len(set(names)) or
+                    any(not isinstance(name, str) or os.path.basename(name) != name for name in names) or
+                    os.path.dirname(os.path.abspath(output)) != os.path.abspath(private) or
+                    os.path.basename(output) != names[0]):
+                raise ValueError('kit returned invalid plate paths')
+            stem = component(os.path.splitext(os.path.basename(src))[0])
+            selected = bound.arguments['plate_index']
+            pairs = []
+            for i, name in enumerate(names):
+                staged = os.path.join(private, name)
+                with open(staged, 'rb') as stream:
+                    if not stat.S_ISREG(os.fstat(stream.fileno()).st_mode):
+                        raise ValueError('kit output is not a regular file')
+                    os.fsync(stream.fileno())
+                number = (str(selected + 1) if selected is not None else
+                          str(i + 1) if len(names) > 1 else '')
+                final = insert_marker(stem, 'Kit' + number) + '.gcode'
+                pairs.append((staged, os.path.join(directory, final)))
+            if revision(src) != expected:
+                raise ValueError('kit source changed during generation')
+            outputs = publish_group(pairs, collision=lambda path: os.path.join(
+                directory, b_suffix(os.path.basename(path))),
+                tick=bound.arguments['tick'] or _job_tick, coherent=True)
+            info['file'] = os.path.basename(outputs[0])
+            info['plates'] = [os.path.basename(path) for path in outputs]
+            return outputs[0], info
+    return run
+
+
+@_atomic_brickkit_output
 def make_brick_kit(src, detail='AUTO', mode='BY_LAYER', colors=3,
                    layer_h=0.2, material='PLA', bed=None, bed_margin=6.0,
-                   nozzle=0.6, out_dir='.', version=1):
+                   nozzle=0.6, out_dir='.', version=1, tick=None,
+                   plan_only=False, plate_index=None):
     """R125: turn a sliced print file into a stylized brick kit.
 
     detail: AUTO (by model size) / BIG (plate bands = finest - small
@@ -20449,7 +22877,7 @@ def make_brick_kit(src, detail='AUTO', mode='BY_LAYER', colors=3,
     if not os.path.isfile(src):
         raise ValueError('source file not found: %s' % os.path.basename(src))
 
-    cells, stats, bbox = _kit_voxelize(src)
+    cells, stats, bbox = _kit_voxelize(src, tick=tick)
     if not cells or bbox is None:
         raise ValueError('no object geometry found in %s (support-only, a '
                          'plot file or not a print file?)'
@@ -20504,6 +22932,7 @@ def make_brick_kit(src, detail='AUTO', mode='BY_LAYER', colors=3,
     parts = []
     n_slope = 0
     for bi, s in enumerate(bands):
+        if tick: tick()
         above = bands[bi + 1] if bi + 1 < len(bands) else set()
         below = bands[bi - 1] if bi > 0 else set()
         edges = {}
@@ -20588,12 +23017,30 @@ def make_brick_kit(src, detail='AUTO', mode='BY_LAYER', colors=3,
     else:
         group = sorted(parts, key=lambda p: (p['ci'], p['band'], -p['w'] * p['l']))
         while group:
-            packed = _pack(group[:KIT_PLATE_PARTS])
+            # Find the largest fitting prefix rather than rejecting a plate
+            # when the first half still contains too many parts.
+            low, high, packed = 1, min(len(group), KIT_PLATE_PARTS), None
+            while low <= high:
+                mid = (low + high) // 2
+                candidate = _pack(group[:mid])
+                if candidate is None:
+                    high = mid - 1
+                else:
+                    packed = candidate
+                    low = mid + 1
             if packed is None:
-                packed = _pack(group[:len(group) // 2] or group[:1])
+                raise ValueError('a single part does not fit the bed')
             take = len(packed)
             plates.append((chr(ord('A') + len(plates)), None, packed))
             group = group[take:]
+
+    if plan_only:
+        return None, {'plate_count': len(plates), 'parts': len(parts),
+                      'parts_per_plate': [len(pl) for _, _, pl in plates]}
+    if plate_index is not None:
+        if not isinstance(plate_index,int) or not 0 <= plate_index < len(plates):
+            raise ValueError('planned kit plate no longer exists')
+        plates = [plates[plate_index]]
 
     # R132 user rule: every generator centers its layout on the bed
     for (_lbl132, _ci132, _pl132) in plates:
@@ -20608,6 +23055,7 @@ def make_brick_kit(src, detail='AUTO', mode='BY_LAYER', colors=3,
     first_h = layer_h
     out_files = []
     for (label, plate_ci, plist) in plates:
+        if tick: tick()
         v += 1
         # R160d: plate letter behind the version (V05_A_BrickKit_box)
         fname = 'V%02d_%s_BrickKit_%s.gcode' % (v, label, stem)
@@ -20822,6 +23270,7 @@ def make_brick_kit(src, detail='AUTO', mode='BY_LAYER', colors=3,
 
             if mode == 'BY_LAYER':
                 for li in range(1, total_layers + 1):
+                    if tick: tick()
                     z = round(first_h + (li - 1) * layer_h, 3)
                     a(';LAYER_CHANGE')
                     a(';Z:%.3f' % z)
@@ -20845,6 +23294,7 @@ def make_brick_kit(src, detail='AUTO', mode='BY_LAYER', colors=3,
                     prev_ci = p['ci']
                     pen.holes = []
                     for li in range(1, total_layers + 1):
+                        if tick: tick()
                         z = round(first_h + (li - 1) * layer_h, 3)
                         a(';LAYER_CHANGE')
                         a(';Z:%.3f' % z)
@@ -20871,12 +23321,9 @@ def make_brick_kit(src, detail='AUTO', mode='BY_LAYER', colors=3,
     return os.path.join(out_dir, out_files[0]) if out_files else None, info
 
 
-# ---- R126: FIGURES - stylized system figures (original size + % scaling) --------
-# Classic-figure proportions from caliper measurements (head 10.2 wide,
-# torso 12.82 tall x 7.84 deep, legs ~15, feet 15.4 across, neck post ~4.9)
-# mapped onto the building system: at 100% the hands grip studs/axes O4.8,
-# hats sit on the head stud, feet click onto studs. Round joints everywhere
-# (they print like the brick tubes). Generic naming only - figures, no brands.
+# ---- R126: generic stylized figures at nominal or scaled size ---------------
+# The design is not verified original geometry. Assembly, joint movement,
+# grip and compatibility require physical testing at every scale.
 
 FIG_PARTS = ('LEGS', 'TORSO', 'ARM1', 'ARM2', 'HEAD')
 
@@ -20891,24 +23338,22 @@ def _rings126(pen, cx, cy, r_out, r_in, e, feed, wid):
         _emit_loop(pen, _circle(cx, cy, max(r, wid / 2.0), 16), e, feed)
 
 
+@_atomic_parts_output('figures')
 def make_figures(count=1, scale=100.0, layer_h=0.2, material='PLA',
                  bed=None, bed_margin=6.0, nozzle=0.6, out_dir='.', version=1,
-                 brim=2, mode='PARTS', colors=1, colormode='BY_LAYER'):
+                 brim=2, mode='PARTS', colors=1, colormode='BY_LAYER', tick=None, plate_index=None):
     """R126/R132: stylized figures in the building system.
 
-    count 1..24. scale 25..300 percent; only 100% mates with the system
-    (hands grip O4.8 studs/axes, hats sit on the head stud, feet click
-    onto studs). brim = 0..8 loops (0 = off).
+    count 1..24. scale 25..300 percent; 100% is nominal size. The design
+    is generic, not a verified original; assembly and fit require physical
+    testing. Brim requests 0..8 loops are subject to a roughly 1 mm minimum.
 
     mode (R132):
-      PARTS = 5 parts per figure (legs, torso, 2 arms, head) - assembly
-              without glue. The ARM prints LYING (R132 field fix): both
-              the shoulder pivot hole and the hand grip print as clean
-              vertical THROUGH-tubes - the old upright arm sealed both
-              holes inside the part, nothing could be gripped.
-      SINGLE = one fused figure - no clutch elements at all (it never
-              comes apart), arms and head grown in place, still stands
-              on click-feet and wears hats at 100%.
+      PARTS = 5 parts per figure (legs, torso, 2 arms, head), with
+              intended joints. The arm prints lying; assembly and movement
+              must be tested on the actual print.
+      SINGLE = one fused figure, with arms and head grown in place;
+               external fit is not verified.
 
     colors 1..4 (PARTS only: legs/torso/arms/head) + colormode:
       BY_LAYER = one plate per color (plate change = color change),
@@ -20923,8 +23368,7 @@ def make_figures(count=1, scale=100.0, layer_h=0.2, material='PLA',
     if not (1 <= count <= 24):
         raise ValueError('count must be 1..24 figures')
     if not (25.0 <= scale <= 300.0):
-        raise ValueError('scale must be 25..300 percent (100 = original size,'
-                         ' mates with the bricks)')
+        raise ValueError('scale must be 25..300 percent (100 = nominal size; fit unverified)')
     if mode not in ('PARTS', 'SINGLE'):
         raise ValueError("mode must be PARTS or SINGLE")
     if colormode not in ('BY_LAYER', 'BY_OBJECT'):
@@ -21069,6 +23513,11 @@ def make_figures(count=1, scale=100.0, layer_h=0.2, material='PLA',
         if mode == 'PARTS' and colors > 1 and colormode == 'BY_OBJECT':
             plates[0][2].sort(key=lambda c: c['ci'])
 
+    if plate_index is not None:
+        if not isinstance(plate_index, int) or not 0 <= plate_index < len(plates):
+            raise ValueError('invalid planned plate index')
+        plates = [plates[plate_index]]
+
     out_files = []
     first_out = None
     total_layers = 0
@@ -21077,6 +23526,7 @@ def make_figures(count=1, scale=100.0, layer_h=0.2, material='PLA',
                  - nl_sock * layer_h)
 
     for (label, plate_ci, plist) in plates:
+        if tick: tick()
         v += 1
 
         _gap187 = _layout_gap(brim, wid)   # R186: reserve the brim reach
@@ -21126,6 +23576,7 @@ def make_figures(count=1, scale=100.0, layer_h=0.2, material='PLA',
             a('; R2-FIGURES stylized system figures (R126/R132) - start it'
               ' like any other file')
             a(TAG)
+            a('; GENERIC figure geometry; not verified original parts; fit test required')
             a('; %d figure(s) at %g%% - %s, %s, every part its own'
               ' EXCLUDE_OBJECT'
               % (count, scale,
@@ -21137,35 +23588,25 @@ def make_figures(count=1, scale=100.0, layer_h=0.2, material='PLA',
             if seq_obj:
                 a('; BY_OBJECT: parts print one after another in color'
                   ' order, M600 only at the color boundaries')
-            a('; R133 TRUE proportions (calipers): feet 15.4 x 7.8, legs'
-              ' 14.87 total, torso trapezoid %.1f->%.1f wide x %.1f deep x'
-              ' %.1f tall, head O%.1f x %.1f - assembled %.1fmm like the'
-              ' original (no hat)'
+            a('; nominal design: feet 15.4 x 7.8, legs 14.87, torso'
+              ' %.1f->%.1f wide x %.1f deep x %.1f tall, head O%.1f x'
+              ' %.1f - assembled %.1fmm; not a verified original'
               % (tor_w0, tor_w1, tor_d, nl_tor * layer_h, head_d,
                  nl_hed * layer_h, assembled))
             if mode == 'PARTS':
-                a('; assembly without glue, like the real thing: the torso'
-                  ' chamber drops over the hip pivot (legs swing), the arm'
-                  ' pin O%.1f clicks into the shoulder dent (arms swing'
-                  ' front/back), the head presses onto the neck post and'
-                  ' turns; every part prints with TWO walls'
+                a('; intended assembly uses hip, shoulder and neck features;'
+                  ' pin O%.1f; assembly and movement require testing'
                   % (2 * pin_r))
-                a('; R133: the ARM prints LYING ON ITS BACK - bent'
-                  ' silhouette, shoulder pin O%.1f standing on the O%.1f'
-                  ' cap, hand grip O%.1f a clean vertical tube'
+                a('; ARM prints LYING ON ITS BACK - shoulder pin O%.1f on'
+                  ' O%.1f cap, nominal hand grip O%.1f'
                   % (2 * pin_r, 2 * cap_r, 2 * grip_r))
             else:
-                a('; SINGLE: arms + head grown in place, feet still click'
-                  ' onto studs, the head still takes hats at 100%')
+                a('; SINGLE: arms and head fused; fit requires testing')
             if abs(scale - 100.0) < 0.5:
-                a('; 100% = ORIGINAL SIZE and system-true: hands grip O4.8'
-                  ' studs and axes, hats sit on the head stud, feet click'
-                  ' onto studs (anti-studs underneath)')
+                a('; 100% = nominal design size; compatibility not verified')
             else:
-                a('; %g%% = scaled display figure - it only mates with the'
-                  ' system at 100%%' % scale)
-                notes.append('scaled %g%% - hands/hats/feet mate only at'
-                             ' 100%%' % scale)
+                a('; %g%% = scaled figure; compatibility not verified' % scale)
+                notes.append('scaled %g%% - fit requires testing' % scale)
             for _n126 in notes:
                 a('; note: %s' % _n126)
             a('; filament_type = %s' % material)
@@ -21783,11 +24224,13 @@ def make_figures(count=1, scale=100.0, layer_h=0.2, material='PLA',
                         prev_ci = c['ci']
                         pen.holes = []
                         for li in range(1, c['nl'] + 1):
+                            if tick: tick()
                             z = round(first_h + (li - 1) * layer_h, 3)
                             _layer_head(li, z)
                             _emit_part(c, li, z)
                 else:
                     for li in range(1, pl_layers + 1):
+                        if tick: tick()
                         z = round(first_h + (li - 1) * layer_h, 3)
                         _layer_head(li, z)
                         for c in plist:
@@ -21865,12 +24308,15 @@ def make_figures(count=1, scale=100.0, layer_h=0.2, material='PLA',
     return first_out, info
 
 
+@_atomic_image_output
 def make_colorpic(src, width_mm=120.0, layer_h=0.2, bands=4, colors='',
                   band_h=0.8, ironing=True, brim_loops=3, gamma=1.0,
                   material='PLA', bed=None, bed_margin=6.0, nozzle=0.6,
-                  out_dir='.', version=1, contrast=True, swap=True):
+                  out_dir='.', version=1, contrast=True, swap=True, invert=False,
+                  source_revision=None, algorithm='LINEAR'):
     """R120: photo -> COLOR picture (settings mirror the lithophane generator).
 
+    invert = str(invert).strip().lower() in ('1', 'true', 'on', 'yes')
     width_mm = the picture size in XY on the bed (Y follows the aspect).
     bands = 2..8 luminance levels, LIGHT FIRST: band 0 = the lightest color
     and covers the whole area (the base), every darker band prints its
@@ -21897,8 +24343,7 @@ def make_colorpic(src, width_mm=120.0, layer_h=0.2, bands=4, colors='',
         raise ValueError('color picture source must be .png/.jpg/.jpeg (got %r)' % ext)
     if not os.path.isfile(src):
         raise ValueError('image not found: %s' % src)
-    with open(src, 'rb') as f:
-        data = f.read()
+    data = _read_image_bytes(src, expected_revision=source_revision)
     w, h, lum = _img_luma(data, kind, max_dim=768)   # R223 RAM cap (see _img_luma)
 
     # ---- colors: palette codes, light -> dark --------------------------------
@@ -21941,6 +24386,9 @@ def make_colorpic(src, width_mm=120.0, layer_h=0.2, bands=4, colors='',
     grid, rep = _litho_grid(lum, w, h, cols, rows, gamma=gamma, levels=0,
                             mirror=False)
     grid = grid[::-1]
+    if invert:
+        grid = _invert_grid(grid)
+        rep += ' + inverted'
     if contrast:
         grid = _img_boost128(grid, 1.35)
         rep += ' + contrast boost'
@@ -21948,8 +24396,21 @@ def make_colorpic(src, width_mm=120.0, layer_h=0.2, bands=4, colors='',
     # quantize into band levels: 0 = lightest ... bands-1 = darkest
     # R133g: NEAREST level (not floor) - clean multi-tone images keep
     # their middle tones even with the contrast boost on
-    LV = [[min(bands - 1, int(grid[r][c] * bands + 0.5))
-           for c in range(cols)] for r in range(rows)]
+    algorithm = str(algorithm or 'LINEAR').upper()
+    if algorithm not in ('LINEAR', 'KMEANS', 'ADAPTIVE'):
+        raise ValueError('colorpic algorithm must be LINEAR, KMEANS or ADAPTIVE')
+    if algorithm == 'LINEAR':
+        LV = [[min(bands - 1, _tone_level(grid[r][c], bands))
+               for c in range(cols)] for r in range(rows)]
+    else:
+        import r2_imaging as _rim
+        LV, _ = _rim.quantize(_rim.median3(grid), bands, method=algorithm)
+        # Area-based speckle removal from the recovered imaging work. Preserve
+        # nested cumulative bands; this is not a minimum-width guarantee.
+        _min_cells = max(2, int(round((1.2 / wid) ** 2)))
+        LV = _rim.clean_tone_speckles(LV, bands, _min_cells)
+        notes.append('tone speckles removed below %d cells' % _min_cells)
+    notes.append('tone algorithm: ' + algorithm)
     total_layers = bands * n_band
     cx = (ux0 + ux1) / 2.0
     cy = (uy0 + uy1) / 2.0
@@ -22190,14 +24651,14 @@ def make_colorpic(src, width_mm=120.0, layer_h=0.2, bands=4, colors='',
             'colors': [_cols120[i] for i in range(bands)],
             'color_names': [COLORPIC_PALETTE[c][0] for c in _cols120],
             'ironing': bool(ironing), 'swap': bool(swap),
-            'contrast': bool(contrast), 'tower': tower is not None,
+            'contrast': bool(contrast), 'invert': bool(invert), 'tower': tower is not None,
             'notes': notes}
     return out, info
 
 
 def make_seal(od=40.0, id_=20.0, height=1.2, profile='FLAT', ironing=False,
               layer_h=0.2, first_h=None, material='TPU', bed=None,
-              bed_margin=6.0, nozzle=0.6, out_dir='.', version=1):
+              bed_margin=6.0, nozzle=0.6, out_dir='.', version=1, tick=None):
     """R89: gasket / seal ring (Dichtung) - OD/ID/height, FLAT face or with a
     center GROOVE (Nut) that splits the sealing face into two raised lips:
     less contact area = higher surface pressure = seals better on uneven
@@ -22316,6 +24777,7 @@ def make_seal(od=40.0, id_=20.0, height=1.2, profile='FLAT', ironing=False,
         _emit_loop(pen, band_pts(r0, r1, out_in=flip), e, feed, close=False)
 
     for li in range(1, layers + 1):
+        if tick: tick()
         z = round(first_h + (li - 1) * layer_h, 3)
         a(';LAYER_CHANGE')
         a(';Z:%.3f' % z)
@@ -22361,13 +24823,8 @@ def make_seal(od=40.0, id_=20.0, height=1.2, profile='FLAT', ironing=False,
     a('M107')
     a('PRINT_END')
 
-    fname = 'V%02d_Seal_%.0fx%.0fx%.2g.gcode' % (
-        _next_gen_version(out_dir), od, id_, height_real)
-    fname = _dedupe_gen_fname(out_dir, fname)
-    out = os.path.join(out_dir, fname)
-    with open(out, 'w') as f:
-        f.write('\n'.join(L) + '\n')
-    _gen_normalize_speeds(out)   # R159: uniform 60/1500 + travel 180/8000
+    out, fname = _write_named_generator(
+        out_dir, '%s%.0fx%.0f' % ('Groove' if groove else 'Flat', od, id_), 'Seal', L, tick)
     info = {'file': fname, 'kind': 'seal', 'od': od, 'id': id_,
             'height': height_real, 'layers': layers,
             'profile': 'GROOVE' if groove else 'FLAT', 'ironing': bool(ironing),
@@ -22731,7 +25188,7 @@ _STL_TARGET_BOXES216 = 45000   # R216: viewer budget (~27 MB / 540k tris) -
                                # texture strokes) are dropped and named
 
 
-def _obj_export(directory, rel, out_dir=None):
+def _obj_export(directory, rel, out_dir=None, trusted_source=None, tick=None):
     """R2.14 (arena): rebuild the object-only Wavefront OBJ from a finished
     G-code. Returns (rel_obj, info_dict). Reads the source, never writes it.
 
@@ -22743,13 +25200,23 @@ def _obj_export(directory, rel, out_dir=None):
     rel = str(rel).strip().strip('/').replace('\\', '/')
     for bad in (';', '"', "'", '#'):
         rel = rel.replace(bad, '')
-    src = os.path.join(directory, rel)
+    if trusted_source is None:
+        # Older direct/nonce routes do not pass through durable intake's
+        # source resolver. Permit in-root aliases, but never traverse out.
+        rel, src = _file_fix_target(directory, rel)
+    else:
+        src = trusted_source  # already-owned durable intake snapshot
     if not os.path.isfile(src):
         raise FileNotFoundError('file not found: %s' % rel)
     import gzip  # R286: lazy (Generator-only .gz)
     opener = gzip.open if src.lower().endswith('.gz') else open
     with opener(src, 'rt', errors='replace') as f:
+        before = os.fstat(f.fileno())
         raw = f.read()
+        after = os.fstat(f.fileno())
+    identity = lambda st: (st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns, st.st_ctime_ns)
+    if identity(before) != identity(after) or identity(os.stat(src)) != identity(before):
+        raise ValueError('OBJ source changed during read; submit again')
 
     # ---- pass 0a (R253 + C-fix): which feature kinds ACTUALLY EXTRUDE? ----
     # Honors G90/G91 (incl. Klipper G91 E-rel), M82/M83, G92 X/Y/Z/E, and only
@@ -22764,7 +25231,8 @@ def _obj_export(directory, rel, out_dir=None):
     _kerel = False
     _krel = False
     _ktype = 'CUSTOM'
-    for ln in raw.split('\n'):
+    for line_index, ln in enumerate(raw.split('\n')):
+        if tick and line_index % 2000 == 0: tick()
         if ln[:1] == ';':
             _m214k = TYPE_RE.match(ln)
             if _m214k:
@@ -22879,7 +25347,8 @@ def _obj_export(directory, rel, out_dir=None):
     run = None
     excl_mm = {}             # skipped extrusion length per excluded type
     incl_mm = 0.0
-    for ln in raw.split('\n'):
+    for line_index, ln in enumerate(raw.split('\n')):
+        if tick and line_index % 2000 == 0: tick()
         if ln.startswith(';'):
             m214 = TYPE_RE.match(ln)
             if m214:
@@ -23074,7 +25543,8 @@ def _obj_export(directory, rel, out_dir=None):
         if base.lower().endswith(ext):
             base = base[:-len(ext)]
             break
-    out = os.path.join(outdir, base + '_object.obj.gcode')
+    from r2_output_names import insert_marker
+    out = os.path.join(outdir, insert_marker(base, 'Obj') + '.obj.gcode')
     n_tri = 0
     n_box = 0
     import tempfile as _tempfile_stl
@@ -23104,6 +25574,7 @@ def _obj_export(directory, rel, out_dir=None):
             n_tri += 1
 
         for r in runs:
+            if tick: tick()
             pts, zv, e_sum, len_sum = r[0], r[1], r[2], r[3]
             if n_box >= _STL_MAX_BOXES214:
                 break
@@ -23153,51 +25624,59 @@ def _obj_export(directory, rel, out_dir=None):
         _obj_fo.flush()
         os.fsync(_obj_fo.fileno())
         _obj_fo.close()
-        os.replace(_obj_tmp, out)
-    except Exception:
-        try:
-            os.unlink(_obj_tmp)
-        except OSError:
-            pass
-        if _obj_fo is not None and not _obj_fo.closed:
-            try:
-                _obj_fo.close()
-            except Exception:
-                pass
-        raise
-    # ---- prove the OBJ is a real Wavefront mesh -------------------------------
-    # Same silent-corruption guard as the former STL: the OBJ must carry
-    # vertices AND faces, and the face indices must stay within the vertex
-    # count. The field .142h export was silently corrupted AFTER writing (the
-    # watcher tagged it as a print file and put text in front of it) - this
-    # check makes any future corruption loud instead of silent.
-    try:
-        with open(out, 'r', encoding='utf-8', errors='replace') as _chk:
-            _vlines = _flines = 0
-            _maxidx = 0
-            for _ln in _chk:
+        # Validate the private completed file before it can become visible.
+        # A failed read or a malformed face is an error, not a successful export.
+        with open(_obj_tmp, 'r', encoding='utf-8', errors='strict') as _chk:
+            _vlines = _flines = _maxidx = 0
+            for _line_no, _ln in enumerate(_chk):
+                if tick and _line_no % 2000 == 0: tick()
                 _s = _ln.strip()
+                if not _s or _s.startswith('#'):
+                    continue
                 if _s.startswith('v '):
+                    _parts = _s.split()[1:]
+                    try:
+                        _valid = len(_parts) == 3 and all(math.isfinite(float(v)) for v in _parts)
+                    except (ValueError, OverflowError):
+                        _valid = False
+                    if not _valid:
+                        raise RuntimeError('invalid OBJ vertex')
                     _vlines += 1
                 elif _s.startswith('f '):
                     _flines += 1
-                    for _tok in _s[2:].split():
-                        try:
-                            _iv = int(_tok.split('/')[0])
-                        except ValueError:
-                            continue
-                        if _iv > _maxidx:
-                            _maxidx = _iv
+                    _tokens = _s[2:].split()
+                    if len(_tokens) != 3:
+                        raise RuntimeError('invalid OBJ face')
+                    try:
+                        _indices = [int(_tok) for _tok in _tokens]
+                    except ValueError as _error:
+                        raise RuntimeError('invalid OBJ face index') from _error
+                    if any(_iv <= 0 for _iv in _indices) or len(set(_indices)) != 3:
+                        raise RuntimeError('invalid OBJ face index')
+                    _maxidx = max(_maxidx, *_indices)
+                    if _maxidx > _vlines:
+                        raise RuntimeError('OBJ face index overflow')
+                else:
+                    raise RuntimeError('unexpected OBJ record')
             if _vlines <= 0 or _flines <= 0:
-                raise RuntimeError(
-                    'the written OBJ has no vertices or faces (corrupt): '
-                    'v=%d f=%d' % (_vlines, _flines))
+                raise RuntimeError('the written OBJ has no vertices or faces (corrupt): '
+                                   'v=%d f=%d' % (_vlines, _flines))
             if _maxidx > _vlines:
-                raise RuntimeError(
-                    'the written OBJ references vertex %d but only %d '
-                    'vertices exist (index overflow)' % (_maxidx, _vlines))
-    except OSError:
-        pass
+                raise RuntimeError('the written OBJ references vertex %d but only %d '
+                                   'vertices exist (index overflow)' % (_maxidx, _vlines))
+        from r2_output_group import publish_group
+        def _next_obj(path):
+            from r2_output_names import b_suffix
+            stem = os.path.basename(path)[:-len('.obj.gcode')]
+            return os.path.join(os.path.dirname(path), b_suffix(stem + '.gcode')[:-6] + '.obj.gcode')
+        out = publish_group([(_obj_tmp, out)], collision=_next_obj, tick=tick)[0]
+    finally:
+        if _obj_fo is not None and not _obj_fo.closed:
+            _obj_fo.close()
+        try:
+            os.unlink(_obj_tmp)
+        except FileNotFoundError:
+            pass
     info = {'file': out, 'boxes': n_box, 'tris': n_tri,
             'layers': len(z_h), 'runs': len(runs), 'incl_mm': incl_mm,
             'excl': excl_mm, 'capped': n_box >= _STL_MAX_BOXES214,
@@ -23206,7 +25685,7 @@ def _obj_export(directory, rel, out_dir=None):
             'segments': _nseg216, 'obj_vertices': _obj_n}
     return os.path.relpath(out, directory), info
 
-def _optimize_copy(directory, rel, snap):
+def _optimize_copy(directory, rel, snap, out_dir=None, trusted_source=None, tick=None):
     """R169: write the non-invasive optimized copy. The SOURCE file is only
     READ (md5-proof: never written to); the copy lands in
     <directory>/optimized/<basename>. Returns (rel_dest, baked_list)."""
@@ -23216,7 +25695,7 @@ def _optimize_copy(directory, rel, snap):
         rel = rel.replace(bad, '')
     if not rel.lower().endswith(('.gcode', '.gco', '.g')):
         rel = rel + '.gcode' if '.' not in os.path.basename(rel) else rel
-    src = os.path.join(directory, rel)
+    src = trusted_source if trusted_source is not None else os.path.join(directory, rel)
     if not os.path.isfile(src):
         raise ValueError('source not found: %s' % rel)
     if rel.lower().endswith('.gz') or rel.lower().endswith('.zip'):
@@ -23227,7 +25706,7 @@ def _optimize_copy(directory, rel, snap):
     snap = _opt_parse_snap(snap) or {}
     app = _copy169.deepcopy(snap)
     base = os.path.basename(rel)
-    odir = os.path.join(directory, 'optimized')
+    odir = out_dir or os.path.join(directory, 'optimized')
     os.makedirs(odir, exist_ok=True)
     dest = os.path.join(odir, base)
     # same basename from a DIFFERENT source file -> prefix the subfolder
@@ -23370,6 +25849,7 @@ def _optimize_copy(directory, rel, snap):
             _led169[0] += len(raw)
             _led169[1] += 1
             if not _led169[1] % 4096:
+                if tick: tick()
                 _job_led(min(99, 100 * _led169[0] // _led169_sz))
             ls = raw.strip()
             if fi_line and ls == fi_line and not fi_done:
@@ -23725,19 +26205,236 @@ QF_TYPES = {';TYPE:': None}
 def _qf_type_of(line):
     """feature type of a raw line (slicer comments + our own markers)"""
     _l = line.strip()
-    if _l.startswith(';TYPE:'):
-        _t = _l[6:].strip()
-    elif _l.startswith('APPLY_TYPE'):
-        _t = _l.split('TYPE=', 1)[-1].strip().split()[0] \
-            if 'TYPE=' in _l else ''
-    elif _l.startswith(';FEATURE:'):
-        _t = _l[9:].strip()
+    m = TYPE_RE.match(_l)
+    if m:
+        _t = m.group(1).strip()
+    elif _l.startswith('APPLY_TYPE') and 'TYPE=' in _l:
+        _t = _l.split('TYPE=', 1)[1].strip().split()[0]
     else:
         return None
     return _t.upper().replace(' ', '').replace('_', '-'), _t
 
 
+def _qf_segments_touch(p, q, a, b):
+    """Conservatively count intersections, including collinear and endpoint touches."""
+    def orient(x, y, z):
+        return (y[0] - x[0]) * (z[1] - x[1]) - (y[1] - x[1]) * (z[0] - x[0])
+    def on(x, y, z):
+        return (min(x[0], y[0]) - 1e-9 <= z[0] <= max(x[0], y[0]) + 1e-9 and
+                min(x[1], y[1]) - 1e-9 <= z[1] <= max(x[1], y[1]) + 1e-9)
+    d1, d2, d3, d4 = orient(p, q, a), orient(p, q, b), orient(a, b, p), orient(a, b, q)
+    if ((d1 > 1e-9 and d2 < -1e-9) or (d1 < -1e-9 and d2 > 1e-9)) and \
+       ((d3 > 1e-9 and d4 < -1e-9) or (d3 < -1e-9 and d4 > 1e-9)):
+        return True
+    return ((abs(d1) <= 1e-9 and on(p, q, a)) or
+            (abs(d2) <= 1e-9 and on(p, q, b)) or
+            (abs(d3) <= 1e-9 and on(a, b, p)) or
+            (abs(d4) <= 1e-9 and on(a, b, q)))
+
+
+def _motion_fix_preflight(path, mode):
+    """Reject modal/sequence cases the in-place travel transforms cannot model.
+
+    A bounded streaming pass runs before any temporary output is created.
+    This is deliberately narrower than the G-code accepted by Klipper.
+    """
+    xy_absolute = False
+    e_mode = None
+    known_x = known_y = False
+    moved = False
+    ended = False
+    z = None
+    armor = None
+    iron = False
+    iron_displaced = False
+    e_position = None
+    n = 0
+    word = re.compile(r'([A-Za-z])\s*([-+]?(?:\d+(?:\.\d*)?|\.\d+))')
+
+    def fail(line, why):
+        raise ValueError('%s fix: unsupported line %d (%s); file unchanged' % (mode, line, why))
+
+    with open(path, 'r', errors='strict', encoding='utf-8') as src:
+        for n, raw in enumerate(src, 1):
+            if len(raw) > 65536:
+                fail(n, 'line too long')
+            stripped = raw.strip()
+            typ = _qf_type_of(stripped)
+            if typ is not None:
+                if armor:
+                    fail(n, 'feature change inside retract')
+                iron = _canon_type(typ[1]) == 'IRONING'
+                continue
+            code = raw.split(';', 1)[0].strip()
+            if not code:
+                continue
+            tokens = code.split(None, 1)
+            cmd = tokens[0]
+            args = tokens[1] if len(tokens) > 1 else ''
+            if cmd != cmd.upper():
+                fail(n, 'lowercase command')
+            if ended:
+                fail(n, 'command after print end')
+            if cmd in ('G0', 'G1'):
+                parsed = list(word.finditer(args))
+                rest = word.sub('', args)
+                if rest.strip():
+                    fail(n, 'unrecognised motion parameter')
+                values = {}
+                for match in parsed:
+                    key = match.group(1).upper()
+                    value = float(match.group(2))
+                    if key not in 'XYZEF' or key in values or not math.isfinite(value):
+                        fail(n, 'invalid or duplicate motion parameter')
+                    values[key] = value
+                has_xy = 'X' in values or 'Y' in values
+                if (has_xy or 'Z' in values) and not xy_absolute:
+                    fail(n, 'absolute XYZ not established')
+                if 'E' in values and e_mode is None:
+                    fail(n, 'extruder mode not established')
+                if mode == 'quality' and 'E' in values and e_mode != 'relative':
+                    fail(n, 'absolute extrusion is not supported')
+                if 'X' in values:
+                    known_x = True
+                if 'Y' in values:
+                    known_y = True
+                if mode == 'quality' and has_xy and not (known_x and known_y):
+                    fail(n, 'initial XY position is incomplete')
+                if mode == 'quality' and has_xy and values.get('E', 0) > 0 and z is None and 'Z' not in values:
+                    fail(n, 'extrusion Z position is unknown')
+                if mode == 'quality' and armor and has_xy and 'Z' in values:
+                    fail(n, 'combined XY and Z inside retract')
+                if mode == 'speed' and iron_displaced:
+                    if not (iron and 'E' in values):
+                        if not ('X' in values and 'Y' in values and 'E' not in values and 'Z' not in values and 'F' in values):
+                            fail(n, 'ironing requires a full XY travel with F before later motion')
+                        iron_displaced = False
+                if mode == 'speed' and iron and 'E' in values:
+                    delta = values['E'] if e_mode == 'relative' else (values['E'] - e_position if e_position is not None else None)
+                    if delta is None or delta <= 0 or not has_xy or 'Z' in values:
+                        fail(n, 'ironing contains retraction, prime or Z motion')
+                    iron_displaced = True
+                if 'E' in values:
+                    if e_mode == 'absolute':
+                        e_position = values['E']
+                    elif e_position is not None:
+                        e_position += values['E']
+                if mode == 'quality' and 'E' in values and values['E'] < 0:
+                    if has_xy or 'Z' in values:
+                        fail(n, 'combined wipe and retract')
+                    if armor is not None:
+                        fail(n, 'multiple retract moves')
+                    if armor is None:
+                        armor = {'kind': 'explicit', 'e': 0.0, 'z': z}
+                    if armor['kind'] != 'explicit':
+                        fail(n, 'mixed firmware and explicit retract')
+                    armor['e'] += values['E']
+                elif mode == 'quality' and 'E' in values and values['E'] > 0 and armor:
+                    if armor['kind'] != 'explicit' or has_xy or 'Z' in values:
+                        fail(n, 'unpaired retract or prime')
+                    if abs(armor['e'] + values['E']) > 1e-6:
+                        fail(n, 'retract and prime differ')
+                    if z != armor['z']:
+                        fail(n, 'retract changes final Z')
+                    armor = None
+                if 'Z' in values:
+                    z = values['Z']
+                moved = moved or has_xy or 'E' in values or 'Z' in values
+                continue
+            if cmd in ('G10', 'G11') and mode == 'speed':
+                if args or iron:
+                    fail(n, 'unsupported firmware retract in ironing')
+                continue
+            if cmd in ('G10', 'G11') and mode == 'quality':
+                if args:
+                    fail(n, 'parameterised firmware retract')
+                if cmd == 'G10':
+                    if armor:
+                        fail(n, 'nested retract')
+                    armor = {'kind': 'firmware', 'z': z}
+                else:
+                    if not armor or armor['kind'] != 'firmware' or armor['z'] != z:
+                        fail(n, 'unpaired firmware retract or changed Z')
+                    armor = None
+                continue
+            if armor:
+                fail(n, 'command inside retract')
+            if mode == 'speed' and iron_displaced:
+                fail(n, 'command before safe post-ironing XY travel')
+            if cmd in ('G90', 'G91', 'M82', 'M83') and args:
+                fail(n, 'parameters on modal command')
+            if cmd == 'G90':
+                xy_absolute = True
+            elif cmd == 'G91':
+                xy_absolute = False
+            elif cmd == 'M82':
+                e_mode = 'absolute'
+            elif cmd == 'M83':
+                e_mode = 'relative'
+            elif cmd == 'G92':
+                m = re.fullmatch(r'E\s*([-+]?(?:\d+(?:\.\d*)?|\.\d+))', args)
+                if not m:
+                    fail(n, 'only an explicit G92 E reset is supported')
+                e_position = float(m.group(1))
+                if not math.isfinite(e_position):
+                    fail(n, 'invalid extruder reset')
+            elif cmd in ('G2', 'G3', 'G20', 'M200', 'SET_GCODE_OFFSET',
+                          'ACTIVATE_EXTRUDER', 'SET_KINEMATIC_POSITION', 'G28'):
+                if cmd != 'G28' or moved:
+                    fail(n, 'unsupported motion, units, offset or tool change')
+            elif cmd == 'PRINT_END':
+                ended = True
+            elif cmd in ('M104', 'M109', 'M140', 'M190', 'M106', 'M107',
+                         'M204', 'M220', 'M221', 'M400', 'M117', 'M73',
+                         'SET_VELOCITY_LIMIT', 'SET_PRESSURE_ADVANCE',
+                         'SET_RETRACTION', 'RESPOND'):
+                pass
+            elif cmd in ('START_PRINT', 'PRINT_START') and not moved:
+                xy_absolute = False
+                e_mode = None
+                e_position = None
+            else:
+                fail(n, 'unknown command may alter motion state')
+        if armor:
+            fail(n, 'unterminated retract')
+        if iron_displaced:
+            fail(n, 'ironing lacks safe post-ironing XY travel')
+
+
+def _motion_fix_atomic(path, transform, mode):
+    import tempfile
+    from r2_job_service import sha256_file
+    revision = _preview_key('', path)
+    if revision is None or os.path.islink(path):
+        raise ValueError('%s fix: invalid source' % mode)
+    digest = sha256_file(path)
+    _motion_fix_preflight(path, mode)
+    fd, tmp = tempfile.mkstemp(prefix='.r2-fix-', suffix='.tmp', dir=os.path.dirname(os.path.abspath(path)))
+    os.close(fd)
+    try:
+        os.chmod(tmp, os.stat(path).st_mode & 0o777)
+        return transform(path, tmp, revision, digest)
+    finally:
+        try:
+            os.unlink(tmp)
+        except FileNotFoundError:
+            pass
+
+
+def _motion_fix_publish(path, tmp, revision, digest):
+    from r2_job_service import sha256_file
+    if _preview_key('', path) != revision or sha256_file(path) != digest or _preview_key('', path) != revision:
+        raise OSError('source changed during fix; original not replaced')
+    os.replace(tmp, path)
+
+
 def _quality_fix_file(path):
+    if _is_data_file(path):
+        raise ValueError('quality fix: data file refused')
+    return _motion_fix_atomic(path, _quality_fix_transform, 'quality')
+
+
+def _quality_fix_transform(path, tmp, revision, digest):
     """R249: QUALITY fix on a sliced file - protect the skin, never the run.
 
     A travel keeps (or gets) retract + hop when its straight line meets ink
@@ -23751,7 +26448,6 @@ def _quality_fix_file(path):
     if _is_data_file(path):      # R253: binary data
         return 0, 0, 0, 0
 
-    tmp = path + '.qty'
     dropped = kept = injected = naked = 0
     cs = 2.0
     # ink index: {(cx, cy): [(ax, ay, bx, by, z, sacred), ...]} - ALL layers,
@@ -23768,9 +26464,13 @@ def _quality_fix_file(path):
     z_hist = []
     ret_e = None                   # retract length seen in this file
     unret_e = None                 # matching unretract
-    ret_f = 3600.0
+    ret_f = None
+    feed = None
 
     def _reg(ax, ay, bx, by, zz, sacred):
+        cells = (int(max(ax, bx) // cs) - int(min(ax, bx) // cs) + 1) * (int(max(ay, by) // cs) - int(min(ay, by) // cs) + 1)
+        if cells > 100000:
+            raise ValueError('quality fix: extrusion span too large; file unchanged')
         for cx in range(int(min(ax, bx) // cs), int(max(ax, bx) // cs) + 1):
             for cy in range(int(min(ay, by) // cs),
                             int(max(ay, by) // cs) + 1):
@@ -23781,10 +26481,10 @@ def _quality_fix_file(path):
         """-> (crosses_same_layer, crosses_sacred) for the travel line"""
         tvx, tvy = x1 - x0, y1 - y0
         tl = math.hypot(tvx, tvy)
-        if tl < 0.25 or not ink:
+        if tl < 1e-9 or not ink:
             # nothing known yet (first travel of a layer/file) -> treat as
             # DANGEROUS. Being wrong here costs a blob, not a scratched skin.
-            return (True, True) if not ink else (False, False)
+            return (True, True)
         tvx, tvy = tvx / tl, tvy / tl
         step = cs * 0.5
         seen = set()
@@ -23803,13 +26503,19 @@ def _quality_fix_file(path):
                         continue
                     seen.add(key)
                     for (ax, ay, bx, by, zz, sac) in ink.get(key, ()):
-                        if _segs_cross((x0, y0), (x1, y1), (ax, ay), (bx, by)):
+                        if _qf_segments_touch((x0, y0), (x1, y1), (ax, ay), (bx, by)):
                             if sac:
                                 sacred = True
                             if zz is not None and abs(zz - _lay) <= _tol:
                                 near = True
             i += 1
         return near, sacred
+
+    def _keep_block_feed(ls):
+        for key, value in PARAM_RE.findall(ls.split(';', 1)[0]):
+            if key.upper() == 'F':
+                block['travel_lines'].append('G1 F%s\n' % value)
+                break
 
     def _flush(fo):
         nonlocal kept, dropped, block
@@ -23829,6 +26535,15 @@ def _quality_fix_file(path):
             if block['travel_lines']:
                 for line in block['travel_lines']:
                     fo.write(line)
+            # Removed hop/prime moves may have changed the modal feed rate.
+            # Restore the last explicit F from the original block.
+            last_f = None
+            for item in block['lines']:
+                for key, value in PARAM_RE.findall(item.split(';', 1)[0]):
+                    if key.upper() == 'F':
+                        last_f = value
+            if last_f is not None:
+                fo.write('G1 F%s\n' % last_f)
         block = None
 
     with open(path, 'r', errors='replace') as fi, \
@@ -23845,11 +26560,19 @@ def _quality_fix_file(path):
                 _flush(fo)
                 fo.write(line)
                 continue
-            if raw_ln.startswith(';'):
-                fo.write(line)
+            if ls.startswith(';'):
+                if block is not None:
+                    block['lines'].append(line)
+                    block['travel_lines'].append(line)
+                else:
+                    fo.write(line)
                 continue
             if not ls:
-                fo.write(line)
+                if block is not None:
+                    block['lines'].append(line)
+                    block['travel_lines'].append(line)
+                else:
+                    fo.write(line)
                 continue
             if not ls.startswith(('G0', 'G1', 'G10', 'G11')):
                 fo.write(line)
@@ -23874,6 +26597,8 @@ def _quality_fix_file(path):
                 continue
             pr = parse_params(ls)
             has_xy = 'X' in pr or 'Y' in pr
+            if 'F' in pr:
+                feed = pr['F']
             de = 0.0
             if 'E' in pr:
                 de = pr['E'] if e_rel else pr['E'] - e
@@ -23904,23 +26629,23 @@ def _quality_fix_file(path):
                 # naked crossing with the same numbers the file uses elsewhere
                 if has_xy is False and ret_e is None:
                     ret_e = abs(de)
-                    _mf = re.search(r'F(\d+(?:\.\d+)?)', ls)
-                    if _mf:
-                        ret_f = float(_mf.group(1))
+                    ret_f = feed
                 if block is None:
                     block = {'lines': [line], 'travel_lines': [],
                              'travels': []}
                 else:
                     block['lines'].append(line)
+                _keep_block_feed(ls)
                 if has_xy:
                     x = pr.get('X', x)
                     y = pr.get('Y', y)
                 continue
             if de > 0 and not has_xy:
-                if ret_e is not None and unret_e is None:
+                if block is not None and ret_e is not None and unret_e is None:
                     unret_e = de
                 if block is not None:
                     block['lines'].append(line)
+                    _keep_block_feed(ls)
                     _flush(fo)
                 else:
                     fo.write(line)
@@ -23928,6 +26653,7 @@ def _quality_fix_file(path):
             if not has_xy:
                 if block is not None:
                     block['lines'].append(line)
+                    _keep_block_feed(ls)
                 else:
                     fo.write(line)
                 continue
@@ -23936,15 +26662,17 @@ def _quality_fix_file(path):
             ny = pr.get('Y', y)
             if block is None:
                 _n, _s = _scan_travel(x, y, nx, ny)
-                if (_n or _s) and ret_e:
-                    # NAKED crossing over the skin: the slicer gave it no
-                    # armor, we give it the file's own retract. Never a hop
-                    # (that would fight the file's Z handling).
+                if (_n or _s) and ret_e and ret_f is not None and feed is not None:
+                    # Inject only when both the known retract and the original
+                    # travel feed are known. Restore F after the added prime.
                     fo.write(';R2-QF-ARMOR naked %s crossing\n'
                              % ('skin' if _s else 'same-layer'))
-                    fo.write('G1 E-%.4f F%.0f\n' % (ret_e, ret_f))
+                    fo.write('G1 E-%.15g F%.15g\n' % (ret_e, ret_f))
+                    if 'F' not in pr:
+                        fo.write('G1 F%.15g\n' % feed)
                     fo.write(line)
-                    fo.write('G1 E%.4f F%.0f\n' % (unret_e or ret_e, ret_f))
+                    fo.write('G1 E%.15g F%.15g\n' % (unret_e or ret_e, ret_f))
+                    fo.write('G1 F%.15g\n' % feed)
                     injected += 1
                 else:
                     if _n or _s:
@@ -23964,7 +26692,7 @@ def _quality_fix_file(path):
                      'file\'s own retract, %d crossing(s) left as they were '
                      '(no retract in this file)\n'
                      % (dropped, kept, injected, naked))
-        os.replace(tmp, path)
+        _motion_fix_publish(path, tmp, revision, digest)
         return dropped, kept, injected, naked
     try:
         os.remove(tmp)
@@ -23974,6 +26702,12 @@ def _quality_fix_file(path):
 
 
 def _speed_fix_file(path):
+    if _is_data_file(path):
+        raise ValueError('speed fix: data file refused')
+    return _motion_fix_atomic(path, _speed_fix_transform, 'speed')
+
+
+def _speed_fix_transform(path, tmp, revision, digest):
     """R216 (.136n) + R249 (.142e): SPEED fix - the user's definition, exactly.
 
     Speed means SPEED, and it is allowed to be ugly: the nozzle may run over
@@ -23988,7 +26722,6 @@ def _speed_fix_file(path):
         meaning; relative-E files need nothing.
 
     Returns (merged_travels, iron_lines_dropped)."""
-    tmp = path + '.spd'
     merged = 0
     ironed = 0
     e_rel = True
@@ -24014,8 +26747,10 @@ def _speed_fix_file(path):
         pend = None
 
     def _praw(ls, key, cur):
-        m = re.search(r'(?i)[\s]' + key + r'(-?\d*\.?\d+)', ls)
-        return m.group(1) if m else cur
+        for name, value in PARAM_RE.findall(ls[2:]):
+            if name.upper() == key:
+                return value
+        return cur
 
     with open(path, 'r', errors='replace') as fi, open(tmp, 'w') as fo:
         for raw in fi:
@@ -24027,38 +26762,23 @@ def _speed_fix_file(path):
                 e_rel = True
             elif up == 'M82':
                 e_rel = False
+            elif up.startswith('G92 ') and 'E' in parse_params(up):
+                e_val = parse_params(up)['E']
             # a ;TYPE:/;FEATURE: line is a COMMENT - ls is empty for it,
             # the regex needs the raw line
-            tm = TYPE_RE.match(raw_ln)
-            if tm is not None:
+            feature = _qf_type_of(raw_ln)
+            if feature is not None:
                 _flush_travel(fo)
                 was_iron = in_iron
-                in_iron = (_canon_type(tm.group(1)) == 'IRONING')
+                in_iron = (_canon_type(feature[1]) == 'IRONING')
                 if in_iron:
                     e_before_iron = e_val
                     iron_e = None
                 elif was_iron:
                     if not e_rel and iron_e is not None \
                             and e_before_iron is not None \
-                            and abs(iron_e - e_before_iron) > 1e-9:
+                            and iron_e != e_before_iron:
                         fo.write('G92 E%s\n' % iron_e)
-                # the boundary line itself STAYS (an empty ironing block
-                # is honest: the pass was skipped, the structure remains)
-                fo.write(line + '\n')
-                continue
-            if ls.startswith('APPLY_TYPE'):
-                _flush_travel(fo)
-                was_iron = in_iron
-                in_iron = ('TYPE=IRONING' in up)
-                if in_iron:
-                    e_before_iron = e_val
-                    iron_e = None
-                elif was_iron:
-                    if not e_rel and iron_e is not None \
-                            and e_before_iron is not None \
-                            and abs(iron_e - e_before_iron) > 1e-9:
-                        fo.write('G92 E%s\n' % iron_e)
-                # the marker line stays - same rule as ;TYPE: above
                 fo.write(line + '\n')
                 continue
             if not ls or not ls.startswith(('G0', 'G1')) \
@@ -24089,6 +26809,11 @@ def _speed_fix_file(path):
                 _flush_travel(fo)
                 fo.write(line + '\n')
                 continue
+            # Keep annotated travels intact; their comments may be meaningful.
+            if ';' in line:
+                _flush_travel(fo)
+                fo.write(line + '\n')
+                continue
             # pure travel line - extend the chain
             if pend is None:
                 pend = {'x': None, 'y': None, 'f': None, 'n': 0}
@@ -24105,7 +26830,7 @@ def _speed_fix_file(path):
             fo.write('\n; R2-SPEEDFIX: %d travel line(s) merged into '
                      'direct ways, %d ironing move(s) skipped\n'
                      % (merged, ironed))
-        os.replace(tmp, path)
+        _motion_fix_publish(path, tmp, revision, digest)
         return merged, ironed
     try:
         os.remove(tmp)
@@ -24418,8 +27143,72 @@ def _travel_fix_file(path, accel=0, speed=0.0, markers=True):
     return n
 
 
+def _reconcile_generated_feature_header(path):
+    """Summarize marked XY extrusion and path-weighted emitted F/accel.
+
+    The physical XY path length per marked extruding move weights the values:
+    linear moves and R-form arcs count their chord, I/J arcs their true arc
+    length r*sweep (full circles 2*pi*r). Unknown, unmarked legacy files
+    retain their original declarations; while the start position is unknown
+    a move cannot be weighted. This is not a simulation of macro-altered
+    feed, nozzle pressure or actual deposition.
+    """
+    import tempfile
+    state = _FeatureExtrusionState()
+    active = None
+    feed = acceleration = None
+    stats = {}
+    saw_marker = False
+    with open(path, encoding='utf-8', errors='strict') as source:
+        for i, raw in enumerate(source):
+            if i % 2048 == 0: _job_tick(step=25)
+            code = raw.split(';', 1)[0].strip()
+            de = state.feed(raw)
+            up = code.upper()
+            if up.startswith('APPLY_TYPE '):
+                saw_marker = True
+                m = re.search(r'(?:^|\s)TYPE=([^\s]+)', up)
+                active = m.group(1).upper() if m else None
+            elif state.last_cmd == 'M204':
+                vals = parse_params(code)
+                acceleration = vals.get('S', vals.get('P', acceleration))
+            elif state.last_cmd in ('G0', 'G1', 'G2', 'G3'):
+                vals = parse_params(code)
+                if 'F' in vals and vals['F'] > 0: feed = vals['F'] / 60.0
+                length = state.last_length
+                if (de is not None and de > 0 and length > 1e-9 and active
+                        and 'FS_' + active.replace('-', '_') in _FS_KEYS_R160):
+                    data = stats.setdefault(active, {'feed': {}, 'accel': {}})
+                    for value, field in ((feed, 'feed'), (acceleration, 'accel')):
+                        if value is not None:
+                            key = round(value, 2)
+                            data[field][key] = data[field].get(key, 0.0) + length
+    if not saw_marker:
+        return
+    fd, temp = tempfile.mkstemp(prefix='.r2-gen-features-', dir=os.path.dirname(os.path.abspath(path)))
+    try:
+        with os.fdopen(fd, 'w', encoding='utf-8') as out, open(path, encoding='utf-8') as source:
+            for i, raw in enumerate(source):
+                if i % 2048 == 0: _job_tick(step=25)
+                if raw.startswith('_FILE_INFO'):
+                    line = re.sub(r'\s+(?:TYPES|FS_[A-Z0-9_-]+|FA_[A-Z0-9_-]+)=\S+', '', raw.rstrip('\n'))
+                    for key, data in stats.items():
+                        suffix = key.replace('-', '_')
+                        for label, field in (('FS_', 'feed'), ('FA_', 'accel')):
+                            if data[field]:
+                                value = max(data[field], key=data[field].get)
+                                line += ' %s%s=%g' % (label, suffix, value)
+                    if stats: line += ' TYPES=' + ','.join(stats)
+                    raw = line + '\n'
+                out.write(raw)
+        os.replace(temp, path)
+    finally:
+        try: os.unlink(temp)
+        except FileNotFoundError: pass
+
+
 def _gen_normalize_speeds(path, print_f=3600, travel_f=10800,
-                          accel=1500, travel_accel=8000, max_rate=400.0):
+                          accel=1500, travel_accel=8000, max_rate=400.0, first_fraction=0.5):
     """R159 (.119): ONE uniform speed image for a generated PRINT file -
     field rule: regular features 60 mm/s + 1500 mm/s2, travels 180 mm/s +
     8000 mm/s2. U46: first deposited Z per object is capped to half normal
@@ -24500,12 +27289,12 @@ def _gen_normalize_speeds(path, print_f=3600, travel_f=10800,
                                 r'\g<1>%g' % accel, ln)
                 ln = _re159.sub(r'(SPEED_TRAVEL=)[\d.]+',
                                 r'\g<1>%g' % (travel_f / 60.0), ln)
-                ln = _re159.sub(r'(SPEED_FIRST=)[\d.]+', r'\g<1>%g' % min(30,print_f/120.0), ln)
+                ln = _re159.sub(r'(SPEED_FIRST=)[\d.]+', r'\g<1>%g' % min(30,print_f*first_fraction/60.0), ln)
                 # R159 field rule: generated files start at 98% flow (their
                 # geometry does not inherit a slicer flow anyway)
                 ln = _re159.sub(r'(FLOW_RATIO=)[\d.]+', r'\g<1>0.98', ln)
                 # R160: per-feature keys for every type the file really has
-                _mt160 = _re159.search(r'TYPES=([A-Z,-]+)', ln)
+                _mt160 = _re159.search(r'TYPES=([A-Z0-9,-]+)', ln)
                 if _mt160:
                     for _t160 in _mt160.group(1).split(','):
                         _fs160 = 'FS_' + _t160.strip().replace('-', '_')
@@ -24580,7 +27369,7 @@ def _gen_normalize_speeds(path, print_f=3600, travel_f=10800,
                 if _object159 not in _first_z159:
                     _first_z159[_object159] = _z159
                 if _z159 is None or _first_z159[_object159] is None or _z159 <= _first_z159[_object159]+.0001:
-                    _f159 = min(_f159, print_f*.5, 1800)
+                    _f159 = min(_f159, print_f*first_fraction, 1800)
             # R159 rate cap: the 8-bit MCU serial budget (~400 sustained
             # moves/s) - a 0.05mm text stroke cannot run 60mm/s (would be
             # 1200/s = 'Timer too close'). Every move runs as fast as the
@@ -24605,6 +27394,7 @@ def _gen_normalize_speeds(path, print_f=3600, travel_f=10800,
                 _parts159=ln.split(';',1)
                 ln=_parts159[0].rstrip()+' F%d'%_f159+(' ;'+_parts159[1] if len(_parts159)>1 else '')
             fo.write(ln + '\n')
+    _reconcile_generated_feature_header(tmp)
     os.replace(tmp, path)
     return True
 
@@ -24620,7 +27410,7 @@ def rederive_apply_types(path):
     behind a ';TYPE:' line is re-derived from the slicer's own comment -
     ';TYPE:Wall outer' + 'APPLY_TYPE TYPE=CUSTOM' (the old exact-lookup miss)
     becomes WALL-OUTER. Only these pairs change, everything else streams
-    through byte-identical. The CALLER makes the .r2bak backup. Returns the
+    through byte-identical. The caller must preserve the original. Returns the
     number of corrected markers."""
     tmp = path + '.r172tmp'
     fixed = 0
@@ -24713,6 +27503,14 @@ def process(path, dry=False, verbose=False, retract_rewrite=False,
     type_at = {}             # (raw idx, filtered idx) -> canonical feature
     custom_blocks = 0        # R180: ;TYPE: blocks that stayed CUSTOM
     scan = _ZScan()
+    # Slicer settings can be in the footer. The scanner must know layer
+    # height before the first spiral move, just like the Range index.
+    _scan_height = _range_layer_height(path)
+    if _scan_height:
+        scan.spiral_threshold = _scan_height
+        scan.max_layer_step = min(0.6, max(0.35, _scan_height * 2 + 0.001))
+    _pending_layer_comment = False
+    _comment_covered_inserts = set()
     geom = _GeomScan()       # R111: rate/seam (always) + untagged classifier
     # feat_stats machine (R44): runs inline over the stream - filtered lines
     # (old tags / _FILE_INFO / APPLY_TYPE) never match a feature or move, so
@@ -24789,17 +27587,31 @@ def process(path, dry=False, verbose=False, retract_rewrite=False,
                             geom.set_dia(float(cfg['filament_diameter']))
                         except ValueError:
                             pass
+                    elif m.group(1) == 'layer_height':
+                        try:
+                            _lh_scan = float(cfg['layer_height'])
+                            if 0.04 <= _lh_scan <= 0.6:
+                                scan.spiral_threshold = _lh_scan
+                                scan.max_layer_step = min(0.6, max(0.35, _lh_scan * 2 + 0.001))
+                        except ValueError:
+                            pass
             # ---- 2) layer positions -------------------------------------------------
             # has_marks is only known at EOF - collect BOTH detectors and
             # decide afterwards, exactly like the old two-branch code.
             if LAYER_COMMENT.match(line):
                 comment_matches.append((i, j))
+                _pending_layer_comment = True
                 geom.mark_comment()
                 _cm_fresh_c2 = True
             _mo_c2 = _obj_start_c2.match(line)
             if _mo_c2:
                 _seen_objs_c2.add(_mo_c2.group(1))
+            _prior_inserts = len(scan.inserts)
             scan.step(i, j, ls)
+            if scan.last_extrusion_index == i:
+                if _pending_layer_comment and len(scan.inserts) > _prior_inserts:
+                    _comment_covered_inserts.add(i)
+                _pending_layer_comment = False
             geom.step(i, j, ls)
             m = zre.match(line)
             if m:
@@ -24981,10 +27793,22 @@ def process(path, dry=False, verbose=False, retract_rewrite=False,
             # inject after every layer-change comment
             insert_at = [('after', _aw(p)) for p in comment_matches]
             summary['method'] = 'layer comments'
+            # Markers can stop at the solid floor even for a short spiral.
+            # Infer every later depositing boundary rather than using a size
+            # or segment-count threshold. Never duplicate the first extrusion
+            # belonging to a real comment; sequential objects remain cautious.
+            _last_comment = comment_matches[-1][0]
+            _tail = [(kind, j if had_v1 else i) for kind, i, j in scan.inserts
+                     if i > _last_comment and i not in _comment_covered_inserts]
+            if scan.obj_changes == 0 and _tail:
+                insert_at += _tail
+                insert_at.sort(key=lambda item: item[1])
+                comment_layers += len(_tail)
+                summary['method'] = 'layer comments + spiral Z scan'
         else:
             # Z-scan fallback: watch extruding moves (E + X/Y), absolute Z only
             insert_at, obj_changes = scan.result(had_v1)
-            summary['by_object'] = obj_changes > 0
+            summary['by_object'] = scan.bed_returns > 0
             summary['method'] = 'Z scan'
     # R258 (Option B): for files WITHOUT layer comments the reported
     # TOTAL_LAYERS is the physical positive-extrusion estimate
@@ -25009,7 +27833,7 @@ def process(path, dry=False, verbose=False, retract_rewrite=False,
     # also holds for UPGRADED files (marks already present) and R2-marked files
     if not summary['by_object']:
         falls = sum(1 for a, b in zip(zs_fall, zs_fall[1:]) if b < a - 1.0)
-        summary['by_object'] = falls > 0
+        summary['by_object'] = falls > 0 or scan.bed_returns > 0
 
     # ---- 3) build the _FILE_INFO call ---------------------------------------------
     info = ['_FILE_INFO']
@@ -25440,20 +28264,32 @@ class _ZScan:
         self.inserts = []
         self.obj_changes = 0
         self.rises = 0          # emitted layer-rise markers (Option B metric)
-        self.big_rises = 0      # extrusion Z jumps > 0.35mm (physical count only, never a marker)
+        self.big_rises = 0      # extrusion Z jumps above max_layer_step (physical count only)
         self.bed_returns = 0    # print-unit restarts: fall >= 1mm back to the bed
         self.z_first_ext = None # Z of the first extruding move
+        self.first_index = None # raw line index of that move
+        self.last_extrusion_index = None
+        self.range_first_prep = None
+        self.range_inserts = [] # (extrusion index, preceding travel index)
+        self._range_prep = None
         self.prev_z = None      # effective Z of the last EXTRUDING move
         self.acc = 0.0          # vase-mode accumulator
+        self.spiral_threshold = 0.18  # header layer height replaces this when known
+        self.max_layer_step = 0.35    # larger adaptive steps supported with a known layer height
+        self.small_rises = 0
         self.absolute = True
         self.e_relative = False
         # The file scanner starts from E0 as a compatibility assumption, not
         # a measured firmware position; G92 and every E move update it.
         self.e_position = 0.0
-        self.modal_z = None     # R111: last Z seen on ANY move (travel too)
+        self.modal_z = None     # physical Z relative to an arbitrary stable origin
+        self.z_origin = 0.0      # G92 offset; coordinate resets are not physical moves
 
     def step(self, i, j, ls):
-        command = ls.split(';', 1)[0].strip().split(None, 1)
+        # Slicer comments may contain axis-like words; never treat them as
+        # motion parameters or positive extrusion for the layer index.
+        ls = ls.split(';', 1)[0].strip()
+        command = ls.split(None, 1)
         command = command[0].upper() if command else ''
         if command == 'G90':
             self.absolute = True
@@ -25465,9 +28301,20 @@ class _ZScan:
             self.e_relative = True
         elif command == 'G92':
             reset = parse_params(ls[len(command):])
+            if not reset:
+                reset = {'Z': 0.0, 'E': 0.0}
             if 'E' in reset:
                 self.e_position = reset['E']
-        m = MOVE_RE.match(ls)
+            if 'Z' in reset:
+                if self.modal_z is None:
+                    # No earlier absolute Z: this is only an arbitrary origin.
+                    self.modal_z = reset['Z']
+                    self.z_origin = 0.0
+                else:
+                    self.z_origin = self.modal_z - reset['Z']
+        # Linear and arc commands may both carry Z and positive extrusion.
+        # G2/G3 are parsed here without changing how geometry is classified.
+        m = re.match(r'^(G0|G1|G2|G3)\b\s*(.*)$', ls, re.IGNORECASE)
         if not m:
             return
         p = parse_params(m.group(2))
@@ -25483,41 +28330,56 @@ class _ZScan:
         # modal semantics: a hop is 'up, travel, DOWN, extrude' - the last Z
         # before the extrusion is the LOWER one again, so a hop never looks
         # like a raise. Only a Z that STAYS up while extruding counts.
-        if 'Z' in p and self.absolute:
-            self.modal_z = p['Z']
         if 'Z' in p:
-            z_eff = p['Z']
-        elif self.modal_z is not None:
-            z_eff = self.modal_z
-        else:
+            if self.absolute:
+                self.modal_z = p['Z'] + self.z_origin
+            elif self.modal_z is not None:
+                self.modal_z += p['Z']
+            # A relative Z with no known origin stays unknown until G90/G92.
+        is_arc = command in ('G2', 'G3')
+        extruding = (e_delta is not None and e_delta > 0 and
+                     ('X' in p or 'Y' in p or (is_arc and ('I' in p or 'J' in p))))
+        if not extruding:
+            # Keep XY approach even when its first Z is a later, separate move.
+            # This does not turn travel/hop heights into layer evidence.
+            if ('X' in p or 'Y' in p or 'Z' in p) and self._range_prep is None:
+                self._range_prep = i
             return
-        extruding = e_delta is not None and e_delta > 0 and ('X' in p or 'Y' in p)
-        if not extruding or not self.absolute:
+        if self.modal_z is None:
+            self._range_prep = None
             return
-        z = z_eff
+        self.last_extrusion_index = i
+        prep = self._range_prep if self._range_prep is not None else i
+        self._range_prep = None
+        z = self.modal_z
         if self.z_first_ext is None:
             self.z_first_ext = z
+            self.first_index = i
+            self.range_first_prep = prep
         if self.prev_z is None:
             self.prev_z = z
             return
         dz = z - self.prev_z
-        if 0.05 < dz <= 0.35:
+        _insert_count = len(self.inserts)
+        if 0.05 < dz <= self.max_layer_step:
             self.inserts.append(('before', i, j))
             self.rises += 1
             self.acc = 0.0
         elif 0 < dz <= 0.05:
+            self.small_rises += 1
             self.acc += dz
-            if self.acc >= 0.18:
+            if self.acc + 1e-9 >= self.spiral_threshold:
                 self.inserts.append(('before', i, j))
                 self.rises += 1
-                self.acc = 0.0
-        elif dz > 0.35:
-            # Option B: a staircase layer taller than the marker cap (e.g.
-            # 0.4 mm adaptive layer) still IS a physical layer - counted
-            # here, never turned into a marker (byte parity of the marker
-            # stream is a hard requirement).
+                # Keep fractional excess: throwing it away on every turn
+                # systematically undercounts long continuous vase paths.
+                self.acc = max(0.0, self.acc - self.spiral_threshold)
+        elif dz > self.max_layer_step:
+            # Unusually large extrusion jumps remain physical estimates,
+            # but are too ambiguous to insert a live layer marker safely.
             self.big_rises += 1
         elif dz < -1.0 and self.prev_z >= 1.6:
+            self.acc = 0.0
             self.obj_changes += 1
             # R258: a real sequential/by-object restart returns Z to the
             # bed (first-layer height + margin) - string-art style drapes
@@ -25525,6 +28387,8 @@ class _ZScan:
             # the physical layer estimate.
             if (self.z_first_ext is not None and z <= self.z_first_ext + 0.4):
                 self.bed_returns += 1
+        if len(self.inserts) > _insert_count:
+            self.range_inserts.append((i, prep))
         self.prev_z = z
 
     def result(self, had_v1=False):
@@ -26940,39 +29804,135 @@ def _peek_file_info(path):
             for m in re.finditer(r'([A-Z][A-Z0-9_]+)=([\w.,+-]+)', ls):
                 info[m.group(1)] = m.group(2)
             break
+    # Header inventories can be stale or cover only the first layers. Scan the
+    # whole file as a stream; retain explicitly declared types as well as all
+    # recognizable feature markers, including those near the end of a print.
+    features = set(filter(None, info.get('TYPES', '').split(',')))
+    discovered = {}
+    heater_values = {'HOT': [], 'BED': []}
+    heater_overflow = {'HOT': False, 'BED': False}
+    def record_target(kind, value):
+        if not math.isfinite(value) or not 0 <= value <= 500: return
+        val = '%g' % value
+        if val in heater_values[kind]: return
+        if len(heater_values[kind]) < 12: heater_values[kind].append(val)
+        else: heater_overflow[kind] = True
+    try:
+        with open(path, 'r', errors='replace') as source:
+            for line in source:
+                # Distinct explicit numeric targets across the whole file,
+                # including later changes and heater-off commands. These are
+                # an inventory, not a claim about when/if macros execute.
+                code = line.split(';', 1)[0].strip().upper()
+                command = re.match(r'^M(104|109|140|190)(?=\s|[STR]|$)', code)
+                if command:
+                    words = dict((k, float(v)) for k, v in re.findall(
+                        r'([STR])\s*([+-]?(?:\d+(?:\.\d*)?|\.\d+))(?![A-Z0-9._{])', code[command.end():]))
+                    target = words.get('S', words.get('R'))
+                    if target is not None and (command.group(1) in ('140','190') or words.get('T', 0) == 0):
+                        record_target('HOT' if command.group(1) in ('104','109') else 'BED', target)
+                elif re.match(r'^SET_HEATER_TEMPERATURE(?:\s|$)', code):
+                    heater = re.search(r'\bHEATER=(EXTRUDER|HEATER_BED)(?=\s|$)', code)
+                    target = re.search(r'\bTARGET=([+]?(?:\d+(?:\.\d*)?|\.\d+))(?![A-Z0-9._{])', code)
+                    if heater and target:
+                        record_target('HOT' if heater.group(1) == 'EXTRUDER' else 'BED', float(target.group(1)))
+                elif re.match(r'^PRINT_START(?:\s|$)', code):
+                    for key, kind in (('HOTEND_FIRST','HOT'),('HOTEND_AFTER','HOT'),('BED','BED'),('BED_AFTER','BED')):
+                        word = re.search(r'\b' + key + r'=([+]?(?:\d+(?:\.\d*)?|\.\d+))(?![A-Z0-9._{])', code)
+                        if word: record_target(kind, float(word.group(1)))
+                setting = CFG_RE.match(line)
+                if setting and setting.group(1) in CFG_KEYS:
+                    field = CFG_KEYS[setting.group(1)]
+                    raw_value = setting.group(2).strip()
+                    if field not in info and field not in discovered:
+                        if field == 'MATERIAL' and re.fullmatch(r'[A-Za-z0-9_.+-]{1,30}', raw_value):
+                            discovered[field] = raw_value.upper()
+                        elif re.fullmatch(r'[+]?(?:\d+(?:\.\d*)?|\.\d+)', raw_value):
+                            value = float(raw_value)
+                            if math.isfinite(value) and 0 < value < 1000000:
+                                discovered[field] = '%g' % value
+                m = TYPE_RE.match(line)
+                if m:
+                    tag = m.group(1).upper()
+                    feature = tag if re.fullmatch(r'C[1-9]', tag) else _canon_type(tag)
+                    if feature != 'TRAVEL':
+                        features.add(feature)
+                        if re.fullmatch(r'C[1-9]', feature): features.add('CUSTOM')
+                m = re.match(r'^\s*APPLY_TYPE\s+.*?\bTYPE=([A-Za-z0-9_-]+)', line, re.I)
+                if m:
+                    tag = m.group(1).upper()
+                    feature = tag if re.fullmatch(r'C[1-9]', tag) else _canon_type(tag)
+                    if feature != 'TRAVEL':
+                        features.add(feature)
+                        if re.fullmatch(r'C[1-9]', feature): features.add('CUSTOM')
+    except OSError:
+        return {}
+    info.update(discovered)
+    if features:
+        info['TYPES'] = ','.join(sorted(features))
+    # Replay explicit header plus additional file metadata without inventing
+    # missing fields. Percentages, lists and expressions are deliberately not
+    # coerced to absolute units.
+    additions = dict(discovered)
+    if features:
+        if raw and re.search(r'\bTYPES=[\w.,+-]+', raw):
+            raw = re.sub(r'\bTYPES=[\w.,+-]+', 'TYPES=' + info['TYPES'], raw, count=1)
+        else:
+            additions['TYPES'] = info['TYPES']
+    if additions:
+        if not raw: raw = '_FILE_INFO'
+        raw += ''.join(' %s=%s' % item for item in additions.items())
     # heater/fan commands from the file's own start block (like a real print would do)
     hot = bed = fan = 0.0
+    hot_after = bed_after = 0.0
     first_layer = True
     for l in head.split('\n'):
         ls = l.strip()
-        if ls.startswith(';LAYER_CHANGE') or ls == 'LAYER_MARK':
+        if ls.startswith(';LAYER_CHANGE') or _stripped(ls) == 'LAYER_MARK':
             first_layer = False
-        m = re.match(r'M(104|109|140|190)\s+S(\d+(?:\.\d+)?)', ls)
+        # Accept normal Klipper/Marlin word order (e.g. M109 T0 S210),
+        # but never interpret comments or another tool/fan as this printer's
+        # primary heater. Only explicit numeric values are shown as file data.
+        code = ls.split(';', 1)[0].strip().upper()
+        m = re.match(r'^M(104|109|140|190)(?=\s|[STR]|$)', code)
         if m:
-            v = float(m.group(2))
-            if v >= 40:
+            words = dict((k, float(v)) for k, v in re.findall(
+                r'([STR])\s*([+-]?(?:\d+(?:\.\d*)?|\.\d+))', code[m.end():]))
+            v = words.get('S', words.get('R', 0))
+            if 40 <= v <= 500:
                 if m.group(1) in ('104', '109'):
-                    if first_layer and hot == 0:
+                    if words.get('T', 0) == 0 and first_layer and hot == 0:
                         hot = v
-                else:
-                    if bed == 0:
-                        bed = v
-        m = re.match(r'M106\s+S(\d+)', ls)
+                elif first_layer and bed == 0:
+                    bed = v
+        m = re.match(r'^M106(?=\s|[SP]|$)', code)
         if m:
-            fan = max(fan, int(m.group(1)) * 100 // 255)
+            words = dict((k, float(v)) for k, v in re.findall(
+                r'([SP])\s*([+-]?(?:\d+(?:\.\d*)?|\.\d+))', code[m.end():]))
+            if words.get('P', 0) == 0 and 0 <= words.get('S', -1) <= 255:
+                fan = max(fan, int(words['S'] * 100 // 255))
     # files sliced with the R2 script heat via PRINT_START parameters instead of M104
     for l in head.split('\n'):
         if l.startswith('PRINT_START'):
-            m = re.search(r'BED=([\d.]+)', l)
-            if m and bed == 0:
+            m = re.search(r'\bBED=([\d.]+)', l)
+            if m:
                 bed = float(m.group(1))
-            m = re.search(r'HOTEND_FIRST=([\d.]+)', l)
-            if m and hot == 0:
+            m = re.search(r'\bHOTEND_FIRST=([\d.]+)', l)
+            if m:
                 hot = float(m.group(1))
+            m = re.search(r'\bHOTEND_AFTER=([\d.]+)', l)
+            if m: hot_after = float(m.group(1))
+            m = re.search(r'\bBED_AFTER=([\d.]+)', l)
+            if m: bed_after = float(m.group(1))
             break
     info['HOTEND'] = f'{hot:g}'
+    info['HOTEND_AFTER'] = f'{hot_after:g}'
     info['BED'] = f'{bed:g}'
+    info['BED_AFTER'] = f'{bed_after:g}'
     info['FAN'] = f'{fan:g}'
+    for kind in ('HOT', 'BED'):
+        info['TARGETS_' + kind] = ','.join(heater_values[kind]) or '-'
+        info['TARGETS_' + kind + '_MORE'] = '1' if heater_overflow[kind] else '0'
     # R64: pen-plotter files -> the Pre-Print > File menu grows the plotter group
     if 'R2-PLOT' in head:
         info['PLOT'] = '1'
@@ -27353,14 +30313,17 @@ def _cmdline_is_watcher(data):
     anywhere' test matched any process whose TEXT carries the name - a
     bash/grep/pgrep/nano command line (the r197 T6e run killed its own
     bash wrapper; in the field a 'grep r2_postproc ...' would have died).
-    A watcher is: a PYTHON interpreter with an r2_postproc*.py file among
-    its ARGUMENTS. /proc cmdlines are NUL-separated; hand-written test
-    blobs (space-joined) are accepted too."""
+    A watcher is a PYTHON interpreter with an r2_postproc*.py argument and
+    a persistent --watch (or legacy -w) argument. One-shot --once and
+    generator/diagnostic CLI invocations are not duplicate daemons and must
+    not be killed by the runtime sweep. /proc cmdlines are NUL-separated;
+    hand-written test blobs (space-joined) are accepted too."""
     if b'\x00' in data:
         parts = [p for p in data.split(b'\x00') if p]
     else:
         parts = data.split()
-    if not parts or b'python' not in parts[0].lower():
+    if (not parts or b'python' not in parts[0].lower() or b'--once' in parts
+            or not any(arg in (b'--watch', b'-w') for arg in parts[1:])):
         return False
     for arg in parts[1:]:
         if arg.endswith(b'.py') and b'r2_postproc' in arg.split(b'/')[-1]:
@@ -27563,6 +30526,28 @@ def _moonraker_gcode(script, host='127.0.0.1', port=7125, timeout=8.0,
     return False
 
 
+def _queue_error_message(detail, limit=160):
+    """Bound and neutralize untrusted exceptions before embedding in G-code."""
+    text = str(detail or 'unknown error')
+    text = ''.join(' ' if ord(ch) < 32 or ord(ch) == 127 or ch in '\";#' else ch
+                   for ch in text)
+    text = ' '.join(text.split())
+    return (text[:limit - 3] + '...') if len(text) > limit else text or 'unknown error'
+
+
+# Final output announcements made by a queued callback are buffered in the
+# callback thread. They are released by the worker only after output checks.
+_JOB_REPORT_CONTEXT = threading.local()
+
+
+def _job_report(script, **kwargs):
+    pending = getattr(_JOB_REPORT_CONTEXT, 'pending', None)
+    if pending is None:
+        return _moonraker_gcode(script, **kwargs)
+    pending.append((script, dict(kwargs)))
+    return True
+
+
 # R240: the per-job progress feedback was an LED progress bar driven by
 # _LED_JOB_PROGRESS/_LED_JOB_DONE in 03_leds.cfg. With the LED layer
 # removed, the callbacks are kept as no-ops so the job progress plumbing
@@ -27679,10 +30664,8 @@ def _label_job_kwargs(rv, directory):
 
 def _gen_out(rv):
     """R109: what generators do with a finished file.
-    1 (default) = QUEUE: fresh files get selected, files derived from the
-    pending selection (range excerpt, texture) REPLACE it - the start dialog
-    asks AS SLICED / AS LEGACY as usual. 0 = PREVIEW ONLY: the file just
-    appears in the file list (check it in the 3D viewer first)."""
+    1 (default) = QUEUE and 0 = PREVIEW both keep completed output in the
+    file list. Completion never replaces a potentially changed selection."""
     try:
         v = int(float(rv.get('gen_out', 1)))
     except (TypeError, ValueError):
@@ -27696,6 +30679,103 @@ def _sel_line(rv, rel):
         return ''
     _r = str(rel).replace('"', '').replace(';', '').replace("'", '')
     return '\n_SELECT_FILE FILE="%s"' % _r
+
+
+def _apply_filefix_stage(path, args):
+    """Apply one fix to a private working file, never to the selected source."""
+    what = str(args['what']).upper()
+    if what == 'RETRACT':
+        pairs, _ = _retract_rewrite_file(path)
+        if pairs: _patch_info_retract(path, 'fixed')
+    elif what == 'VOL':
+        _volumetric_convert_file(path)
+    elif what == 'FLOWCAP':
+        count, _ = _flowcap_fix_file(path, cap=float(args['cap']))
+        if count: _patch_info_kv(path, 'MAXRATE', '%.1f' % float(args['cap']))
+    elif what in ('TRAVEL', 'TRAVELACC'):
+        speed = float(args['speed']) if what == 'TRAVEL' else 0
+        _travel_fix_file(path, accel=int(args['accel']), speed=speed, markers=speed > 0)
+    elif what == 'SEGMENTS':
+        count, _, rate, _, _ = _segment_fix_auto(path)
+        if count: _patch_info_kv(path, 'MOVERATE', '%.0f' % rate)
+    elif what == 'QUALITY':
+        _quality_fix_file(path)
+    elif what == 'SPEED':
+        _speed_fix_file(path)
+    else:
+        raise ValueError('unknown file fix')
+
+
+def _file_fix_target(directory, name):
+    """Resolve a file-fix request inside the SD root, preserving its alias.
+
+    The returned path is the resolved target, so an in-root LCD alias is not
+    replaced by the fixer's atomic rewrite. This check is not a defense
+    against an uncooperative process changing directory entries afterwards.
+    """
+    rel = str(name).strip().lstrip('/')
+    if (not rel or any(ord(ch) < 32 or ch in '\\";' for ch in rel)
+            or '..' in rel.split('/')):
+        raise ValueError('invalid file-fix path')
+    root = os.path.realpath(directory)
+    target = os.path.realpath(os.path.join(root, rel))
+    if os.path.commonpath((root, target)) != root or target == root:
+        raise ValueError('file-fix target outside SD root')
+    return rel, target
+
+
+def _file_fix_source_allowed(path):
+    """Reject known data exports and sealed calibration headers; I/O errors deny.
+
+    This first-line check is not a complete proof of file type or integrity.
+    """
+    if _is_data_file(path):
+        return False
+    try:
+        with open(path, 'rb') as source:
+            header = source.readline(128)
+    except OSError:
+        return False
+    return re.match(rb'^;\s*R2\s+(?:FLOW|SMOOTH|PA|RETRACT|TEMP|IRON)\s+SD\b',
+                    header, re.IGNORECASE) is None
+
+
+def _file_fix_idle_snapshot(status):
+    """Conservative admission filter, NOT a reservation or a motion fence.
+
+    Missing, contradictory, malformed or active states deny the operation.
+    The caller must still cope with state changing after this snapshot; other
+    start paths and external writers are not fenced by this predicate.
+    """
+    if not isinstance(status, dict):
+        return False
+    state = status.get('gcode_macro _STATE')
+    stats = status.get('print_stats')
+    sd = status.get('virtual_sdcard')
+    pause = status.get('pause_resume')
+    flow = status.get('gcode_macro _FLOW_SD')
+    webhooks = status.get('webhooks')
+    saved = status.get('save_variables')
+    if not all(isinstance(x, dict) for x in (state, stats, sd, pause, flow, webhooks, saved)):
+        return False
+    variables = saved.get('variables')
+    if not isinstance(variables, dict) or 'gen_busy' not in variables:
+        return False
+    busy = variables['gen_busy']
+    if busy is not False and not (type(busy) is int and busy == 0):
+        return False
+    if state.get('mode') != 'idle' or webhooks.get('state') != 'ready':
+        return False
+    if stats.get('state') not in ('standby', 'complete', 'cancelled'):
+        return False
+    if (sd.get('is_active') is not False or 'file_path' not in sd
+            or sd['file_path'] is not None or pause.get('is_paused') is not False):
+        return False
+    for key in ('file_position', 'file_size'):
+        value = sd.get(key)
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or value != 0:
+            return False
+    return all(flow.get(key) is False for key in ('active', 'abort_pending', 'cleanup_pending'))
 
 
 def _meta_finalize(p, src=None, force=False):
@@ -27720,10 +30800,9 @@ def _meta_finalize(p, src=None, force=False):
             return 'foreign'           # not one of ours - hands off
         # R238: STL exports are binary data despite the .gcode tail -
         # the Mainsail download trick. Never parse them as g-code.
-        if p.replace('\\', '/').lower().endswith(('.stl.gcode', '.obj.gcode')) \
-                or '/stl/' in p.replace('\\', '/').lower():
+        if _is_data_file(p):
             return 'foreign'
-        st = gcode_meta.finalize(p, src=src)
+        st = gcode_meta.finalize(p, src=src, force_generated=force)
         if st == 'meta':
             print('[meta] %s: thumbnail + time + filament added'
                   % os.path.basename(p), flush=True)
@@ -27913,7 +30992,7 @@ def _upgrade_center_excludes(path):
 
 def _sel_note(rv, queued_txt, preview_txt=None):
     """Message suffix: queued or preview, whatever the user picked."""
-    return queued_txt if _gen_out(rv) else (preview_txt or ' - in the file list (preview it first)')
+    return preview_txt or ' - in the file list - select explicitly'
 
 
 # ---- R242 (.138 field log: 'Timer too close' during homing) ------------------------
@@ -27929,30 +31008,144 @@ def _sel_note(rv, queued_txt, preview_txt=None):
 # the dedupe window, and klippy's _PREVIEW still HOLDS the file's name
 # (a restart resets the macro - the liveness proof).
 _PREVIEW_DEDUP_WIN = 120.0
-_preview_last = {'key': None, 't': 0.0, 'ok': False}
+_preview_last = {'key': None, 't': 0.0, 'ok': False, 'epoch': None}
 
 
 def _preview_key(pfn, ppath):
-    """Stable identity of a file selection: name + mtime + size."""
+    """Best-effort file revision, including resolved path and inode identity.
+
+    This is not a content hash or an exclusive file reservation. It prevents
+    ordinary same-name/replacement collisions, not an adversarial writer.
+    """
     try:
-        st = os.stat(ppath)
-        return (str(pfn).strip(), st.st_mtime_ns, st.st_size)
+        resolved = os.path.realpath(ppath)
+        st = os.stat(resolved)
+        if not os.path.isfile(resolved):
+            return None
+        return (str(pfn).strip(), resolved, st.st_dev, st.st_ino,
+                st.st_size, st.st_mtime_ns, st.st_ctime_ns)
     except OSError:
         return None
 
 
-def _preview_dup_skip(pfn, ppath, now=None):
-    """True when an identical preview push just landed - skip the re-peek."""
+def _preview_request(root, path, label, nonce, filename=''):
+    """Capture an SD-root-confined preview request and its file revision."""
+    if label not in ('select', 'upload'):
+        return None
+    try:
+        root = os.path.realpath(root)
+        rel = filename if label == 'select' else os.path.relpath(path, root)
+        rel, target = _file_fix_target(root, rel)
+        # For uploads the scanned path and the resolved target must agree.
+        if os.path.realpath(path) != target:
+            return None
+        revision = _preview_key(rel, target)
+        if revision is None or nonce is None:
+            return None
+        epoch = None
+        if label == 'select':
+            st = _moonraker_status(objs=['gcode_macro _STATE'])
+            state = st.get('gcode_macro _STATE')
+            if not isinstance(state, dict) or type(state.get('dialog_epoch')) is not int:
+                return None
+            epoch = state['dialog_epoch']
+        return {'root': root, 'path': target, 'name': rel, 'label': label,
+                'nonce': str(nonce), 'revision': revision, 'epoch': epoch}
+    except Exception:  # fail closed if status, paths or revision are unavailable
+        return None
+
+
+def _preview_held_after_restart(root, values):
+    """Recover only a currently held selection; never replay generator jobs."""
+    nonce=values.get('preview_nonce', '')
+    name=str(values.get('preview_file', '') or '').strip()
+    if not nonce or not name:
+        return None
+    request=_preview_request(root, os.path.join(root,name.lstrip('/')), 'select', nonce, name)
+    return request if request is not None and _preview_request_current(request) else None
+
+
+def _preview_guard_line(request):
+    """Klipper checks the captured context as the first command in the script."""
+    raw_nonce = request['nonce'] or '0'
+    if not raw_nonce.isascii() or not raw_nonce.isdecimal() or len(raw_nonce) > 18:
+        raise ValueError('invalid preview nonce')
+    nonce = int(raw_nonce)
+    if request['label'] == 'upload':
+        return '_PREVIEW_CONTEXT_GUARD KIND=UPLOAD NONCE=%d' % nonce
+    epoch = request['epoch']
+    name = request['name']
+    if (type(epoch) is not int or epoch < 0 or len(str(epoch)) > 18 or not name
+            or any(ord(ch) < 32 or ch in '\\";' for ch in name)):
+        raise ValueError('invalid preview selection context')
+    return '_PREVIEW_CONTEXT_GUARD KIND=SELECT NONCE=%d EPOCH=%d FILE="%s"' % (nonce, epoch, name)
+
+
+def _preview_request_current(request):
+    """Fresh conservative admission snapshot, not an atomic printer fence.
+
+    Selection previews require the exact held reader and the same nonce; an
+    upload preview requires an empty reader and no newer selection. Reject
+    unknown status rather than pushing old metadata over a current print.
+    """
+    if (os.path.realpath(os.path.join(request['root'], request['name'])) != request['path']
+            or _preview_key(request['name'], request['path']) != request['revision']):
+        return False
+    try:
+        st = _moonraker_status(objs=['webhooks', 'save_variables', 'print_stats',
+                                      'gcode_macro _STATE', 'virtual_sdcard'])
+        wh, saved = st.get('webhooks'), st.get('save_variables')
+        ps, state, sd = st.get('print_stats'), st.get('gcode_macro _STATE'), st.get('virtual_sdcard')
+        if not all(isinstance(v, dict) for v in (wh, saved, ps, state, sd)):
+            return False
+        variables = saved.get('variables')
+        if not isinstance(variables, dict):
+            return False
+        if str(variables.get('preview_nonce', '')) != request['nonce'] or wh.get('state') != 'ready':
+            return False
+        if 'mode' not in state or 'dialog_guard' not in state or 'state' not in ps:
+            return False
+        if ('file_path' not in sd or type(sd.get('is_active')) is not bool
+                or type(state.get('dialog_guard')) is not bool):
+            return False
+        if state['dialog_guard'] or sd['is_active']:
+            return False
+        if request['label'] == 'select':
+            if (state['mode'] != 'waiting' or ps['state'] not in ('standby', 'paused')
+                    or type(state.get('dialog_epoch')) is not int
+                    or state['dialog_epoch'] != request['epoch']):
+                return False
+            if (str(variables.get('preview_file', '')).strip().strip('/') != request['name']
+                    or str(ps.get('filename', '')).strip().strip('/') != request['name']):
+                return False
+            if not sd['file_path'] or os.path.realpath(sd['file_path']) != request['path']:
+                return False
+        elif (state['mode'] not in ('idle', 'finished') or sd['file_path']
+              or ps['state'] not in ('standby', 'complete', 'cancelled')):
+            return False
+        return True
+    except (OSError, TypeError, ValueError, KeyError):
+        return False
+    except Exception:  # transport, malformed reply or unavailable Klipper
+        return False
+
+
+def _preview_dup_skip(pfn, ppath, now=None, epoch=None):
+    """Skip only within the same known dialog generation and file revision."""
     if now is None:
         now = time.time()
     key = _preview_key(pfn, ppath)
-    if key is None or key != _preview_last['key'] or not _preview_last['ok']:
+    if (key is None or key != _preview_last['key'] or not _preview_last['ok']
+            or _preview_last['epoch'] != epoch):
         return False
-    if now - _preview_last['t'] > _PREVIEW_DEDUP_WIN:
+    if not 0 <= now - _preview_last['t'] <= _PREVIEW_DEDUP_WIN:
         return False
     try:
-        st_prev = _moonraker_status()
+        st_prev = _moonraker_status(objs=['gcode_macro _PREVIEW', 'gcode_macro _STATE'])
         prev_m = st_prev.get('gcode_macro _PREVIEW') or {}
+        state_m = st_prev.get('gcode_macro _STATE')
+        if not isinstance(state_m, dict) or 'total_layers' not in state_m:
+            return False
         held = prev_m.get('name', '')
         # Do not skip the re-peek if _LIVE_RESET wiped _STATE.total_layers to 0
         # while _PREVIEW already knows a positive layer count for this file.
@@ -27963,17 +31156,135 @@ def _preview_dup_skip(pfn, ppath, now=None):
                 return False
     except Exception:                                      # noqa: BLE001
         return False                # status unknown - push (best effort)
-    return str(held).strip() == str(pfn).strip()
+    # _PREVIEW_SET stores a basename; the full resolved path lives in our key.
+    return str(held).strip() == os.path.basename(str(pfn).strip())
 
 
-def _preview_remember(pfn, ppath, ok):
-    """Record a successful (or failed) push for the dedupe decision."""
+def _preview_remember(pfn, ppath, ok, epoch=None):
+    """Record transport result, revision and dialog generation for dedupe."""
     _preview_last['key'] = _preview_key(pfn, ppath)
     _preview_last['t'] = time.time()
     _preview_last['ok'] = bool(ok)
+    _preview_last['epoch'] = epoch
 
 
-def _preview_script(ppath):
+def _range_layer_height(path):
+    """Read bounded header/footer metadata without scanning on the reactor.
+
+    Prusa/Orca often put their slicer configuration at the *end* of the file,
+    after all extrusion. Looking only until first extrusion misses it and made
+    vase layer indexing silently fall back to 0.18 mm.
+    """
+    try:
+        with open(path, 'rb') as stream:
+            head = stream.read(131072)
+            stream.seek(0, os.SEEK_END)
+            size = stream.tell()
+            stream.seek(max(0, size - 262144))
+            tail = stream.read(262144)
+        chunks = [head.decode('utf-8', 'replace'), tail.decode('utf-8', 'replace')]
+        for text in chunks:
+            for line in text.splitlines():
+                if line.lstrip().startswith('_FILE_INFO'):
+                    match = re.search(r'\bLAYER_HEIGHT=([\d.]+)', line)
+                    if match:
+                        height = float(match.group(1))
+                        if 0.04 <= height <= 0.6:
+                            return height
+        for text in chunks:
+            for line in text.splitlines():
+                match = CFG_RE.match(line)
+                if match and match.group(1).lower() == 'layer_height':
+                    height = float(first_value(match.group(2)))
+                    if 0.04 <= height <= 0.6:
+                        return height
+    except (OSError, ValueError, TypeError):
+        pass
+    return None
+
+
+def _range_boundaries(path):
+    """Return existing and inferred layer positions for Range and preview.
+
+    Infer between sparse markers as well as after the last marker. A marker
+    encountered since the previous depositing move owns the next boundary,
+    preventing a second inferred marker for the same physical rise. For
+    sequential-object restarts inferred positions are discarded rather than
+    combining different objects into a misleading global sequence.
+    """
+    scan = _ZScan()
+    height = _range_layer_height(path)
+    if height:
+        scan.spiral_threshold = height
+        scan.max_layer_step = min(0.6, max(0.35, height * 2 + 0.001))
+    real = set()
+    inferred = set()
+    pending_mark = False
+    last_mark = -1
+    last_inferred = None  # (boundary position, triggering extrusion index)
+    with open(path, 'r', errors='replace') as src:
+        for i, raw in enumerate(src):
+            if i % 2048 == 0:
+                _job_tick(step=25)
+            line = raw.strip()
+            if height is None and scan.first_index is None:
+                h = None
+                m = re.search(r'\bLAYER_HEIGHT=([\d.]+)', line) if line.startswith('_FILE_INFO') else None
+                if m:
+                    h = float(m.group(1))
+                else:
+                    m = CFG_RE.match(raw)
+                    if m and m.group(1).lower() == 'layer_height':
+                        try:
+                            h = float(first_value(m.group(2)))
+                        except (ValueError, TypeError):
+                            pass
+                if h and 0.04 <= h <= 0.6:
+                    scan.spiral_threshold = h
+                    scan.max_layer_step = min(0.6, max(0.35, h * 2 + 0.001))
+            if _stripped(line) == 'LAYER_MARK':
+                # Some slicers place the marker just AFTER the last move of
+                # a spiral turn. Discard the provisional boundary associated
+                # with that very move instead of counting both as layers.
+                if (last_inferred and last_inferred[1] == scan.last_extrusion_index
+                        and scan.modal_z is not None and scan.prev_z is not None
+                        and abs(scan.modal_z - scan.prev_z) < 1e-7):
+                    inferred.discard(last_inferred[0])
+                    last_inferred = None
+                real.add(i)
+                pending_mark = True
+                last_mark = i
+            prev_first = scan.first_index
+            prev_count = len(scan.range_inserts)
+            scan.step(i, i, line)
+            if scan.last_extrusion_index == i:
+                if prev_first is None and not pending_mark:
+                    inferred.add(scan.range_first_prep)
+                    last_inferred = (scan.range_first_prep, i)
+                if len(scan.range_inserts) > prev_count and not pending_mark:
+                    _, prep = scan.range_inserts[-1]
+                    position = prep if prep > last_mark else i
+                    inferred.add(position)
+                    last_inferred = (position, i)
+                pending_mark = False
+            if len(scan.inserts) > 100000 or len(real) > 100000:
+                raise ValueError('Layer index exceeds 100000 boundaries')
+    if scan.obj_changes:
+        inferred.clear()
+    elif real:
+        # Start/purge extrusion before the first explicit layer marker is not
+        # model geometry and must not turn into extra initial layers.
+        inferred = {i for i in inferred if i > min(real)}
+    inferred.discard(None)
+    return real, inferred - real
+
+
+def _range_preview_count(path):
+    real, inferred = _range_boundaries(path)
+    return len(real) + len(inferred)
+
+
+def _preview_script(ppath, range_count=None):
     """R74/R75: the moonraker script that makes the LCD show THIS file the moment
     it is selected - not the values of the last print (the .57 field log:
     'always the same file info, as if stored as a preset').
@@ -27994,6 +31305,15 @@ def _preview_script(ppath):
     """
     pv = _peek_file_info(ppath)
     raw = pv.pop('_RAW', '')
+    if range_count is not None:
+        pv['TOTAL_LAYERS'] = str(range_count)
+        if raw:
+            if re.search(r'\bTOTAL_LAYERS=\d+', raw):
+                raw = re.sub(r'\bTOTAL_LAYERS=\d+', 'TOTAL_LAYERS=%d' % range_count, raw, count=1)
+            else:
+                raw += ' TOTAL_LAYERS=%d' % range_count
+        else:
+            raw = '_FILE_INFO TOTAL_LAYERS=%d' % range_count
     busy = False
     excl_ok = False
     try:
@@ -28017,6 +31337,12 @@ def _preview_script(ppath):
         args.append('%s=%s' % (k, esc(v)))
     lines = ['_PREVIEW_SET ' + ' '.join(args)]
     if not busy:
+        # Foreign files may have no _FILE_INFO line at all. Transfer the
+        # detected slicer/volumetric classification explicitly so start-time
+        # warnings use this file rather than the previous file's state.
+        lines.append('_PREVIEW_CLASSIFY SLICER=%s FW=%s VOLUMETRIC=%s' %
+                     (esc(pv.get('SLICER') or '?'), esc(pv.get('FW') or '?'),
+                      esc(pv.get('VOLUMETRIC') or '0')))
         if excl_ok:
             # R255 (.142k): the EXCLUDE_OBJECT polygon is pure payload - the
             # field file (vasev650) carries ~3.5 KB of it, and klippy has to
@@ -28035,8 +31361,9 @@ def _preview_script(ppath):
         if raw:
             lines.append(raw)
         if pv.get('HOTEND', '0') != '0' or pv.get('BED', '0') != '0' or pv.get('FAN', '0') != '0':
-            lines.append('_PREVIEW_TEMPS HOTEND=%s BED=%s FAN=%s'
-                         % (pv.get('HOTEND', '0'), pv.get('BED', '0'), pv.get('FAN', '0')))
+            lines.append('_PREVIEW_TEMPS HOTEND=%s HOTEND_AFTER=%s BED=%s BED_AFTER=%s FAN=%s'
+                         % (pv.get('HOTEND', '0'), pv.get('HOTEND_AFTER', '0'),
+                            pv.get('BED', '0'), pv.get('BED_AFTER', '0'), pv.get('FAN', '0')))
         # R79: range excerpts get the mode hint right at selection (field log
         # .62: 'how am I supposed to print range files - legacy or as sliced?')
         try:
@@ -28072,6 +31399,54 @@ def _preview_script(ppath):
 class _SkipHandler(Exception):
     """R89: handler decided everything itself - exit the try block quietly."""
 
+
+
+def _file_check_rewrite_batch(directory, rows, refix=False):
+    """Guarded explicit bulk rewrite. An admission snapshot is not a reservation.
+
+    Every selected source is archived and revision-checked before rewriting.
+    Failures stop the batch; previously completed files are not rolled back.
+    """
+    from r2_job_service import OriginalArchive, sha256_file
+    status = _moonraker_status(objs=['webhooks', 'print_stats',
+        'gcode_macro _STATE', 'gcode_macro _FLOW_SD', 'virtual_sdcard',
+        'pause_resume', 'save_variables'])
+    if not _file_fix_idle_snapshot(status) or _printer_moving():
+        raise RuntimeError('idle state not confirmed')
+    if not _moonraker_gcode('SAVE_VARIABLE VARIABLE=gen_busy VALUE=1\nM117 File check running'):
+        raise RuntimeError('busy hold delivery uncertain')
+    result = {'processed': 0, 'skipped': 0, 'markers': 0, 'remaining': max(0, len(rows) - 20), 'last_name': ''}
+    try:
+        archive = OriginalArchive(directory)
+        for row in rows[:20]:
+            result['last_name'] = row['name']
+            rel, path = _file_fix_target(directory, row['name'])
+            # Scanner entries are not authoritative: recheck the final path.
+            original_path = os.path.join(directory, rel)
+            if os.path.islink(original_path) or not _file_fix_source_allowed(path):
+                result['skipped'] += 1
+                continue
+            revision = _preview_key('', path)
+            if revision is None:
+                raise OSError('file changed or disappeared before archive')
+            saved = archive.preserve(path, record_revision=True)
+            if (sha256_file(path) != (saved['sha256'], saved['bytes'])
+                    or _preview_key('', path) != revision):
+                raise OSError('file changed while preserving original')
+            if refix:
+                result['markers'] += rederive_apply_types(path)
+            else:
+                outcome = process(path)
+                if outcome.get('skipped', False):
+                    result['skipped'] += 1
+                    continue
+            result['processed'] += 1
+    finally:
+        try:
+            _moonraker_gcode('SAVE_VARIABLE VARIABLE=gen_busy VALUE=0')
+        except Exception as exc:
+            print('[file-check] busy release failed: %r' % exc, flush=True)
+    return result
 
 
 def file_check_scan(directory):
@@ -28236,16 +31611,17 @@ def _mem_available_mb():
 
 
 
-def apply_scale(src, sx=1.0, sy=1.0, out_dir=None, bed=None,
+def _apply_scale_unchecked(src, sx=1.0, sy=1.0, out_dir=None, bed=None,
                 sxt=None, syt=None, scale_xy_mid_x=0.0,
                 scale_xy_mid_y=0.0, scale_xy_mid_pos=50.0,
-                scale_xy_curve='bezier'):
-    """R176 (.130 wish list): scale a file in X/Y with honest extrusion.
+                scale_xy_curve='bezier', scale_xy_points=None,
+                scale_xy_top_curve=None):
+    """R176 (.130 wish list): scale a file in X/Y with estimated extrusion.
 
-    A print road is L x w x h; the layer height h stays, so every move's
-    E scales with (L'/L) * (w'/w): an X or Y move scales sx*sy, a 45-degree
-    move (sx^2+sy^2)/2, a uniform s gives s^2 everywhere - the flow stays
-    right WITHOUT touching the global flow %. The scaled object is
+    Extrusion on deposited XY moves follows the local XY area factor
+    sx*sy with layer height unchanged. This affine-volume model is not a
+    slicer or a guarantee of real nozzle width, bonding or printability.
+    The scaled object is
     CENTERED on the bed (deterministic position - two runs, same spot),
     G2/G3 arcs flatten to scaled chords, the output is name_SXXX-YYY.gcode
     and never overwrites. Returns (new_path, info).
@@ -28254,7 +31630,7 @@ def apply_scale(src, sx=1.0, sy=1.0, out_dir=None, bed=None,
     Scale X/Y tool - NOT its own tool): sxt/syt are the factors at the
     TOP of the object; the factor interpolates LINEARLY in Z from sx/sy at
     the bottom. A 100 -> 60%% taper turns a cylinder into a cone with the
-    E math still per-move exact (the factor is evaluated at every move's
+    E math still a local area estimate (the factor is evaluated at every move's
     own Z). Without taper the output is byte-identical to the classic
     uniform scale.
 
@@ -28264,10 +31640,11 @@ def apply_scale(src, sx=1.0, sy=1.0, out_dir=None, bed=None,
     are the factors at scale_xy_mid_pos % of the Z span, the segment
     interpolation uses bezier (smoothstep) easing by default, 'linear'
     for a straight line. 0 = off per axis - with no middle set the
-    output stays byte-identical to the classic taper. The E math stays
-    per-move exact (the factor pair is evaluated at every move's own
+    output uses the classic two-point taper. The E math remains
+    a local area estimate (the factor pair is evaluated at every move's own
     Z).
     """
+    from r2_texture import _TextureExpandedSource
     import math as _m176
     from r2_texture import _arc_points as _ap176, _parse_move as _pm176, \
         _parse_arc as _pa176
@@ -28289,6 +31666,8 @@ def apply_scale(src, sx=1.0, sy=1.0, out_dir=None, bed=None,
         scale_xy_mid_pos = float(scale_xy_mid_pos)
     except (TypeError, ValueError):
         scale_xy_mid_pos = 50.0
+    if not math.isfinite(scale_xy_mid_pos):
+        raise ValueError('scale middle position must be finite')
     scale_xy_mid_pos = max(0.0, min(100.0, scale_xy_mid_pos))
     scale_xy_curve = str(scale_xy_curve or 'bezier').strip().lower()
     if scale_xy_curve not in ('bezier', 'linear'):
@@ -28297,18 +31676,6 @@ def apply_scale(src, sx=1.0, sy=1.0, out_dir=None, bed=None,
         if not (0.25 <= _fv <= 3.0):
             raise ValueError('scale %.0f%% out of range (25..300%% per '
                              'axis)' % (_fv * 100))
-    # R216: a 100%%/100%% BASE with taper factors is a real taper - only
-    # reject when bottom AND top are all 100%%
-    _tt216 = ((sxt is None or abs(sxt - 1.0) < 1e-9)
-              and (syt is None or abs(syt - 1.0) < 1e-9))
-    _mid_changes = ((scale_xy_mid_x > 1e-9
-                    and abs(scale_xy_mid_x - 1.0) > 1e-9)
-                   or (scale_xy_mid_y > 1e-9
-                       and abs(scale_xy_mid_y - 1.0) > 1e-9))
-    if abs(sx - 1.0) < 1e-9 and abs(sy - 1.0) < 1e-9 and _tt216 \
-            and not _mid_changes:
-        raise ValueError('100%%/100%% changes nothing - pick at least one '
-                         'axis (or a top/middle factor for a taper)')
     if not os.path.isfile(src):
         raise ValueError('source file not found: %s' % src)
     base = os.path.basename(src)
@@ -28327,17 +31694,26 @@ def apply_scale(src, sx=1.0, sy=1.0, out_dir=None, bed=None,
     ezmax = -1e9
     px1 = py1 = None
     pz1 = None
-    with open(src, errors='replace') as fi:
-        for line in fi:
+    from r2_texture import _TextureExtrusionState, _tok
+    e_scan = _TextureExtrusionState()
+    with _TextureExpandedSource(src, arcs_only=True) as fi:
+        for _line_no, line in enumerate(fi):
+            if _line_no % 2048 == 0: _job_tick(step=25)
             ls = line.split(';', 1)[0]
+            _e_delta = e_scan.feed(ls)
             ga176 = None
             g = _pm176(ls)
             mpts = []
             gz = None
             if g is not None:
                 gz = g[3]
-                if g[1] is not None:
-                    mpts = [(g[1], g[2] if g[2] is not None else py1)]
+                if g[1] is not None or g[2] is not None:
+                    nx = g[1] if g[1] is not None else px1
+                    ny = g[2] if g[2] is not None else py1
+                    if nx is not None and ny is not None:
+                        mpts = [(nx, ny)]
+                    else:
+                        px1, py1 = nx, ny
             else:
                 ga176 = _pa176(ls)
                 if ga176 is not None:
@@ -28349,6 +31725,7 @@ def apply_scale(src, sx=1.0, sy=1.0, out_dir=None, bed=None,
                                           i=ga176[4], j=ga176[5],
                                           rr=ga176[6],
                                           cw=(ga176[0] == 'G2')) or []
+            prior_z = pz1
             if gz is not None:
                 pz1 = gz
             if pz1 is not None:
@@ -28356,12 +31733,12 @@ def apply_scale(src, sx=1.0, sy=1.0, out_dir=None, bed=None,
                 zmax = max(zmax, pz1)
             # R216 taper: the interpolation range is the EXTRUDING Z span -
             # travel hops (z+0.4) would water the top factor down
-            _e176 = g[4] if g is not None else None
-            if _e176 is None and ga176 is not None:
-                _e176 = ga176[7]
-            if _e176 is not None and _e176 > 0 and pz1 is not None:
+            if _e_delta is not None and _e_delta > 0 and mpts and pz1 is not None:
                 ezmin = min(ezmin, pz1)
                 ezmax = max(ezmax, pz1)
+                if gz is not None and prior_z is not None:
+                    ezmin = min(ezmin, prior_z)
+                    ezmax = max(ezmax, prior_z)
             for x, y in mpts:
                 if x is None or y is None:
                     continue
@@ -28381,7 +31758,16 @@ def apply_scale(src, sx=1.0, sy=1.0, out_dir=None, bed=None,
     # R216 taper: top factors given and different -> interpolate in Z
     sxt = sx if sxt is None else sxt
     syt = sy if syt is None else syt
-    taper = (abs(sxt - sx) > 1e-9 or abs(syt - sy) > 1e-9)
+    from r2_scale_profile import normalize_points, evaluate as _profile_evaluate
+    profile_points = normalize_points(scale_xy_points or [])
+    if profile_points and (scale_xy_mid_x > 1e-9 or scale_xy_mid_y > 1e-9):
+        raise ValueError('use either the legacy middle point or the multi-point profile')
+    if scale_xy_top_curve not in (None,'linear','bezier'):
+        raise ValueError('invalid final scale profile curve')
+    taper = (abs(sxt - sx) > 1e-9 or abs(syt - sy) > 1e-9
+             or (scale_xy_mid_x > 1e-9 and abs(scale_xy_mid_x - sx) > 1e-9)
+             or (scale_xy_mid_y > 1e-9 and abs(scale_xy_mid_y - sy) > 1e-9)
+             or any(abs(p['x']-sx)>1e-9 or abs(p['y']-sy)>1e-9 for p in profile_points))
     zspan = (zmax - zmin) if zmax > zmin else 0.0
 
     def _fac176(z):
@@ -28389,18 +31775,29 @@ def apply_scale(src, sx=1.0, sy=1.0, out_dir=None, bed=None,
         if z is None or zspan <= 0.0:
             return sx, sy
         t = max(0.0, min(1.0, (z - zmin) / zspan))
+        if profile_points:
+            return _profile_evaluate(profile_points,(sx,sy),(sxt,syt),t,scale_xy_top_curve or 'linear')
         def _ease(u):
             if scale_xy_curve == 'linear':
                 return u
             return u * u * (3.0 - 2.0 * u)
+        def _final_ease(u):
+            if scale_xy_top_curve is None:
+                return _ease(u)       # old saved middle settings retain behavior
+            return u if scale_xy_top_curve == 'linear' else u*u*(3.0-2.0*u)
         def _axis(bot, mid, top):
             if mid is None or mid <= 1e-9:
-                return bot + (top - bot) * t
+                u = t if scale_xy_top_curve is None else _final_ease(t)
+                return bot + (top - bot) * u
             pos = scale_xy_mid_pos / 100.0
+            if pos <= 0.0:
+                return mid + (top - mid) * _final_ease(t)
+            if pos >= 1.0:
+                return bot + (mid - bot) * _ease(t)
             if t <= pos:
                 e = _ease(t / pos) if pos > 0.0 else 0.0
                 return bot + (mid - bot) * e
-            e = _ease((t - pos) / (1.0 - pos)) if pos < 1.0 else 0.0
+            e = _final_ease((t - pos) / (1.0 - pos)) if pos < 1.0 else 0.0
             return mid + (top - mid) * e
         mx = scale_xy_mid_x if scale_xy_mid_x > 1e-9 else None
         my = scale_xy_mid_y if scale_xy_mid_y > 1e-9 else None
@@ -28409,6 +31806,9 @@ def apply_scale(src, sx=1.0, sy=1.0, out_dir=None, bed=None,
     # R285: the bed fit must also cover an active MIDDLE factor.
     _fxm = max(sx, sxt, scale_xy_mid_x) if (taper or scale_xy_mid_x > 1e-9) else sx
     _fym = max(sy, syt, scale_xy_mid_y) if (taper or scale_xy_mid_y > 1e-9) else sy
+    if profile_points:
+        _fxm=max([_fxm]+[p['x'] for p in profile_points])
+        _fym=max([_fym]+[p['y'] for p in profile_points])
     w1, h1 = w0 * sx, h0 * sy
     if w0 * _fxm > (bx1 - bx0) + 0.5 or h0 * _fym > (by1 - by0) + 0.5:
         raise ValueError('%.0f%%/%.0f%% needs %.0f x %.0f mm - the bed has '
@@ -28422,18 +31822,15 @@ def apply_scale(src, sx=1.0, sy=1.0, out_dir=None, bed=None,
     ty = (by0 + by1) / 2.0
 
     def _f176(x0, y0, x1, y1, fx=None, fy=None):
-        """E factor of one move: (L'/L) * (w'/w). fx/fy: the R216 taper
-        factors of THIS move's Z (default = the uniform factors)."""
+        """XY affine area determinant, assuming layer height is unchanged.
+
+        The transformed normal is generally not perpendicular to the
+        transformed direction; multiplying their lengths overestimates
+        diagonal extrusion under anisotropy.
+        """
         fx = sx if fx is None else fx
         fy = sy if fy is None else fy
-        dx, dy = x1 - x0, y1 - y0
-        ln = _m176.hypot(dx, dy)
-        if ln < 1e-9:
-            return 1.0
-        ux, uy = dx / ln, dy / ln
-        lp = _m176.hypot(fx * ux, fy * uy)        # L'/L for a unit move
-        wp = _m176.hypot(fx * uy, fy * ux)        # w'/w perpendicular
-        return lp * wp
+        return 1.0 if _m176.hypot(x1-x0, y1-y0) < 1e-9 else fx * fy
 
     # R187 (.133 collision audit): the scale output sits NEXT to its source
     # and shares its stem - but the stem must be BROWSER-SAFE. A source
@@ -28441,30 +31838,26 @@ def apply_scale(src, sx=1.0, sy=1.0, out_dir=None, bed=None,
     # fine, yet the LCD browser skips names with quotes and the file was
     # unreachable from the display (exactly the 'files I know are there
     # but cannot see' class).
-    stem = re.sub(r'[^A-Za-z0-9._-]+', '_', stem).strip('_') or 'MODEL'
-    if taper:
-        fname = '%s_S%d-%dT%d-%d.gcode' % (stem, round(sx * 100),
-                                            round(sy * 100),
-                                            round(sxt * 100),
-                                            round(syt * 100))
-    else:
-        fname = '%s_S%d-%d.gcode' % (stem, round(sx * 100), round(sy * 100))
-    _n176 = 2
+    # 26.37 NAMING: marker directly after the base, newest first
+    from r2_output_names import insert_marker, b_suffix, scale_marker
+    fname = insert_marker(stem, scale_marker(
+        sx, sy, sxt if taper else None, syt if taper else None,
+        scale_xy_mid_x or None, scale_xy_mid_y or None, scale_xy_mid_pos)) + '.gcode'
     while os.path.exists(os.path.join(out_dir, fname)):
-        fname = '%s_%d.gcode' % (os.path.splitext(fname)[0], _n176)
-        _n176 += 1
+        fname = b_suffix(fname)
     out = os.path.join(out_dir, fname)
 
-    _excl176 = re.compile(r'^(EXCLUDE_OBJECT(?:_DEFINE\s+\S+)?\s+CENTER=)'
-                          r'(-?[\d.]+),(-?[\d.]+)')
-
     e_rel = False
-    last_e = None
-    new_e = None
+    xyz_abs = True
+    e_abs = True
+    last_e = 0.0
+    new_e = 0.0
     px = py = None
     cur_z = None
     n_moves = 0
     n_arcs = 0
+    from r2_transform_safety import RetractionBalance
+    retract_balance = RetractionBalance()
 
     def _fmt_move(cmd, x, y, z, e_val, f_val, fx=None, fy=None):
         fx = sx if fx is None else fx
@@ -28482,7 +31875,37 @@ def apply_scale(src, sx=1.0, sy=1.0, out_dir=None, bed=None,
             parts.append('F%g' % f_val)
         return ' '.join(parts)
 
-    with open(src, errors='replace') as fi, open(out, 'w') as fo:
+    def profile_steps(z0, z1, distance):
+        # Include every control point exactly, then resolve each profile region
+        # independently. This also handles a middle placed near 0 or 100%.
+        if not taper or z0 is None or z1 is None or abs(z1-z0) < 1e-12 or zspan <= 0:
+            return [0.0, 1.0]
+        knots=[zmin,zmax]
+        mid_enabled = scale_xy_mid_x > 1e-9 or scale_xy_mid_y > 1e-9
+        middle=zmin+zspan*(scale_xy_mid_pos/100.0)
+        if mid_enabled and zmin < middle < zmax: knots.append(middle)
+        knots.extend(zmin+zspan*p['pos']/100.0 for p in profile_points)
+        knots=sorted(set(knots))
+        boundaries=sorted(set([0.0,1.0]+[(k-z0)/(z1-z0) for k in knots if 0 < (k-z0)/(z1-z0) < 1]))
+        result=[0.0]
+        for left,right in zip(boundaries,boundaries[1:]):
+            zl=z0+(z1-z0)*left; zr=z0+(z1-z0)*right; center=(zl+zr)/2
+            if center < zmin or center > zmax:
+                n=1
+            else:
+                region=zspan
+                if profile_points:
+                    region=next(b-a for a,b in zip(knots,knots[1:]) if a <= center <= b)
+                elif mid_enabled and zmin < middle < zmax:
+                    region=(middle-zmin) if center <= middle else (zmax-middle)
+                n=max(1,int(_m176.ceil(abs(zr-zl)/region*40)),
+                      int(_m176.ceil(distance*(right-left)/2)))
+            if len(result)+n > 8192:
+                raise ValueError('scale: profile requires too many segments; no output published')
+            result.extend(left+(right-left)*j/n for j in range(1,n+1))
+        return result
+
+    with _TextureExpandedSource(src, arcs_only=True) as fi, open(out, 'w') as fo:
         fo.write(_core_stamp() + '\n')   # R186: R166 stamp, always first -
         # scaling a GENERATED file carries the source's own stamp line,
         # we drop those while copying so the stamp never appears twice
@@ -28490,29 +31913,45 @@ def apply_scale(src, sx=1.0, sy=1.0, out_dir=None, bed=None,
                  'centered on the bed (%.1f,%.1f)\n' % (sx * 100, sy * 100,
                                                          tx, ty))
         fo.write('; old %.1f x %.1f mm -> new %.1f x %.1f mm - E rescaled '
-                 'per move ((L\'/L) x (w\'/w), layer height untouched), '
+                 'per move (local XY area factor, layer height unchanged), '
                  'arcs flattened\n' % (w0, h0, w1, h1))
         fo.write('; the 100%% flow baseline is THIS file now - live flow % '
                  'tuning starts fresh from it\n')
-        for line in fi:
+        if profile_points:
+            for point in profile_points:
+                fo.write('; R2-SCALE point Z%.2f%% X%.2f%% Y%.2f%% incoming %s\n' %
+                         (point['pos'],point['x']*100,point['y']*100,point['curve']))
+        if profile_points or scale_xy_top_curve is not None:
+            fo.write('; R2-SCALE final curve %s\n' % (scale_xy_top_curve or 'linear'))
+        for _line_no, line in enumerate(fi):
+            if _line_no % 2048 == 0: _job_tick(step=25)
             ls = line.rstrip('\n')
             if ls.startswith('; R2-GEN core '):
                 continue     # R186: re-stamped fresh at the top above
-            _me = _excl176.match(ls)
-            if _me:
-                # R216 taper: the define carries no Z - use the MEAN factor
-                _exfx = (sx + sxt) / 2.0 if taper else sx
-                _exfy = (sy + syt) / 2.0 if taper else sy
-                fo.write('%s%.3f,%.3f\n' % (_me.group(1),
-                                             tx + (float(_me.group(2)) - cx) * _exfx,
-                                             ty + (float(_me.group(3)) - cy) * _exfy))
+            if ls.startswith('EXCLUDE_OBJECT_DEFINE '):
+                from r2_transform_safety import metadata, envelope
+                fx_values = [sx, sxt] + ([scale_xy_mid_x] if scale_xy_mid_x > 0 else [])
+                fy_values = [sy, syt] + ([scale_xy_mid_y] if scale_xy_mid_y > 0 else [])
+                fx_values.extend(p['x'] for p in profile_points)
+                fy_values.extend(p['y'] for p in profile_points)
+                variable = max(fx_values) - min(fx_values) > 1e-9 or max(fy_values) - min(fy_values) > 1e-9
+                def _map_center(ex, ey):
+                    fx, fy = _fac176((zmin + zmax) / 2.0)
+                    return tx + (ex - cx) * fx, ty + (ey - cy) * fy
+                def _map_polygon(points):
+                    if not variable:
+                        return [(tx + (x-cx)*sx, ty + (y-cy)*sy) for x, y in points]
+                    candidates = [(tx + (x-cx)*fx, ty + (y-cy)*fy)
+                                  for x, y in points for fx in (min(fx_values), max(fx_values))
+                                  for fy in (min(fy_values), max(fy_values))]
+                    return envelope(candidates)
+                fo.write(metadata(ls, _map_center, _map_polygon) + '\n')
                 continue
-            if ls == 'M83':
-                e_rel = True
-                fo.write(ls + '\n')
-                continue
-            if ls == 'M82':
-                e_rel = False
+            _mode = ls.split(';', 1)[0].strip()
+            if _mode in ('M82', 'M83', 'G90', 'G91'):
+                if _mode in ('M82', 'M83'): e_abs = (_mode == 'M82')
+                else: xyz_abs = (_mode == 'G90')
+                e_rel = not xyz_abs or not e_abs
                 fo.write(ls + '\n')
                 continue
             if ls.startswith('G92'):
@@ -28524,30 +31963,54 @@ def apply_scale(src, sx=1.0, sy=1.0, out_dir=None, bed=None,
                 continue
             g = _pm176(ls)
             if g is not None:
-                x, y = g[1], g[2]
-                ay = y if y is not None else py
-                if g[3] is not None:
-                    cur_z = g[3]
-                mfx, mfy = _fac176(cur_z)
-                e_val = None
-                if g[4] is not None:
-                    f176 = _f176(px, py, x if x is not None else px, ay,
-                                 mfx, mfy) \
-                        if (px is not None and (x is not None or y is not None)) else 1.0
-                    if e_rel:
-                        e_val = g[4] * f176
-                    else:
-                        delta = (g[4] - last_e) if last_e is not None else 0.0
-                        base_e = new_e if new_e is not None else g[4]
-                        e_val = base_e + delta * f176
-                        last_e = g[4]
-                        new_e = e_val
-                fo.write(_fmt_move(g[0], x, y, g[3], e_val, None,
-                                   mfx, mfy) + '\n')
-                if x is not None or y is not None:
-                    px = x if x is not None else px
-                    py = y if y is not None else py
-                n_moves += 1
+                old_z=cur_z
+                target_z=g[3] if g[3] is not None else cur_z
+                xy=g[1] is not None or g[2] is not None
+                x=g[1] if g[1] is not None else px
+                y=g[2] if g[2] is not None else py
+                can_split=(xy and px is not None and py is not None and x is not None and y is not None
+                           and old_z is not None and target_z is not None and taper and zspan>0
+                           and abs(old_z-target_z)>1e-12)
+                steps=profile_steps(old_z,target_z,_m176.hypot(x-px,y-py)) if can_split else [0.0,1.0]
+                delta=None if g[4] is None else (g[4] if e_rel else g[4]-last_e)
+                if len(steps)>2:
+                    amounts=[]
+                    for lo,hi in zip(steps,steps[1:]):
+                        middle_z=old_z+(target_z-old_z)*(lo+hi)/2
+                        factor=_f176(px,py,x,y,*_fac176(middle_z))
+                        amounts.append(retract_balance.scale(delta*(hi-lo),factor) if delta is not None else 0)
+                    from r2_transform_safety import arc_extrusion
+                    values,next_e=arc_extrusion(1.0,amounts,relative=e_rel,output_e=new_e) if delta is not None else ([None]*len(amounts),new_e)
+                    for i,(fraction,e_val) in enumerate(zip(steps[1:],values)):
+                        if i%256==0:_job_tick(step=25)
+                        xx=px+(x-px)*fraction;yy=py+(y-py)*fraction;zz=old_z+(target_z-old_z)*fraction
+                        fx,fy=_fac176(zz)
+                        comment=(' ;'+ls.split(';',1)[1]) if i==len(values)-1 and ';' in ls else ''
+                        fo.write(_fmt_move(g[0],xx,yy,zz,e_val,_tok(ls,'F'),fx,fy)+comment+'\n')
+                    if delta is not None:last_e+=delta;new_e=next_e
+                else:
+                    mfx,mfy=_fac176(target_z)
+                    e_val=None
+                    if delta is not None:
+                        factor=(_f176(px,py,x,y,mfx,mfy) if delta>0 and px is not None and py is not None and xy else 1.0)
+                        scaled=retract_balance.scale(delta,factor)
+                        last_e+=delta
+                        if e_rel:
+                            e_val=round(scaled,5);new_e=round(new_e+e_val,5)
+                        else:
+                            new_e=round(new_e+scaled,5);e_val=new_e
+                    comment=(' ;'+ls.split(';',1)[1]) if ';' in ls else ''
+                    fo.write(_fmt_move(g[0],x if xy else None,y if xy else None,g[3],e_val,_tok(ls,'F'),mfx,mfy)+comment+'\n')
+                    # After a Z-only move, reposition without extrusion to the
+                    # profile's new XY frame before the next wall is printed.
+                    if (not xy and g[3] is not None and px is not None and py is not None and old_z is not None):
+                        oldfx,oldfy=_fac176(old_z)
+                        oldpt=(round(tx+(px-cx)*oldfx,3),round(ty+(py-cy)*oldfy,3))
+                        newpt=(round(tx+(px-cx)*mfx,3),round(ty+(py-cy)*mfy,3))
+                        if oldpt!=newpt:fo.write('G0 X%.3f Y%.3f ; R2 scale height alignment\n'%newpt)
+                cur_z=target_z
+                if xy:px,py=x,y
+                n_moves+=1
                 continue
             ga = _pa176(ls)
             if ga is not None and ga[1] is not None and px is not None:
@@ -28556,56 +32019,43 @@ def apply_scale(src, sx=1.0, sy=1.0, out_dir=None, bed=None,
                     pts = _ap176(px, py, ga[1], ay2, i=ga[4], j=ga[5],
                                  rr=ga[6], cw=(ga[0] == 'G2'))
                     if pts:
-                        if ga[3] is not None:
-                            cur_z = ga[3]
-                        afx, afy = _fac176(cur_z)
-                        n_arcs += 1
-                        chain = [(px, py)] + pts
-                        lens = [_m176.hypot(b[0] - a[0], b[1] - a[1])
-                                for a, b in zip(chain, chain[1:])]
-                        tot = sum(lens) or 1.0
-                        f_txt = (' F%g' % ga[8]) if ga[8] else ''
-                        if ga[7] is not None and ga[7] > 0 and not e_rel:
-                            d_total = ga[7] - (last_e if last_e is not None
-                                               else 0.0)
-                        elif ga[7] is not None and ga[7] > 0 and e_rel:
-                            d_total = ga[7]
+                        arc_z0=cur_z;target_z=ga[3] if ga[3] is not None else cur_z
+                        n_arcs+=1
+                        chain=[(px,py)]+pts
+                        lens=[_m176.hypot(b[0]-a[0],b[1]-a[1]) for a,b in zip(chain,chain[1:])]
+                        total=sum(lens) or 1.0;running=0.0;heights=[arc_z0]
+                        for length in lens:
+                            running+=length
+                            heights.append(arc_z0+(target_z-arc_z0)*running/total if ga[3] is not None else cur_z)
+                        refined=[(chain[0][0],chain[0][1],heights[0])]
+                        for (ax,ay),(bx,by),za,zb in zip(chain,chain[1:],heights,heights[1:]):
+                            for f in profile_steps(za,zb,_m176.hypot(bx-ax,by-ay))[1:]:
+                                if len(refined)>=8192:raise ValueError('scale: arc requires too many segments; no output published')
+                                refined.append((ax+(bx-ax)*f,ay+(by-ay)*f,None if za is None else za+(zb-za)*f))
+                        lens=[_m176.hypot(b[0]-a[0],b[1]-a[1]) for a,b in zip(refined,refined[1:])]
+                        total=sum(lens) or 1.0
+                        delta=None if ga[7] is None else (ga[7] if e_rel else ga[7]-last_e)
+                        from r2_transform_safety import arc_extrusion
+                        if delta is None:values,next_e=[None]*len(lens),new_e
                         else:
-                            d_total = None
-                        done_e = 0.0
-                        for (ax, ayv), (bx, byv), ln in zip(chain, chain[1:],
-                                                            lens):
-                            frac = ln / tot
-                            if d_total is None:
-                                fo.write(_fmt_move('G1', bx, byv, ga[3],
-                                                   None, None, afx, afy)
-                                         + f_txt + '\n')
-                            else:
-                                f_i = _f176(ax, ayv, bx, byv, afx, afy)
-                                if e_rel:
-                                    e_i = d_total * frac * f_i
-                                    done_e += e_i
-                                    fo.write(_fmt_move('G1', bx, byv, ga[3],
-                                                       e_i, None, afx, afy)
-                                             + f_txt + '\n')
-                                else:
-                                    d_i = d_total * frac
-                                    e_i = (new_e if new_e is not None
-                                           else 0.0) + done_e + d_i * f_i
-                                    done_e += d_i * f_i
-                                    fo.write(_fmt_move('G1', bx, byv, ga[3],
-                                                       e_i, None, afx, afy)
-                                             + f_txt + '\n')
-                        if d_total is not None and not e_rel:
-                            last_e = ga[7]
-                            new_e = (new_e if new_e is not None
-                                     else 0.0) + done_e
-                        px, py = ga[1], ay2
+                            amounts=[]
+                            for (ax,ay,za),(bx,by,zb),length in zip(refined,refined[1:],lens):
+                                zmid=None if za is None else (za+zb)/2
+                                factor=_f176(ax,ay,bx,by,*_fac176(zmid))
+                                amounts.append(retract_balance.scale(delta*length/total,factor))
+                            values,next_e=arc_extrusion(1.0,amounts,relative=e_rel,output_e=new_e)
+                        for i,((xx,yy,zz),e_val) in enumerate(zip(refined[1:],values)):
+                            if i%256==0:_job_tick(step=25)
+                            comment=(' ;'+ls.split(';',1)[1]) if i==len(values)-1 and ';' in ls else ''
+                            fx,fy=_fac176(zz)
+                            fo.write(_fmt_move('G1',xx,yy,zz if ga[3] is not None else None,e_val,ga[8],fx,fy)+comment+'\n')
+                        if delta is not None:last_e+=delta;new_e=next_e
+                        cur_z=target_z;px,py=ga[1],ay2
                         continue
             fo.write(ls + '\n')
     info = {'file': fname, 'src': base, 'sx': sx, 'sy': sy,
             'sxt': sxt if taper else None, 'syt': syt if taper else None,
-            'taper': taper,
+            'taper': taper, 'profile_points':profile_points, 'profile_top_curve':scale_xy_top_curve,
             'mid_x': (scale_xy_mid_x if scale_xy_mid_x > 1e-9 else None),
             'mid_y': (scale_xy_mid_y if scale_xy_mid_y > 1e-9 else None),
             'mid_pos': (scale_xy_mid_pos
@@ -28616,26 +32066,28 @@ def apply_scale(src, sx=1.0, sy=1.0, out_dir=None, bed=None,
             'bed_center': (tx, ty)}
     return out, info
 
-def apply_twist(src, deg=30.0, out_dir=None, bed=None):
+def _apply_twist_unchecked(src, deg=30.0, out_dir=None, bed=None):
     """R216 (.136n): twist a file around its Z axis - its OWN tool in
     Pre-Print > Tools (unlike the taper, which is an option in Scale X/Y).
 
     Every layer rotates around the object's XY center: 0 deg at the
-    bottom, deg at the top, linear in between. Rotation is isometric -
-    lengths, widths and layer heights stay EXACTLY as sliced, so E is
-    copied verbatim (no flow drift, unlike a scale). G2/G3 arcs flatten
+    bottom, deg at the top, linear in between. Constant-height rotations
+    preserve XY lengths. Height-changing paths are approximated by short
+    chords and deposited E follows the XY path-length ratio; explicit
+    retractions and their recovery remain unchanged. G2/G3 arcs flatten
     to chords (an arc around a shifted center is not the same arc), the
     output is name_TWR<deg>.gcode in the Twist folder, never overwrites,
     and the object is re-centered on the bed like every modifier.
     Returns (new_path, info).
     """
+    from r2_texture import _TextureExpandedSource
     import math as _m216t
     from r2_texture import _arc_points as _ap216t, _parse_move as _pm216t, \
         _parse_arc as _pa216t
 
     deg = float(deg)
-    if abs(deg) < 0.5 or abs(deg) > 720.0:
-        raise ValueError('twist %.1f deg out of range (0.5..720, sign = '
+    if not math.isfinite(deg) or abs(deg) > 720.0:
+        raise ValueError('twist %.1f deg out of range (0..720, sign = '
                          'direction)' % deg)
     if not os.path.isfile(src):
         raise ValueError('source file not found: %s' % src)
@@ -28655,17 +32107,26 @@ def apply_twist(src, deg=30.0, out_dir=None, bed=None):
     ezmax = -1e9
     px1 = py1 = None
     pz1 = None
-    with open(src, errors='replace') as fi:
-        for line in fi:
+    from r2_texture import _TextureExtrusionState, _tok
+    e_scan = _TextureExtrusionState()
+    with _TextureExpandedSource(src, arcs_only=True) as fi:
+        for _line_no, line in enumerate(fi):
+            if _line_no % 2048 == 0: _job_tick(step=25)
             ls = line.split(';', 1)[0]
+            _e_delta = e_scan.feed(ls)
             ga216t = None
             g = _pm216t(ls)
             mpts = []
             gz = None
             if g is not None:
                 gz = g[3]
-                if g[1] is not None:
-                    mpts = [(g[1], g[2] if g[2] is not None else py1)]
+                if g[1] is not None or g[2] is not None:
+                    nx = g[1] if g[1] is not None else px1
+                    ny = g[2] if g[2] is not None else py1
+                    if nx is not None and ny is not None:
+                        mpts = [(nx, ny)]
+                    else:
+                        px1, py1 = nx, ny
             else:
                 ga216t = _pa216t(ls)
                 if ga216t is not None:
@@ -28677,6 +32138,7 @@ def apply_twist(src, deg=30.0, out_dir=None, bed=None):
                                            i=ga216t[4], j=ga216t[5],
                                            rr=ga216t[6],
                                            cw=(ga216t[0] == 'G2')) or []
+            prior_z = pz1
             if gz is not None:
                 pz1 = gz
             if pz1 is not None:
@@ -28684,12 +32146,12 @@ def apply_twist(src, deg=30.0, out_dir=None, bed=None):
                 zmax = max(zmax, pz1)
             # R216: twist follows the EXTRUDING Z span - travel hops must
             # not water the top angle down
-            _e216t = g[4] if g is not None else None
-            if _e216t is None and ga216t is not None:
-                _e216t = ga216t[7]
-            if _e216t is not None and _e216t > 0 and pz1 is not None:
+            if _e_delta is not None and _e_delta > 0 and mpts and pz1 is not None:
                 ezmin = min(ezmin, pz1)
                 ezmax = max(ezmax, pz1)
+                if gz is not None and prior_z is not None:
+                    ezmin = min(ezmin, prior_z)
+                    ezmax = max(ezmax, prior_z)
             for x, y in mpts:
                 if x is None or y is None:
                     continue
@@ -28722,23 +32184,23 @@ def apply_twist(src, deg=30.0, out_dir=None, bed=None):
     # bed fit: the worst case is the circumscribed circle of the object
     # (a layer may rotate its full diagonal toward an axis)
     r216 = _m216t.hypot(max(maxx - cx, cx - minx), max(maxy - cy, cy - miny))
-    if 2.0 * r216 > (bx1 - bx0) + 0.5 or 2.0 * r216 > (by1 - by0) + 0.5:
+    # Zero degrees is a real, repeatable modifier step. Its footprint is the
+    # original rectangle, not the much larger circle swept by a rotation.
+    required_x,required_y=((maxx-minx,maxy-miny) if deg == 0.0 else (2*r216,2*r216))
+    if required_x > (bx1 - bx0) + 0.5 or required_y > (by1 - by0) + 0.5:
         raise ValueError('twisting %.0fx%.0fmm needs up to %.0f x %.0f mm '
                          '(rotation swings the diagonal) - the bed has '
                          '%.0f x %.0f mm'
-                         % (maxx - minx, maxy - miny, 2 * r216, 2 * r216,
+                         % (maxx - minx, maxy - miny, required_x, required_y,
                             bx1 - bx0, by1 - by0))
 
-    stem = re.sub(r'[^A-Za-z0-9._-]+', '_', stem).strip('_') or 'MODEL'
-    fname = '%s_TWR%d.gcode' % (stem, round(deg))
-    _n216t = 2
+    from r2_output_names import insert_marker, b_suffix
+    from r2_output_names import twist_marker
+    fname = insert_marker(stem, twist_marker(deg)) + '.gcode'
     while os.path.exists(os.path.join(out_dir, fname)):
-        fname = '%s_TWR%d_%d.gcode' % (stem, round(deg), _n216t)
-        _n216t += 1
+        fname = b_suffix(fname)
     out = os.path.join(out_dir, fname)
 
-    _excl216t = re.compile(r'^(EXCLUDE_OBJECT(?:_DEFINE\s+\S+)?\s+CENTER=)'
-                           r'(-?[\d.]+),(-?[\d.]+)')
     _c216t = _m216t.cos(_m216t.radians(deg) / 2.0)   # define has no Z: mid
     _s216t = _m216t.sin(_m216t.radians(deg) / 2.0)
 
@@ -28764,34 +32226,58 @@ def apply_twist(src, deg=30.0, out_dir=None, bed=None):
     n_arcs = 0
     cur_z = None
     e_rel_t = False
-    last_e_t = None
-    new_e_t = None
-    with open(src, errors='replace') as fi, open(out, 'w') as fo:
+    xyz_abs = True
+    e_abs = True
+    last_e_t = 0.0
+    new_e_t = 0.0
+    px1 = py1 = None
+    out_xy = None
+    from r2_transform_safety import RetractionBalance, arc_extrusion
+    retract_balance = RetractionBalance()
+    def rotated(x, y, z):
+        angle = _rot216(z)
+        ca, sa = _m216t.cos(angle), _m216t.sin(angle)
+        return (tx + (x-cx)*ca - (y-cy)*sa,
+                ty + (x-cx)*sa + (y-cy)*ca)
+
+    def extrusion_values(delta, original, transformed):
+        if delta is None:
+            return [None] * len(original), new_e_t
+        total = sum(original)
+        # E-only movements and zero-length roads are not deposition.
+        weights = [length / total for length in original] if total > 1e-12 else [1.0 / len(original)] * len(original)
+        amounts = []
+        for fraction, old_len, new_len in zip(weights, original, transformed):
+            factor = new_len / old_len if old_len > 1e-12 and delta > 0 else 1.0
+            amounts.append(retract_balance.scale(delta * fraction, factor))
+        return arc_extrusion(1.0, amounts, relative=e_rel_t, output_e=new_e_t)
+
+    with _TextureExpandedSource(src, arcs_only=True) as fi, open(out, 'w') as fo:
         fo.write(_core_stamp() + '\n')
-        fo.write('; R216 twist: %.1f deg around the object Z axis (0 at the '
-                 'bottom, %.1f at the top), centered on the bed '
+        fo.write('; R216 twist: %.12g deg around the object Z axis (0 at the '
+                 'bottom, %.12g at the top), centered on the bed '
                  '(%.1f,%.1f)\n' % (deg, deg, tx, ty))
-        fo.write('; rotation is isometric - E is copied verbatim, arcs '
-                 'flattened to rotated chords\n')
-        for line in fi:
+        fo.write('; same-height rotation preserves E; height-changing paths '
+                 'use chord length flow, arcs flattened\n')
+        for _line_no, line in enumerate(fi):
+            if _line_no % 2048 == 0: _job_tick(step=25)
             ls = line.rstrip('\n')
             if ls.startswith('; R2-GEN core '):
                 continue
-            _me = _excl216t.match(ls)
-            if _me:
-                rx = float(_me.group(2)) - cx
-                ry = float(_me.group(3)) - cy
-                fo.write('%s%.3f,%.3f\n'
-                         % (_me.group(1),
-                            tx + rx * _c216t - ry * _s216t,
-                            ty + rx * _s216t + ry * _c216t))
+            if ls.startswith('EXCLUDE_OBJECT_DEFINE '):
+                from r2_transform_safety import metadata, rotate_envelope
+                def _map_center(ex, ey):
+                    rx, ry = ex-cx, ey-cy
+                    return (tx + rx*_c216t - ry*_s216t,
+                            ty + rx*_s216t + ry*_c216t)
+                fo.write(metadata(ls, _map_center,
+                                  lambda points: rotate_envelope(points, cx, cy, tx, ty, deg)) + '\n')
                 continue
-            if ls == 'M83':
-                e_rel_t = True
-                fo.write(ls + '\n')
-                continue
-            if ls == 'M82':
-                e_rel_t = False
+            _mode = ls.split(';', 1)[0].strip()
+            if _mode in ('M82', 'M83', 'G90', 'G91'):
+                if _mode in ('M82', 'M83'): e_abs = (_mode == 'M82')
+                else: xyz_abs = (_mode == 'G90')
+                e_rel_t = not xyz_abs or not e_abs
                 fo.write(ls + '\n')
                 continue
             if ls.startswith('G92'):
@@ -28803,19 +32289,76 @@ def apply_twist(src, deg=30.0, out_dir=None, bed=None):
                 continue
             g = _pm216t(ls)
             if g is not None:
-                if g[3] is not None:
-                    cur_z = g[3]
-                ang = _rot216(cur_z)
-                e_val = g[4]            # verbatim - rotation changes no E
-                if e_val is not None and not e_rel_t:
-                    last_e_t = e_val
-                    new_e_t = e_val
-                fo.write(_fmt_move(g[0], g[1], g[2], g[3], e_val, None,
-                                   ang) + '\n')
-                if g[1] is not None:
-                    px1 = g[1]
-                if g[2] is not None:
-                    py1 = g[2]
+                old_z = cur_z
+                target_z = g[3] if g[3] is not None else cur_z
+                xy = g[1] is not None or g[2] is not None
+                x = g[1] if g[1] is not None else px1
+                y = g[2] if g[2] is not None else py1
+                can_split = (xy and px1 is not None and py1 is not None and
+                             x is not None and y is not None and old_z is not None and
+                             target_z is not None and abs(_rot216(target_z)-_rot216(old_z)) > 1e-10)
+                if can_split:
+                    turn = abs(_rot216(target_z)-_rot216(old_z))
+                    distance = _m216t.hypot(x-px1, y-py1)
+                    count = max(1, int(_m216t.ceil(turn/_m216t.radians(2.0))),
+                                int(_m216t.ceil(distance/2.0)))
+                    if count > 4096:
+                        raise ValueError('twist: height-changing move requires too many segments; no output published')
+                    points=[(px1+(x-px1)*i/count, py1+(y-py1)*i/count,
+                             old_z+(target_z-old_z)*i/count) for i in range(count+1)]
+                    mapped=[rotated(*p) for p in points]
+                    if out_xy is not None: mapped[0]=out_xy
+                    mapped=[(round(xx,3),round(yy,3)) for xx,yy in mapped]
+                    original=[_m216t.hypot(b[0]-a[0],b[1]-a[1]) for a,b in zip(points,points[1:])]
+                    changed=[_m216t.hypot(b[0]-a[0],b[1]-a[1]) for a,b in zip(mapped,mapped[1:])]
+                    delta=None if g[4] is None else (g[4] if e_rel_t else g[4]-last_e_t)
+                    values,next_e=extrusion_values(delta,original,changed)
+                    for i, ((xx,yy,zz),e_val) in enumerate(zip(points[1:],values)):
+                        if i % 256 == 0: _job_tick(step=25)
+                        comment=(' ;'+ls.split(';',1)[1]) if i==count-1 and ';' in ls else ''
+                        fo.write(_fmt_move(g[0],xx,yy,zz,e_val,_tok(ls,'F'),_rot216(zz))+comment+'\n')
+                    out_xy=mapped[-1]
+                    if delta is not None:
+                        last_e_t += delta
+                        new_e_t = next_e
+                else:
+                    e_val = None
+                    old_len=new_len=1.0
+                    mapped_end = None
+                    if xy and x is not None and y is not None:
+                        mapped_end = rotated(x,y,target_z)
+                        mapped_end = (round(mapped_end[0],3),round(mapped_end[1],3))
+                        if px1 is not None and py1 is not None and out_xy is not None:
+                            old_len=_m216t.hypot(x-px1,y-py1)
+                            new_len=_m216t.hypot(mapped_end[0]-out_xy[0],mapped_end[1]-out_xy[1])
+                            # A same-height rigid rotation should not drift due
+                            # only to the output's three-decimal rounding.
+                            ideal=rotated(px1,py1,target_z)
+                            if _m216t.hypot(ideal[0]-out_xy[0],ideal[1]-out_xy[1]) < .001:
+                                new_len=old_len
+                    if g[4] is not None:
+                        delta=g[4] if e_rel_t else g[4]-last_e_t
+                        values,next_e=extrusion_values(delta,[old_len],[new_len])
+                        e_val=values[0];last_e_t += delta;new_e_t=next_e
+                    comment=(' ;'+ls.split(';',1)[1]) if ';' in ls else ''
+                    fo.write(_fmt_move(g[0],g[1],g[2],g[3],e_val,_tok(ls,'F'),
+                                       _rot216(target_z))+comment+'\n')
+                    if mapped_end is not None: out_xy=mapped_end
+                    # A Z-only move changes the twist angle but not XY on the
+                    # printer. Re-align as a non-extruding travel at the new
+                    # height, so the next wall does not start at the old angle.
+                    if (not xy and g[3] is not None and old_z is not None and
+                            target_z is not None and out_xy is not None and
+                            px1 is not None and py1 is not None and
+                            abs(_rot216(target_z)-_rot216(old_z)) > 1e-10):
+                        align=rotated(px1,py1,target_z)
+                        align=(round(align[0],3),round(align[1],3))
+                        if align != out_xy:
+                            fo.write('G0 X%.3f Y%.3f ; R2 twist height alignment\n' % align)
+                            out_xy=align
+                cur_z=target_z
+                if xy:
+                    px1,py1=x,y
                 n_moves += 1
                 continue
             ga = _pa216t(ls)
@@ -28825,51 +32368,51 @@ def apply_twist(src, deg=30.0, out_dir=None, bed=None):
                     pts = _ap216t(px1, py1, ga[1], ay2, i=ga[4], j=ga[5],
                                   rr=ga[6], cw=(ga[0] == 'G2'))
                     if pts:
-                        if ga[3] is not None:
-                            cur_z = ga[3]
-                        aang = _rot216(cur_z)
+                        arc_z0=cur_z
+                        target_z=ga[3] if ga[3] is not None else cur_z
                         n_arcs += 1
-                        f_txt = (' F%g' % ga[8]) if ga[8] else ''
-                        # the arc's E splits across the chords by length
-                        # (isometric rotation: fractions, no factor)
-                        chain = [(px1, py1)] + pts
-                        lens = [_m216t.hypot(b[0] - a[0], b[1] - a[1])
-                                for a, b in zip(chain, chain[1:])]
-                        tot = sum(lens) or 1.0
-                        if ga[7] is not None and ga[7] > 0 and not e_rel_t:
-                            d_total = ga[7] - (last_e_t if last_e_t is not None
-                                               else 0.0)
-                        elif ga[7] is not None and ga[7] > 0 and e_rel_t:
-                            d_total = ga[7]
-                        else:
-                            d_total = None
-                        done_e = 0.0
-                        for (ax, ayv), (bx, byv), ln in zip(chain, chain[1:],
-                                                            lens):
-                            frac = ln / tot
-                            if d_total is None:
-                                fo.write(_fmt_move('G1', bx, byv, ga[3],
-                                                   None, None, aang)
-                                         + f_txt + '\n')
-                            elif e_rel_t:
-                                e_i = d_total * frac
-                                done_e += e_i
-                                fo.write(_fmt_move('G1', bx, byv, ga[3],
-                                                   e_i, None, aang)
-                                         + f_txt + '\n')
-                            else:
-                                d_i = d_total * frac
-                                e_i = (new_e_t if new_e_t is not None
-                                       else 0.0) + done_e + d_i
-                                done_e += d_i
-                                fo.write(_fmt_move('G1', bx, byv, ga[3],
-                                                   e_i, None, aang)
-                                         + f_txt + '\n')
-                        if d_total is not None and not e_rel_t:
-                            last_e_t = ga[7]
-                            new_e_t = (new_e_t if new_e_t is not None
-                                       else 0.0) + done_e
-                        px1, py1 = ga[1], ay2
+                        chain=[(px1,py1)]+pts
+                        lens=[_m216t.hypot(b[0]-a[0],b[1]-a[1]) for a,b in zip(chain,chain[1:])]
+                        total=sum(lens) or 1.0
+                        running=0.0
+                        heights=[arc_z0]
+                        for length in lens:
+                            running+=length
+                            heights.append(arc_z0+(target_z-arc_z0)*running/total if ga[3] is not None else cur_z)
+                        # Curvature from rotation can exceed the original arc's
+                        # chord density, especially on short steep helices.
+                        refined=[(chain[0][0],chain[0][1],heights[0])]
+                        for (ax,ay),(bx,by),za,zb in zip(chain,chain[1:],heights,heights[1:]):
+                            turn=abs(_rot216(zb)-_rot216(za))
+                            n=max(1,int(_m216t.ceil(turn/_m216t.radians(2.0))))
+                            if len(refined)+n > 8192:
+                                raise ValueError('twist: arc requires too many segments; no output published')
+                            for k in range(1,n+1):
+                                f=k/n
+                                refined.append((ax+(bx-ax)*f,ay+(by-ay)*f,
+                                                None if za is None else za+(zb-za)*f))
+                        chain=[(x,y) for x,y,z in refined]
+                        heights=[z for x,y,z in refined]
+                        lens=[_m216t.hypot(b[0]-a[0],b[1]-a[1]) for a,b in zip(chain,chain[1:])]
+                        mapped=[rotated(x,y,z) for (x,y),z in zip(chain,heights)]
+                        if out_xy is not None: mapped[0]=out_xy
+                        mapped=[(round(xx,3),round(yy,3)) for xx,yy in mapped]
+                        changed=[_m216t.hypot(b[0]-a[0],b[1]-a[1]) for a,b in zip(mapped,mapped[1:])]
+                        if (abs(_rot216(heights[-1])-_rot216(heights[0])) < 1e-10 and
+                                (out_xy is None or _m216t.hypot(*(a-b for a,b in zip(rotated(*refined[0]),out_xy))) < .001)):
+                            changed=list(lens)
+                        delta=None if ga[7] is None else (ga[7] if e_rel_t else ga[7]-last_e_t)
+                        values,next_e=extrusion_values(delta,lens,changed)
+                        for i,((xx,yy),z,e_val) in enumerate(zip(chain[1:],heights[1:],values)):
+                            if i % 256 == 0: _job_tick(step=25)
+                            comment=(' ;'+ls.split(';',1)[1]) if i==len(values)-1 and ';' in ls else ''
+                            fo.write(_fmt_move('G1',xx,yy,z if ga[3] is not None else None,
+                                               e_val,ga[8],_rot216(z))+comment+'\n')
+                        if delta is not None:
+                            last_e_t += delta
+                            new_e_t = next_e
+                        out_xy=mapped[-1]
+                        cur_z=target_z;px1,py1=ga[1],ay2
                         continue
             fo.write(ls + '\n')
     info = {'file': fname, 'src': base, 'deg': deg, 'zrange': (zmin, zmax),
@@ -28878,7 +32421,7 @@ def apply_twist(src, deg=30.0, out_dir=None, bed=None):
     return out, info
 
 
-def apply_mirror(src, axis='x', out_dir=None, bed=None, obj=None):
+def _apply_mirror_unchecked(src, axis='x', out_dir=None, bed=None, obj=None):
     """R224 (.136v wish list): mirror a file on X or Y - the object stays
     EXACTLY where it is (mirrored around its own XY center, not re-centered
     on the bed - the user asked for 'an derselben Stelle').
@@ -28898,11 +32441,12 @@ def apply_mirror(src, axis='x', out_dir=None, bed=None, obj=None):
     finds the object. The output is name_MIRX/MIRY.gcode in the Mirror
     folder and never overwrites. Returns (new_path, info).
     """
+    from r2_texture import _TextureExpandedSource
     import math as _m224m
     from r2_texture import _arc_points as _ap224m, _parse_move as _pm224m, \
         _parse_arc as _pa224m
 
-    axis = str(axis or 'x').strip().lower()[:1]
+    axis = str(axis or 'x').strip().lower()
     if axis not in ('x', 'y'):
         raise ValueError('mirror axis must be X or Y (got %r)' % axis)
     if not os.path.isfile(src):
@@ -28912,14 +32456,15 @@ def apply_mirror(src, axis='x', out_dir=None, bed=None, obj=None):
     out_dir = out_dir or os.path.dirname(os.path.abspath(src))
 
     # ---- R224 task 10: the file's object roster (EXCLUDE_OBJECT blocks) ---
-    _objdef224 = re.compile(r'^EXCLUDE_OBJECT(?:_DEFINE)?\s+(?:DEFINE\s+)?'
-                            r'NAME=(\S+)')
     objects_224 = []
-    with open(src, errors='replace') as fi:
-        for line in fi:
-            _mo224 = _objdef224.match(line.split(';', 1)[0].strip())
-            if _mo224 and _mo224.group(1) not in objects_224:
-                objects_224.append(_mo224.group(1))
+    with _TextureExpandedSource(src, arcs_only=True, object_name=obj) as fi:
+        for _line_no, line in enumerate(fi):
+            if _line_no % 2048 == 0: _job_tick(step=25)
+            code = line.split(';', 1)[0].strip()
+            if code.startswith(('EXCLUDE_OBJECT_DEFINE ', 'EXCLUDE_OBJECT_START ')):
+                name = re.search(r'(?:^|\s)NAME=([^\s;]+)', code)
+                if name and name.group(1) not in objects_224:
+                    objects_224.append(name.group(1))
     obj = (str(obj).strip() if obj else None) or None
     if obj is not None and objects_224 and obj not in objects_224:
         raise ValueError('object %r not in %s (has: %s)'
@@ -28933,11 +32478,12 @@ def apply_mirror(src, axis='x', out_dir=None, bed=None, obj=None):
     maxx = maxy = -1e9
     px1 = py1 = None
     _inobj224 = False
-    with open(src, errors='replace') as fi:
-        for line in fi:
+    with _TextureExpandedSource(src, arcs_only=True, object_name=obj) as fi:
+        for _line_no, line in enumerate(fi):
+            if _line_no % 2048 == 0: _job_tick(step=25)
             ls = line.split(';', 1)[0]
             if _objstart224 is not None:
-                if ls.strip() == _objstart224:
+                if re.match(r'^EXCLUDE_OBJECT_START\s', ls.strip()) and re.search(r'(?:^|\s)NAME=' + re.escape(obj) + r'(?=\s|$)', ls.strip()):
                     _inobj224 = True
                     continue
                 if ls.strip().startswith('EXCLUDE_OBJECT_END'):
@@ -28949,8 +32495,13 @@ def apply_mirror(src, axis='x', out_dir=None, bed=None, obj=None):
             g = _pm224m(ls)
             mpts = []
             if g is not None:
-                if g[1] is not None:
-                    mpts = [(g[1], g[2] if g[2] is not None else py1)]
+                if g[1] is not None or g[2] is not None:
+                    nx = g[1] if g[1] is not None else px1
+                    ny = g[2] if g[2] is not None else py1
+                    if nx is not None and ny is not None:
+                        mpts = [(nx, ny)]
+                    else:
+                        px1, py1 = nx, ny
             else:
                 ga224m = _pa224m(ls)
                 if ga224m is not None and ga224m[1] is not None \
@@ -28981,56 +32532,17 @@ def apply_mirror(src, axis='x', out_dir=None, bed=None, obj=None):
     # symmetric to the center) - no bed-fit check needed, the object
     # stays at its place
 
-    stem = re.sub(r'[^A-Za-z0-9._-]+', '_', stem).strip('_') or 'MODEL'
-    fname = '%s_MIR%s.gcode' % (stem, axis.upper())
-    _n224m = 2
+    from r2_output_names import insert_marker, b_suffix
+    fname = insert_marker(stem, 'M%s' % axis.lower()) + '.gcode'
     while os.path.exists(os.path.join(out_dir, fname)):
-        fname = '%s_MIR%s_%d.gcode' % (stem, axis.upper(), _n224m)
-        _n224m += 1
+        fname = b_suffix(fname)
     out = os.path.join(out_dir, fname)
-
-    _excl_c224m = re.compile(r'^(EXCLUDE_OBJECT(?:_DEFINE\s+\S+)?\s+'
-                             r'CENTER=)(-?[\d.]+),(-?[\d.]+)')
 
     def _mx(x):
         return 2.0 * cx - x if x is not None else None
 
     def _my(y):
         return 2.0 * cy - y if y is not None else None
-
-    def _mirror_exclude_line(ls):
-        """mirror CENTER= and POLYGON= of an EXCLUDE_OBJECT line (KAMP's
-        adaptive mesh and the object park must find the flipped object -
-        a stale polygon would mesh the empty half of the bed)"""
-        head, rest = '', ls
-        m = _excl_c224m.match(ls)
-        if m:
-            ex, ey = float(m.group(2)), float(m.group(3))
-            head = (m.group(1)
-                    + '%.3f,%.3f' % (_mx(ex) if axis == 'x' else ex,
-                                      ey if axis == 'x' else _my(ey)))
-            rest = ls[m.end():]
-        if 'POLYGON=[' in rest:
-            i0 = rest.index('POLYGON=[') + len('POLYGON=[')
-            tail = rest[i0:].rstrip()
-            _close = ''
-            if tail.endswith(']'):
-                tail = tail[:-1]
-                _close = ']'
-            pts = re.findall(r'\[(-?[\d.]+),(-?[\d.]+)\]', tail)
-            if pts:
-                # R239 (.136ai field log): NO ', ' separators - Klipper's
-                # shlex splits the value at whitespace and the whole line
-                # dies as 'Malformed command' (the R87.2 rule; the spaced
-                # polygon killed every start of a mirrored file)
-                new_pts = ','.join(
-                    '[%.3f,%.3f]' % (
-                        (2.0 * cx - float(a)) if axis == 'x' else float(a),
-                        float(b) if axis == 'x' else (2.0 * cy - float(b)))
-                    for a, b in pts)
-                rest = (rest[:i0 - len('POLYGON=[')]
-                        + 'POLYGON=[' + new_pts + _close)
-        return head + rest
 
     def _fmt_move(cmd, x, y, z, e_val, f_val):
         parts = [cmd]
@@ -29050,10 +32562,14 @@ def apply_mirror(src, axis='x', out_dir=None, bed=None, obj=None):
     n_arcs = 0
     cur_z = None
     e_rel_m = False
-    last_e_m = None
-    new_e_m = None
+    xyz_abs = True
+    e_abs = True
+    last_e_m = 0.0
+    new_e_m = 0.0
     _ino224 = False
-    with open(src, errors='replace') as fi, open(out, 'w') as fo:
+    px1 = py1 = None
+    from r2_texture import _tok
+    with _TextureExpandedSource(src, arcs_only=True, object_name=obj) as fi, open(out, 'w') as fo:
         fo.write(_core_stamp() + '\n')
         fo.write('; R224 mirror: %s axis, around the object center '
                  '(%.3f,%.3f) - the object stays at its place\n'
@@ -29063,17 +32579,16 @@ def apply_mirror(src, axis='x', out_dir=None, bed=None, obj=None):
         if obj is not None:
             fo.write('; R224: ONLY object %s flips (its own center) - '
                      'every other object stays byte-identical\n' % obj)
-        for line in fi:
+        for _line_no, line in enumerate(fi):
+            if _line_no % 2048 == 0: _job_tick(step=25)
             ls = line.rstrip('\n')
             if ls.startswith('; R2-GEN core '):
                 continue
             _lsc224 = ls.split(';', 1)[0].strip()
-            if _lsc224 == 'M83':
-                e_rel_m = True
-                fo.write(ls + '\n')
-                continue
-            if _lsc224 == 'M82':
-                e_rel_m = False
+            if _lsc224 in ('M82', 'M83', 'G90', 'G91'):
+                if _lsc224 in ('M82', 'M83'): e_abs = (_lsc224 == 'M82')
+                else: xyz_abs = (_lsc224 == 'G90')
+                e_rel_m = not xyz_abs or not e_abs
                 fo.write(ls + '\n')
                 continue
             if _lsc224.startswith('G92'):
@@ -29083,16 +32598,19 @@ def apply_mirror(src, axis='x', out_dir=None, bed=None, obj=None):
                     new_e_m = last_e_m
                 fo.write(ls + '\n')
                 continue
-            if ls.startswith('EXCLUDE_OBJECT') and ('CENTER=' in ls
-                                                    or 'POLYGON=[' in ls):
-                if obj is None or (('NAME=%s ' % obj) in ls + ' '
-                                   or ls.rstrip().endswith('NAME=' + obj)):
-                    fo.write(_mirror_exclude_line(ls) + '\n')
+            if ls.startswith('EXCLUDE_OBJECT_DEFINE '):
+                from r2_transform_safety import metadata
+                _name_match = re.search(r'(?:^|\s)NAME=([^\s;]+)', ls)
+                if obj is None or (_name_match and _name_match.group(1) == obj):
+                    def _map_point(x, y):
+                        return (_mx(x), y) if axis == 'x' else (x, _my(y))
+                    fo.write(metadata(ls, _map_point,
+                                      lambda points: [_map_point(x, y) for x, y in points]) + '\n')
                 else:
                     fo.write(ls + '\n')
                 continue
             if _objstart224 is not None:
-                if _lsc224 == _objstart224:
+                if re.match(r'^EXCLUDE_OBJECT_START\s', _lsc224) and re.search(r'(?:^|\s)NAME=' + re.escape(obj) + r'(?=\s|$)', _lsc224):
                     _ino224 = True
                     fo.write(ls + '\n')
                     continue
@@ -29107,9 +32625,9 @@ def apply_mirror(src, axis='x', out_dir=None, bed=None, obj=None):
                             px1 = _g0m[1]
                         if _g0m[2] is not None:
                             py1 = _g0m[2]
-                        if _g0m[4] is not None and not e_rel_m:
-                            last_e_m = _g0m[4]
-                            new_e_m = _g0m[4]
+                        if _g0m[4] is not None:
+                            last_e_m = last_e_m + _g0m[4] if e_rel_m else _g0m[4]
+                            new_e_m = last_e_m
                     else:
                         _ga0m = _pa224m(ls)
                         if _ga0m is not None:
@@ -29117,20 +32635,21 @@ def apply_mirror(src, axis='x', out_dir=None, bed=None, obj=None):
                                 px1 = _ga0m[1]
                             if _ga0m[2] is not None:
                                 py1 = _ga0m[2]
-                            if _ga0m[7] is not None and not e_rel_m:
-                                last_e_m = _ga0m[7]
-                                new_e_m = _ga0m[7]
+                            if _ga0m[7] is not None:
+                                last_e_m = last_e_m + _ga0m[7] if e_rel_m else _ga0m[7]
+                                new_e_m = last_e_m
                     fo.write(ls + '\n')
                     continue
             g = _pm224m(ls)
             if g is not None:
                 if g[3] is not None:
                     cur_z = g[3]
-                if g[4] is not None and not e_rel_m:
-                    last_e_m = g[4]
-                    new_e_m = g[4]
-                fo.write(_fmt_move(g[0], g[1], g[2], g[3], g[4], None)
-                         + '\n')
+                if g[4] is not None:
+                    last_e_m = last_e_m + g[4] if e_rel_m else g[4]
+                    new_e_m = last_e_m
+                _comment = (' ;' + ls.split(';', 1)[1]) if ';' in ls else ''
+                fo.write(_fmt_move(g[0], g[1], g[2], g[3], g[4], _tok(ls, 'F'))
+                         + _comment + '\n')
                 if g[1] is not None:
                     px1 = g[1]
                 if g[2] is not None:
@@ -29144,44 +32663,36 @@ def apply_mirror(src, axis='x', out_dir=None, bed=None, obj=None):
                     pts = _ap224m(px1, py1, ga[1], ay2, i=ga[4], j=ga[5],
                                   rr=ga[6], cw=(ga[0] == 'G2'))
                     if pts:
+                        arc_z0 = cur_z
                         if ga[3] is not None:
                             cur_z = ga[3]
                         n_arcs += 1
-                        f_txt = (' F%g' % ga[8]) if ga[8] else ''
                         chain = [(px1, py1)] + pts
                         lens = [_m224m.hypot(b[0] - a[0], b[1] - a[1])
                                 for a, b in zip(chain, chain[1:])]
                         tot = sum(lens) or 1.0
-                        if ga[7] is not None and ga[7] > 0 and not e_rel_m:
+                        running = 0.0
+                        arc_heights = []
+                        for length in lens:
+                            running += length
+                            arc_heights.append(None if ga[3] is None else
+                                               arc_z0 + (ga[3] - arc_z0) * running / tot)
+                        if ga[7] is not None and not e_rel_m:
                             d_total = ga[7] - (last_e_m if last_e_m is not None
                                                else 0.0)
-                        elif ga[7] is not None and ga[7] > 0 and e_rel_m:
+                        elif ga[7] is not None and e_rel_m:
                             d_total = ga[7]
                         else:
                             d_total = None
-                        done_e = 0.0
-                        for (ax, ayv), (bx, byv), ln in zip(chain, chain[1:],
-                                                            lens):
-                            frac = ln / tot
-                            if d_total is None:
-                                fo.write(_fmt_move('G1', bx, byv, ga[3],
-                                                   None, None) + f_txt + '\n')
-                            elif e_rel_m:
-                                e_i = d_total * frac
-                                done_e += e_i
-                                fo.write(_fmt_move('G1', bx, byv, ga[3],
-                                                   e_i, None) + f_txt + '\n')
-                            else:
-                                d_i = d_total * frac
-                                e_i = (new_e_m if new_e_m is not None
-                                       else 0.0) + done_e + d_i
-                                done_e += d_i
-                                fo.write(_fmt_move('G1', bx, byv, ga[3],
-                                                   e_i, None) + f_txt + '\n')
-                        if d_total is not None and not e_rel_m:
-                            last_e_m = ga[7]
-                            new_e_m = (new_e_m if new_e_m is not None
-                                       else 0.0) + done_e
+                        from r2_transform_safety import arc_extrusion
+                        values, next_e = arc_extrusion(d_total, [ln / tot for ln in lens],
+                                                      relative=e_rel_m, output_e=new_e_m)
+                        for i, ((bx, byv), e_i) in enumerate(zip(chain[1:], values)):
+                            comment = (' ;' + ls.split(';', 1)[1]) if i == len(values)-1 and ';' in ls else ''
+                            fo.write(_fmt_move('G1', bx, byv, arc_heights[i], e_i, ga[8]) + comment + '\n')
+                        if d_total is not None:
+                            last_e_m += d_total
+                            new_e_m = next_e
                         px1, py1 = ga[1], ay2
                         continue
             fo.write(ls + '\n')
@@ -29189,6 +32700,37 @@ def apply_mirror(src, axis='x', out_dir=None, bed=None, obj=None):
             'center': (cx, cy), 'moves': n_moves, 'arcs_flattened': n_arcs,
             'objects': objects_224, 'obj': obj}
     return out, info
+
+
+def apply_scale(src, sx=1.0, sy=1.0, out_dir=None, bed=None,
+                sxt=None, syt=None, scale_xy_mid_x=0.0,
+                scale_xy_mid_y=0.0, scale_xy_mid_pos=50.0,
+                scale_xy_curve='bezier', scale_xy_points=None,
+                scale_xy_top_curve=None):
+    from r2_transform_safety import run_transaction
+    from r2_texture import _arc_points
+    return run_transaction(src, out_dir, 'scale',
+        lambda work, normalized: _apply_scale_unchecked(normalized, sx=sx, sy=sy, out_dir=work, bed=bed,
+            sxt=sxt, syt=syt, scale_xy_mid_x=scale_xy_mid_x,
+            scale_xy_mid_y=scale_xy_mid_y, scale_xy_mid_pos=scale_xy_mid_pos,
+            scale_xy_curve=scale_xy_curve, scale_xy_points=scale_xy_points,
+            scale_xy_top_curve=scale_xy_top_curve), arc_points=_arc_points, tick=lambda: _job_tick(step=25))
+
+
+def apply_twist(src, deg=30.0, out_dir=None, bed=None):
+    from r2_transform_safety import run_transaction
+    from r2_texture import _arc_points
+    return run_transaction(src, out_dir, 'twist',
+        lambda work, normalized: _apply_twist_unchecked(normalized, deg=deg, out_dir=work, bed=bed),
+        arc_points=_arc_points, tick=lambda: _job_tick(step=25))
+
+
+def apply_mirror(src, axis='x', out_dir=None, bed=None, obj=None):
+    from r2_transform_safety import run_transaction
+    from r2_texture import _arc_points
+    return run_transaction(src, out_dir, 'mirror',
+        lambda work, normalized: _apply_mirror_unchecked(normalized, axis=axis, out_dir=work, bed=bed, obj=obj),
+        arc_points=_arc_points, obj=obj, tick=lambda: _job_tick(step=25))
 
 
 # ---- R244 (.140): MCU-shutdown auto-recovery -------------------------------
@@ -29290,40 +32832,111 @@ def _recovery_l3_mark():
 
 
 def _recovery_archive(directory):
-    """R244: snapshot klippy.log into gcodes/crash_archive/ BEFORE any
-    restart rotates it away - the stall composition (reactor busy lines,
-    the shutdown dump) is the evidence the next fix is
-    built on. The folder shows up in the SD browser like every other
-    folder; capped at 7 snapshots (oldest first)."""
+    """Capture a raw log and publish a comment-only, downloadable .gcode.
+
+    The .log is the raw forensic copy; the sibling .log.gcode escapes control
+    and non-ASCII bytes and prefixes every bounded line with '; '. Never
+    overwrite an existing file. Keep seven timestamped raw/companion pairs.
+    A failed companion leaves the raw snapshot available and is reported.
+    """
+    import glob
+    import shutil
+    import tempfile
+    import stat
+    raw_temp = view_temp = None
     try:
-        import glob as _g244
-        import shutil as _sh244
         src = None
-        for _cand in ([os.path.expanduser('~/printer_data/logs/klippy.log')]
-                      + sorted(_g244.glob('/home/*/printer_data/logs/klippy.log'))
-                      + [os.path.expanduser('~/klipper/klippy.log')]):
-            if _cand and os.path.isfile(_cand):
-                src = _cand
+        for candidate in ([os.path.expanduser('~/printer_data/logs/klippy.log')]
+                          + sorted(glob.glob('/home/*/printer_data/logs/klippy.log'))
+                          + [os.path.expanduser('~/klipper/klippy.log')]):
+            if candidate and os.path.isfile(candidate):
+                src = candidate
                 break
         if src is None:
-            print('[recovery] klippy.log not found - nothing archived',
-                  flush=True)
+            print('[recovery] klippy.log not found - nothing archived', flush=True)
             return
         dst_dir = os.path.join(directory, 'crash_archive')
         os.makedirs(dst_dir, exist_ok=True)
-        dst = os.path.join(dst_dir,
-                           time.strftime('mcu-%Y%m%d-%H%M%S.log'))
-        _sh244.copy2(src, dst)
-        _olds = sorted(
-            fn for fn in os.listdir(dst_dir) if fn.endswith('.log'))
-        for _old in _olds[:-7]:
+        fd, raw_temp = tempfile.mkstemp(prefix='.r2-crash-', dir=dst_dir)
+        with os.fdopen(fd, 'wb') as out, open(src, 'rb') as source:
+            shutil.copyfileobj(source, out, length=1024 * 1024)
+            out.flush()
+        stem = time.strftime('mcu-%Y%m%d-%H%M%S')
+        dst = None
+        for number in range(1000):
+            suffix = '' if not number else '-%d' % number
+            candidate = os.path.join(dst_dir, stem + suffix + '.log')
+            if os.path.lexists(candidate + '.gcode'):
+                continue
             try:
-                os.unlink(os.path.join(dst_dir, _old))
-            except OSError:
-                pass
+                os.link(raw_temp, candidate)
+                dst = candidate
+                break
+            except FileExistsError:
+                continue
+        if dst is None:
+            raise OSError('no free crash snapshot name')
         print('[recovery] klippy.log snapshot -> %s' % dst, flush=True)
-    except Exception as e:                              # noqa: BLE001
-        print('[recovery] archive failed: %r' % e, flush=True)
+        try:
+            fd, view_temp = tempfile.mkstemp(prefix='.r2-crash-view-', dir=dst_dir)
+            with os.fdopen(fd, 'wb') as view, open(dst, 'rb') as raw:
+                view.write(b'; R2 crash log - evidence only, not a print job\n')
+                while True:
+                    chunk = raw.readline(4096)
+                    if not chunk:
+                        break
+                    if chunk.endswith(b'\n'):
+                        chunk = chunk[:-1]
+                    # repr(bytes) escapes CR/control bytes, including any
+                    # untrusted newline-like data, keeping every line a comment.
+                    safe = repr(chunk)[2:-1].encode('ascii')
+                    view.write(b'; ' + safe + b'\n')
+                view.flush()
+            os.link(view_temp, dst + '.gcode')
+            print('[recovery] downloadable comment-only snapshot -> %s.gcode' % dst, flush=True)
+        except Exception as exc:
+            print('[recovery] download copy failed (raw snapshot retained): %r' % exc, flush=True)
+        # Only timestamped regular snapshots belonging to this naming scheme;
+        # no arbitrary .log files, symlinks, directories or user entries.
+        matches = []
+        for name in os.listdir(dst_dir):
+            if not re.fullmatch(r'mcu-\d{8}-\d{6}(?:-\d+)?\.log', name):
+                continue
+            path = os.path.join(dst_dir, name)
+            try:
+                st = os.stat(path, follow_symlinks=False)
+                if stat.S_ISREG(st.st_mode):
+                    matches.append((st.st_mtime_ns, name))
+            except OSError:
+                continue
+        for _, name in sorted(matches)[:-7]:
+            path = os.path.join(dst_dir, name)
+            try:
+                os.unlink(path)
+                companion = path + '.gcode'
+                try:
+                    st = os.stat(companion, follow_symlinks=False)
+                    if stat.S_ISREG(st.st_mode):
+                        # Do not delete a pre-existing, unrelated companion
+                        # merely because its name matches a rotated raw log.
+                        with open(companion, 'rb') as view:
+                            header = view.readline(128)
+                        if header == b'; R2 crash log - evidence only, not a print job\n':
+                            os.unlink(companion)
+                except FileNotFoundError:
+                    pass
+            except OSError as exc:
+                print('[recovery] snapshot retention failed: %r' % exc, flush=True)
+    except Exception as exc:                              # noqa: BLE001
+        print('[recovery] archive failed: %r' % exc, flush=True)
+    finally:
+        for path in (raw_temp, view_temp):
+            if path:
+                try:
+                    os.unlink(path)
+                except OSError as exc:
+                    print('[recovery] temporary-file cleanup failed: %r' % exc, flush=True)
+
 
 
 def _recovery_mode_on():
@@ -29437,6 +33050,798 @@ def _recovery_tick(directory):
             # open - the L2/L3 clocks keep running if it never comes up
 
 
+def _texture_watch_params(rv, map_path, bed):
+    """Translate a saved texture request, including a zero random seed."""
+    _mode273 = str(rv.get('texture_mode', 'FUZZY') or 'FUZZY')
+    # 26.37 DISPLACE: Delta-Tiefe (texture_delta) ist die Amplitude
+    return dict(
+        mode=_mode273,
+        fuzzy_thick=float(rv.get('texture_fuzzy_thick', 0.3)
+                          or 0.3),
+        fuzzy_density=float(rv.get('texture_fuzzy_density', 100)
+                            or 100),
+        bump_pattern=str(rv.get('texture_pattern', 'GRID')
+                         or 'GRID'),
+        bump_scale=float(rv.get('texture_scale', 10.0) or 10.0),
+        bump_amp=(float(rv.get('texture_delta', 0) or 0)
+                  if _mode273 == 'DISPLACE'
+                  else float(rv.get('texture_amp', 0.35) or 0.35)),
+        direction=str(rv.get('texture_dir', 'OUT') or 'OUT'),
+        seed=int(float(rv['texture_seed'] if rv.get('texture_seed') not in (None, '') else 91)),
+        zsize=float(rv.get('texture_zsize', 0) or 0) or None,
+        map_file=(map_path or None),
+        map_mode=str(rv.get('texture_map_mode', 'TILE')
+                     or 'TILE').strip().strip('\'"').upper()
+        or 'TILE',
+        map_pos=str(rv.get('texture_map_pos', 'CENTER')
+                    or 'CENTER').strip().strip('\'"').upper()
+        or 'CENTER',
+        tilt=str(rv.get('texture_tilt', 'OFF') or 'OFF').upper()
+             in ('1', 'ON', 'TRUE', 'YES'),
+        # R286 BLUR: softening radius in mm (0 = sharp) - saved
+        # by the TEXTURE_APPLY BLUR param and the LCD __blur row,
+        # passed through to apply_texture(blur=...).
+        blur=float(rv.get('texture_blur', 0.0) or 0.0),
+        top_surface=str(rv.get('texture_top',0)).lower() in ('1','true','on','yes'),
+        # 26.37 NAMING: the preset NAME becomes the file marker (Tex..)
+        name_hint=str(rv.get('texture_preset_name', '') or '')
+                  .strip("'\"") or None,
+        bed=bed,
+        version=max(1, min(int(float(
+            rv.get('gen_version', 1) or 1)), 99)))
+
+
+def _legacy_scale_profile(values, sx, sy, sxt, syt, mx, my, pos, curve):
+    """Carry newer saved profile fields through the older nonce entry point."""
+    args = dict(scale_xy_mid_x=mx, scale_xy_mid_y=my,
+                scale_xy_mid_pos=pos, scale_xy_curve=curve)
+    extras=[]
+    for i in (2,3,4):
+        prefix='scale_xy_point%d_'%i
+        if str(values.get(prefix+'on',0)).lower() in ('1','true','on','yes'):
+            extras.append(dict(pos=float(values.get(prefix+'pos',{2:25,3:50,4:75}[i])),
+                x=float(values.get(prefix+'x',100))/100.0,
+                y=float(values.get(prefix+'y',100))/100.0,
+                curve=str(values.get(prefix+'curve','bezier')).lower()))
+    if extras:
+        from r2_scale_profile import normalize_points
+        if mx or my:
+            t=pos/100.0
+            extras.append(dict(pos=pos,x=mx or sx+((sxt or sx)-sx)*t,
+                               y=my or sy+((syt or sy)-sy)*t,curve=curve))
+        args['scale_xy_points']=normalize_points(extras)
+        args['scale_xy_mid_x']=args['scale_xy_mid_y']=0.0
+    top=values.get('scale_xy_top_curve')
+    if top not in (None,''):
+        top=str(top).lower()
+        if top not in ('linear','bezier'):
+            raise ValueError('invalid final scale profile curve')
+        args['scale_xy_top_curve']=top
+    return args
+
+
+def _freeze_generated_temperatures(path, temperatures):
+    """Bake captured temperatures into a private generated PRINT_START.
+
+    Only used for new queued jobs with a captured preset. Never alter an
+    existing explicit temperature; reject ambiguous/multiple start commands.
+    """
+    import tempfile
+    keys = {'bed1': 'BED', 'bed2': 'BED_AFTER', 'hot1': 'HOTEND_FIRST', 'hot2': 'HOTEND_AFTER'}
+    if not isinstance(temperatures, dict) or set(temperatures) != set(keys):
+        raise ValueError('invalid frozen material temperatures')
+    for key, value in temperatures.items():
+        limit = 150 if key.startswith('bed') else 350
+        if type(value) not in (int, float) or not math.isfinite(value) or not 0 < value <= limit:
+            raise ValueError('invalid frozen material temperature ' + key)
+    fd, tmp = tempfile.mkstemp(prefix='.r2temps-', dir=os.path.dirname(os.path.abspath(path)))
+    count = 0
+    try:
+        with open(path, 'r', encoding='utf-8', errors='strict', newline='') as source, os.fdopen(fd, 'w', encoding='utf-8', newline='') as target:
+            for line in source:
+                if re.match(r'^PRINT_START(?:\s|$)', line):
+                    count += 1
+                    command, sep, comment = line.rstrip('\r\n').partition(';')
+                    for key, param in keys.items():
+                        if not re.search(r'\b' + param + r'\s*=', command, re.I):
+                            command += ' %s=%g' % (param, temperatures[key])
+                    line = command + ((' ;' + comment) if sep else '') + '\n'
+                target.write(line)
+        if count != 1:
+            raise ValueError('generated file must have exactly one PRINT_START')
+        os.replace(tmp, path)
+    finally:
+        if os.path.exists(tmp): os.unlink(tmp)
+
+
+def _intake_payload(kind, snapshot, directory):
+    """Convert the saved Klipper snapshot without refreshing its revisions."""
+    values = dict(snapshot['values'])
+    no_source = kind in ('bridge', 'resonance', 'plotcal', 'statusplot', 'giftbox', 'shape', 'seal', 'ties', 'angles', 'moldblank', 'frame', 'framelist', 'bricks', 'figures', 'labels', 'botanicals') or (kind == 'stringart' and str(values.get('stringart_pattern', 0)).upper() in ('0', 'SPIRAL'))
+    revision = tuple(snapshot.get('revision') or ())
+    if no_source:
+        if snapshot.get('source') or revision:
+            raise ValueError('unexpected source for source-free generator')
+        rel, source = '', None
+    else:
+        copy_ref = snapshot.get('source_copy')
+        if copy_ref:
+            from r2_queue_intake import resolve_snapshot
+            rel = str(snapshot['source'])
+            if (not rel or rel.startswith('/') or any(p in ('', '.', '..') for p in rel.split('/'))
+                    or any(ord(c) < 32 or c in '\\";' for c in rel)):
+                raise ValueError('invalid queued source name')
+            source = resolve_snapshot(directory, copy_ref)
+        else:
+            rel, source = _file_fix_target(directory, snapshot['source'])
+        if not revision or _preview_key('', source) != revision:
+            raise ValueError('Queued source snapshot changed or is unavailable')
+    payload = {'source': rel, 'revision': list(revision)}
+    if kind in ('shape', 'seal', 'ties', 'angles', 'moldblank', 'frame', 'bricks', 'figures', 'giftbox', 'labels', 'litho', 'colorpic', 'stencil', 'mold', 'brickkit') and 'r2_material_temperatures' in values:
+        try:
+            temperatures = json.loads(values['r2_material_temperatures'])
+            expected = {'bed1', 'bed2', 'hot1', 'hot2'}
+            if not isinstance(temperatures, dict) or set(temperatures) != expected:
+                raise ValueError('invalid temperature snapshot')
+            for key, value in temperatures.items():
+                limit = 150 if key.startswith('bed') else 350
+                if type(value) not in (int, float) or not math.isfinite(value) or not 0 < value <= limit:
+                    raise ValueError('invalid temperature snapshot')
+        except (TypeError, ValueError):
+            raise ValueError('invalid temperature snapshot')
+        payload['material_temperatures'] = temperatures
+    machine_raw=values.get('r2_machine_snapshot')
+    if machine_raw is not None:
+        machine=json.loads(machine_raw)
+        bed=machine.get('bed');nozzle=machine.get('nozzle')
+        if (not isinstance(bed,list) or len(bed)!=4 or
+                any(type(x) not in (int,float) or not math.isfinite(x) for x in bed) or
+                bed[2]<=bed[0] or bed[3]<=bed[1] or
+                type(nozzle) not in (int,float) or not math.isfinite(nozzle) or not .2<=nozzle<=1.2):
+            raise ValueError('invalid frozen machine settings')
+        payload['machine']={'bed':bed,'nozzle':nozzle}
+        if 'arc_resolution' in machine:
+            res=machine['arc_resolution']
+            if type(res) not in (int,float) or not math.isfinite(res) or res<=0:
+                raise ValueError('invalid frozen arc resolution')
+            payload['machine']['arc_resolution']=res
+    cfg_path=os.path.join(os.path.dirname(os.path.abspath(directory).rstrip('/')), 'config', 'printer.cfg')
+    def frozen_bed():return tuple(payload['machine']['bed']) if 'machine' in payload else _bed_limits(cfg_path)
+    def frozen_nozzle():return payload['machine']['nozzle'] if 'machine' in payload else _gen_nozzle(directory)
+    if snapshot.get('source_copy'):
+        payload['source_copy'] = snapshot['source_copy']
+    if kind == 'bridge':
+        if 'machine' not in payload: raise ValueError('bridge machine settings unavailable')
+        def number(key, default, low, high, integer=False):
+            try:value=float(values.get(key,default))
+            except (ValueError,TypeError): raise ValueError('invalid bridge setting '+key)
+            if not math.isfinite(value) or not low <= value <= high or (integer and value != int(value)):
+                raise ValueError('invalid bridge setting '+key)
+            return int(value) if integer else value
+        material=str(values.get('material','PLA') or 'PLA').upper()
+        if not re.fullmatch(r'[A-Z0-9][A-Z0-9.+-]{0,19}',material):raise ValueError('invalid bridge material')
+        payload['args']=dict(length=number('bridge_len',160,40,400),
+            short_pct=number('bridge_pct',30,10,60,True),
+            h_long=number('bridge_h_long',35,1,300),h_short=number('bridge_h_short',18,1,300),
+            tower=number('bridge_tower',10,6,20),bridge_layers=number('bridge_layers',1,1,3,True),
+            speed=number('bridge_speed',20,5,80),fan=number('bridge_fan',255,0,255,True),
+            layer_h=number('bridge_layer_h',.2,.06,.34),first_h=number('bridge_first_h',.28,.08,.42),
+            material=material)
+    elif kind == 'resonance':
+        from r2_queue_intake import resolve_snapshot, PLOT_SETTING_KEYS
+        axis=str(values.get('reso_axis','')).lower();mode=str(values.get('reso_mode','')).lower()
+        if axis not in ('x','y') or mode not in ('print','plot') or 'machine' not in payload:
+            raise ValueError('invalid resonance request or machine snapshot')
+        scv=float(values.get('reso_scv',5))
+        if not math.isfinite(scv) or not 0 <= scv <= 100: raise ValueError('invalid resonance square corner velocity')
+        source_doc=json.loads(values.get('reso_sources_json','{}'))
+        axes=source_doc.get('axes',{}) if isinstance(source_doc,dict) else {}
+        if set(axes)!={axis} or source_doc.get('missing')!=[]: raise ValueError('invalid resonance source snapshot')
+        rec=axes[axis]
+        if not isinstance(rec,dict) or set(rec)!={'ref','revision'}: raise ValueError('invalid resonance source reference')
+        frozen=resolve_snapshot(directory,rec['ref'])
+        if _preview_key('',frozen)!=tuple(rec['revision']): raise ValueError('saved resonance CSV changed')
+        settings={}
+        for key in PLOT_SETTING_KEYS:
+            if key not in values: continue
+            value=values[key]
+            if key in ('plot_algorithm','plot_text_font'):
+                if not isinstance(value,str) or len(value)>80: raise ValueError('invalid plot setting '+key)
+            else:
+                if isinstance(value,str) and value.lower() in ('true','false'): value=int(value.lower()=='true')
+                try: number=float(value)
+                except (TypeError,ValueError): raise ValueError('invalid plot setting '+key)
+                if not math.isfinite(number): raise ValueError('invalid plot setting '+key)
+            settings[key]=value
+        material=str(values.get('material','PLA') or 'PLA').upper()
+        if not re.fullmatch(r'[A-Z0-9][A-Z0-9.+-]{0,19}',material): raise ValueError('invalid material')
+        payload.update(axis=axis,mode=mode,scv=scv,material=material,values=settings,
+                       resonance_ref=rec['ref'],resonance_revision=rec['revision'])
+    elif kind == 'plotcal':
+        from r2_queue_intake import PLOT_SETTING_KEYS
+        settings = {}
+        for key in PLOT_SETTING_KEYS:
+            if key not in values: continue
+            value = values[key]
+            if key in ('plot_algorithm', 'plot_text_font'):
+                if not isinstance(value, str) or len(value) > 80: raise ValueError('invalid plot setting ' + key)
+            else:
+                try:
+                    numeric = float(value)
+                except (TypeError, ValueError):
+                    if isinstance(value, str) and value.lower() in ('true', 'false'):
+                        numeric = 1.0 if value.lower() == 'true' else 0.0
+                        value = int(numeric)
+                    else: raise ValueError('invalid plot setting ' + key)
+                if not math.isfinite(numeric): raise ValueError('invalid plot setting ' + key)
+            settings[key] = value
+        payload['values'] = settings
+    elif kind == 'statusplot':
+        from r2_queue_intake import STATUS_FIELDS, STATUS_VARIABLES, PLOT_SETTING_KEYS
+        snap = json.loads(values.get('statusplot_snapshot', '{}'))
+        if not isinstance(snap, dict) or set(snap) != {'status', 'values', 'timestamp', 'version'}:
+            raise ValueError('invalid status snapshot')
+        if not isinstance(snap['timestamp'], str) or not re.fullmatch(r'\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}', snap['timestamp']):
+            raise ValueError('invalid status timestamp')
+        if not isinstance(snap['status'], dict) or not isinstance(snap['values'], dict):
+            raise ValueError('invalid status data')
+        def valid_scalar(value):
+            return (value is None or isinstance(value, bool) or
+                    (isinstance(value, (int, float)) and math.isfinite(value)) or
+                    (isinstance(value, str) and len(value) <= 120 and all(32 <= ord(c) < 127 for c in value)))
+        if not valid_scalar(snap['version']) or set(snap['values']) - set(STATUS_VARIABLES + PLOT_SETTING_KEYS) or any(not valid_scalar(v) for v in snap['values'].values()):
+            raise ValueError('invalid status settings')
+        for obj, row in snap['status'].items():
+            if obj not in STATUS_FIELDS or not isinstance(row, dict) or set(row) - set(STATUS_FIELDS[obj]) or any(not valid_scalar(v) for v in row.values()):
+                raise ValueError('invalid status readings')
+        payload['snapshot'] = snap
+    elif kind == 'framelist':
+        from r2_frame_plate import MAX_JOBS
+        jobs=json.loads(values.get('framelist_jobs','[]'))
+        if (not isinstance(jobs,list) or not 1<=len(jobs)<=MAX_JOBS or
+                any(not isinstance(job,dict) for job in jobs) or 'machine' not in payload):
+            raise ValueError('invalid frozen frame plate settings')
+        payload['jobs']=jobs
+    elif kind == 'optimized':
+        if not rel.lower().endswith(('.gcode', '.gco', '.g')) or rel.lower().endswith(('.stl.gcode', '.obj.gcode')):
+            raise ValueError('optimized copy requires a G-code input')
+        snap = json.loads(values.get('opt_snap_json', '{}'))
+        if not isinstance(snap, dict): raise ValueError('invalid tuning snapshot')
+        payload['snap'] = snap
+    elif kind == 'obj':
+        if not rel.lower().endswith(('.gcode', '.gco', '.g')) or rel.lower().endswith(('.stl.gcode', '.obj.gcode')):
+            raise ValueError('OBJ export requires a G-code input')
+    elif kind == 'filefix':
+        if not rel.lower().endswith(('.gcode', '.gco', '.g')) or rel.lower().endswith(('.stl.gcode', '.obj.gcode')):
+            raise ValueError('file fix requires a G-code input')
+        what = str(values.get('filefix_what', '')).upper()
+        if what not in ('RETRACT', 'VOL', 'FLOWCAP', 'TRAVEL', 'TRAVELACC', 'SEGMENTS', 'QUALITY', 'SPEED'):
+            raise ValueError('invalid file fix kind')
+        # Unrelated menu settings must never prevent another fix from running.
+        cap = float(values.get('flowcap_limit', 12.0) or 12.0) if what == 'FLOWCAP' else 12.0
+        speed = float(values.get('travel_speed', 0) or 0) if what == 'TRAVEL' else 0.0
+        accel = int(float(values.get('travelaccel_value', 8000) or 0)) if what in ('TRAVEL','TRAVELACC') else 8000
+        if (not math.isfinite(cap) or not .5 <= cap <= 50 or not math.isfinite(speed)
+                or not (speed == 0 or 20 <= speed <= 300)
+                or not (accel == 0 or 100 <= accel <= 100000)):
+            raise ValueError('invalid file fix settings')
+        payload['args'] = {'what':what, 'cap':cap, 'speed':speed, 'accel':accel}
+    elif kind == 'botanicals':
+        from r2_botanical_mesh import SPECS
+        plant = str(values.get('botanical_plant', 'rose')).lower()
+        posture = str(values.get('botanical_posture', 'gerade')).lower()
+        mode = str(values.get('botanical_export_mode', 'AUDIT')).upper()
+        quantity = int(values.get('botanical_quantity', 1))
+        layer = float(values.get('bricks_layer_h', .16))
+        if (plant not in SPECS or posture not in ('gerade', 'geneigt', 'haengend')
+                or mode not in ('PARTS', 'AUDIT', 'NATIVE') or not 1 <= quantity <= 12
+                or not math.isfinite(layer) or not .06 <= layer <= .4):
+            raise ValueError('invalid botanical settings')
+        payload['values'] = {'botanical_plant':plant, 'botanical_posture':posture,
+                             'botanical_export_mode':mode, 'botanical_quantity':quantity,
+                             'bricks_layer_h':layer, 'botanical_ram':max(160,min(1000,int(values.get('botanical_ram',256))))}
+        if mode == 'PARTS':
+            from r2_bricks_gcode import parse_request
+            payload['values']['botanical_request'] = parse_request(repr(values.get('botanical_request')))
+            frozen=values.get('botanical_bom_json')
+            if frozen is not None:
+                frozen=json.loads(frozen)
+                if (not isinstance(frozen,dict) or frozen.get('schema')!='r2-botanical-bom-snapshot/1' or
+                    frozen.get('plant')!=plant or frozen.get('posture')!=posture or frozen.get('quantity')!=quantity or
+                    not re.fullmatch(r'[0-9a-f]{64}',str(frozen.get('catalogue_sha256',''))) or
+                    not isinstance(frozen.get('rows'),list) or not frozen['rows']):
+                    raise ValueError('invalid frozen botanical inventory')
+                payload['values']['botanical_bom']=frozen
+    elif kind == 'labels':
+        texts = [t for t in (x.strip() for x in str(values.get('label_texts', '')).split('|')) if t]
+        if not texts:
+            raise ValueError('no label text set - add one first')
+        if len(texts) > 100 or any(len(t) > 200 or any(ord(c) < 32 for c in t) for t in texts):
+            raise ValueError('label text list exceeds safe limits')
+        cfgs = _parse_label_cfgs(values.get('label_cfgs', ''))
+        cfgs = (cfgs + [{} for _ in range(len(texts))])[:len(texts)]
+        if str(values.get('label_stamp', '')).strip().lower() in ('1', 'true', 'on', 'yes') and len(texts) > 1:
+            raise ValueError('Stamp requires exactly one label')
+        payload.update(values=values, texts=texts, job_cfgs=cfgs if any(cfgs) else None)
+    elif kind == 'range':
+        def flag(key, default):
+            return str(values.get(key, default)).strip().lower() in ('1', 'true', 'on', 'yes')
+        payload.update(start=int(float(values['range_start'])), end=int(float(values['range_end'])),
+            args=dict(floor=int(float(values.get('range_floor', 0))),
+                      top=int(float(values.get('range_top', 0))),
+                      brim=int(float(values.get('range_brim', 0))),
+                      floor_shape='outline' if flag('range_floor_shape', 0) else 'hull',
+                      floor_fill='solid' if flag('range_floor_fill', 0) else 'grid',
+                      top_shape='outline' if flag('range_top_shape', 0) else 'hull',
+                      top_fill='solid' if flag('range_top_fill', 1) else 'grid',
+                      floor_hole=float(values.get('range_floor_hole', 0)),
+                      top_hole=float(values.get('range_top_hole', 0)),
+                      floor_hole_kind=str(values.get('range_floor_hole_kind','ROUND')).upper(),
+                      top_hole_kind=str(values.get('range_top_hole_kind','ROUND')).upper(),
+                      floor_hole_sides=int(values.get('range_floor_hole_sides',6)),
+                      top_hole_sides=int(values.get('range_top_hole_sides',6)), version=1))
+        for side in ('floor','top'):
+            h=payload['args'];kind=h[side+'_hole_kind'];size=h[side+'_hole'];n=h[side+'_hole_sides']
+            if kind not in ('OFF','ROUND','POLYGON','COIN') or not math.isfinite(size) or not 0<=size<=90 or not 3<=n<=64:
+                raise ValueError('invalid '+side+' opening settings')
+        if payload['start'] < 1 or payload['end'] < payload['start']:
+            raise ValueError('invalid layer interval')
+        enabled=values.get('range_coin3d_on',0)
+        if str(enabled) not in ('0','1'): raise ValueError('invalid 3D COIN enable flag')
+        if str(enabled)=='1':
+            def cnum(name, low, high, strict=False):
+                n=float(values['range_coin3d_'+name])
+                if not math.isfinite(n) or n>high or (n<=low if strict else n<low):
+                    raise ValueError('invalid 3D COIN '+name)
+                return n
+            mode=int(values['range_coin3d_hopmode'])
+            if mode not in (1,2) or payload['args']['top_hole_kind']!='COIN':
+                raise ValueError('3D COIN requires COIN top and explicit Z-hop model')
+            c=dict(bead_width=cnum('bead',0,5,True),depth=cnum('depth',0,100,True),
+                   clearance=cnum('clear',0,5),passage_layer_height=cnum('layer',0,5,True),
+                   zhop='off' if mode==1 else cnum('hop',0,3,True),
+                   z_max=None if mode==1 else cnum('zmax',0,10000,True))
+            # Arc interpolation must use the immutable configuration accepted
+            # with the request; absent configuration stays unknown, not guessed.
+            if 'arc_resolution' in payload.get('machine',{}):
+                c['arc_resolution']=payload['machine']['arc_resolution']
+            payload['coin3d']=c
+    elif kind == 'blocks':
+        payload['values'] = {k: values[k] for k in ('blocks_x', 'blocks_y', 'blocks_z',
+                             'blocks_include_all', 'blocks_output', 'material') if k in values}
+    elif kind == 'scale':
+        def factor(name, optional=False):
+            value = float(values[name])
+            if not math.isfinite(value) or (not (25 <= value <= 300) and not (optional and value == 0)):
+                raise ValueError('invalid scale ' + name)
+            return value / 100.0 if value else None
+        mid_pos = float(values['mid_pos'])
+        curve = str(values['curve']).lower()
+        if not math.isfinite(mid_pos) or not 0 <= mid_pos <= 100 or curve not in ('bezier', 'linear'):
+            raise ValueError('invalid scale middle profile')
+        payload['args'] = dict(sx=factor('x'), sy=factor('y'),
+                               sxt=factor('top_x', True), syt=factor('top_y', True),
+                               scale_xy_mid_x=factor('mid_x', True) or 0.0,
+                               scale_xy_mid_y=factor('mid_y', True) or 0.0,
+                               scale_xy_mid_pos=mid_pos, scale_xy_curve=curve)
+        extras=[]
+        for i in (2,3,4):
+            enabled=str(values.get('point%d_on'%i,0)).lower() in ('1','true','on','yes')
+            if enabled:
+                extras.append(dict(pos=float(values['point%d_pos'%i]),
+                    x=factor('point%d_x'%i),y=factor('point%d_y'%i),
+                    curve=str(values['point%d_curve'%i]).lower()))
+        if extras:
+            from r2_scale_profile import normalize_points
+            args=payload['args'];legacy_x=args['scale_xy_mid_x'];legacy_y=args['scale_xy_mid_y']
+            if legacy_x or legacy_y:
+                t=mid_pos/100.0
+                baseline_x=args['sx']+((args['sxt'] or args['sx'])-args['sx'])*t
+                baseline_y=args['sy']+((args['syt'] or args['sy'])-args['sy'])*t
+                extras.append(dict(pos=mid_pos,x=legacy_x or baseline_x,
+                                   y=legacy_y or baseline_y,curve=curve))
+            args['scale_xy_points']=normalize_points(extras)
+            args['scale_xy_mid_x']=args['scale_xy_mid_y']=0.0
+        final_curve=values.get('top_curve')
+        if final_curve not in (None,''):
+            final_curve=str(final_curve).lower()
+            if final_curve not in ('linear','bezier'):
+                raise ValueError('invalid final scale profile curve')
+            payload['args']['scale_xy_top_curve']=final_curve
+    elif kind == 'twist':
+        deg = float(values['deg'])
+        if not math.isfinite(deg) or not -720 <= deg <= 720:
+            raise ValueError('invalid twist angle')
+        payload['args'] = {'deg': deg}
+    elif kind == 'mirror':
+        axis, obj = str(values['axis']).lower(), str(values.get('obj', ''))
+        if axis not in ('x', 'y') or len(obj) > 200 or any(ord(c) < 32 or c in '\";#' for c in obj):
+            raise ValueError('invalid mirror axis or object name')
+        payload['args'] = {'axis': axis, 'obj': obj or None}
+    elif kind in ('shape', 'seal', 'ties', 'angles', 'moldblank', 'frame', 'bricks', 'figures'):
+        def n(key, default):
+            value = float(values.get(key, default))
+            if not math.isfinite(value) or abs(value) > 10000:
+                raise ValueError('invalid generator parameter ' + key)
+            return value
+        def integer(key, default, lo, hi):
+            value = n(key, default)
+            if value != int(value) or not lo <= value <= hi:
+                raise ValueError('invalid generator integer ' + key)
+            return int(value)
+        def flag(key, default=False):
+            value = str(values.get(key, default)).strip().lower()
+            if value not in ('0','1','true','false','on','off','yes','no'):
+                raise ValueError('invalid generator switch ' + key)
+            return value in ('1','true','on','yes')
+        def choice(key, default, choices):
+            value = str(values.get(key, default) or default).upper()
+            if value not in choices:
+                raise ValueError('invalid generator option ' + key)
+            return value
+        material = str(values.get('material', 'PLA') or 'PLA').upper()
+        if not re.fullmatch(r'[A-Z0-9][A-Z0-9.+-]{0,19}', material):
+            raise ValueError('invalid material name')
+        common = dict(material=material, version=integer('gen_version',1,1,99))
+        if kind == 'shape':
+            common.update(shape=choice('shape_kind','CYLINDER',('TRIANGLE','SQUARE','POLY','CYLINDER')),
+                size_x=n('shape_size_x',40),size_y=n('shape_size_y',40),
+                corners=integer('shape_corners',0,0,64),height=n('shape_height',20),
+                walls=integer('shape_walls',2,1,8),wall_thick=n('shape_wall_thick',0),
+                infill=n('shape_infill',20),base=integer('shape_base',3,0,12),
+                top=integer('shape_top',3,0,12),layer_h=n('shape_layer_h',.2))
+            if not (8<=common['size_x']<=200 and 8<=common['size_y']<=200 and
+                    2<=common['height']<=180 and 0<=common['wall_thick']<=8 and
+                    0<=common['infill']<=100 and (common['shape']!='POLY' or common['corners']>=3)):
+                raise ValueError('geometry dimensions outside limits')
+        elif kind == 'seal':
+            common.update(od=n('seal_od',40),id_=n('seal_id',20),height=n('seal_height',1.2),
+                profile=choice('seal_profile','FLAT',('FLAT','NUT','GROOVE')),
+                ironing=flag('seal_ironing'),layer_h=n('seal_layer_h',.2))
+        elif kind == 'ties':
+            common.update(count=integer('tie_count',6,1,24),length=n('tie_length',120),
+                width=n('tie_width',8),layers=integer('tie_layers',3,3,6),
+                variant=choice('tie_variant','CLASSIC',('CLASSIC','LOOP')),
+                layer_h=n('tie_layer_h',.2),brim=flag('tie_brim',True))
+        elif kind == 'angles':
+            common.update(count=integer('angle_count',2,1,12),angle_deg=n('angle_deg',90),
+                leg_a=n('angle_leg_a',60),leg_b=n('angle_leg_b',60),width=n('angle_width',25),
+                layers=integer('angle_layers',6,4,12),holes=integer('angle_holes',2,0,6),
+                hole_d=n('angle_hole_d',4),countersink=flag('angle_countersink',True),
+                stiffener=integer('angle_stiffener',1,0,2),walls=integer('angle_walls',2,1,6),
+                infill=n('angle_infill',100),ironing=flag('angle_ironing'),
+                flat=flag('angle_flat'),layer_h=n('angle_layer_h',.2))
+        elif kind in ('bricks', 'figures'):
+            common['layer_h'] = n('bricks_layer_h', .2)
+            if not .08 <= common['layer_h'] <= .32:
+                raise ValueError('invalid bricks layer height')
+            if kind == 'bricks':
+                raw = values.get('brick_jobs', '')
+                if isinstance(raw, list): raw = '|'.join(str(v) for v in raw)
+                jobs = []
+                for segment in str(raw).replace('[','').replace(']','').replace(chr(39),'').replace(chr(34),'').replace(', ', '|').split('|'):
+                    segment = segment.strip().strip(',').strip()
+                    match = re.fullmatch(r'([A-Za-z0-9]+):([0-9]{1,3})', segment)
+                    if not match: raise ValueError('invalid brick job list')
+                    code = re.sub(r'(\d)X', r'\1x', match.group(1).upper())
+                    count = int(match.group(2))
+                    if code not in BRICK_CATALOG or not 1 <= count <= 120:
+                        raise ValueError('invalid brick code or quantity')
+                    jobs.append((code,count))
+                if not jobs or sum(count for _,count in jobs) > 120:
+                    raise ValueError('brick job list exceeds plate limit')
+                common.update(jobs=jobs,brim=integer('brick_brim',2,0,8),colors=integer('brick_colors',1,1,8),
+                    scale=integer('brick_scale',100,25,300),mode=choice('brick_mode','BY_LAYER',('BY_LAYER','BY_OBJECT')))
+            else:
+                scale=n('figures_scale',100)
+                if not 25 <= scale <= 300: raise ValueError('invalid figure scale')
+                common.update(count=integer('figures_count',1,1,24),scale=scale,
+                    brim=integer('figures_brim',2,0,8),mode=choice('figures_mode','PARTS',('PARTS','SINGLE')),
+                    colors=integer('figures_colors',1,1,4),colormode=choice('figures_colormode','BY_LAYER',('BY_LAYER','BY_OBJECT')))
+        elif kind == 'frame':
+            preset = str(values.get('frame_preset','') or '')
+            if len(preset)>40 or any(ord(c)<32 or c in '\";#' for c in preset):
+                raise ValueError('invalid frame preset')
+            common.update(preset=preset,width=n('frame_w',102),height=n('frame_h',152),
+                depth=n('frame_depth',8),frame_w=n('frame_border',12),corner=n('frame_corner',6),
+                shape=choice('frame_shape','RECT',('RECT','OVAL')),
+                closure=choice('frame_closure','BACK',('BACK','SIDE')),
+                hang=choice('frame_hang','TOP',('TOP','BOTTOM','LEFT','RIGHT','OFF')),
+                stand=flag('frame_stand'),ironing=flag('frame_ironing',True),infill=n('frame_infill',60),
+                top_layers=integer('frame_top_l',0,0,100),bottom_layers=integer('frame_bot_l',2,0,100),
+                layer_h=n('frame_layer_h',.2),front=choice('frame_front','IRON',('IRON','FLIP','LINES','WAVES','HEX')),
+                disc=choice('frame_disc','NONE',('NONE','GLASS','PLEXI','FOIL','LITHO')),
+                disc_t=n('frame_disc_t',1),disc_side=choice('frame_disc_side','FRONT',('FRONT','BACK')),
+                cable=flag('frame_cable'),s_deep=n('frame_s_deep',.8),s_space=n('frame_s_space',6),
+                s_angle=n('frame_s_angle',45),s_amp=n('frame_s_amp',1.2),s_size=n('frame_s_size',8),
+                s_dir=choice('frame_s_dir','OUT',('IN','OUT')),wall_loops=integer('frame_walls',1,1,4))
+        else:
+            common.update(shape=choice('mold_blank_shape','MEDALLION',('MEDALLION','PLAQUE','BAR')),
+                dia=n('mold_blank_dia',40),thick=n('mold_blank_thick',8),
+                width=n('mold_blank_w',60),height=n('mold_blank_h',40),corner=n('mold_blank_corner',4),
+                length=n('mold_blank_len',90),bar_w=n('mold_blank_bw',40),bar_h=n('mold_blank_bh',25),
+                taper=n('mold_blank_taper',.85),pocket_t=n('mold_blank_pt',2),pocket_d=n('mold_blank_pd',0),
+                pocket_w=n('mold_blank_pw',0),pocket_h=n('mold_blank_ph',0),
+                wall=n('mold_wall',5),gap=n('mold_gap',.15),pour_d=n('mold_pour',8),
+                vent_d=n('mold_vent',2.5),pin_d=n('mold_pin',3),draft=n('mold_draft',0),
+                z_off=n('mold_zoff',0),sectors=integer('mold_sectors',0,0,2),
+                funnel=choice('mold_funnel','CONICAL',('CONICAL','NONE')),
+                surface=choice('mold_surface','STANDARD',('STANDARD','FINE','FUZZY')),
+                part=choice('mold_part','BOTH',('BOTH','TOP','BOTTOM')),
+                plane=choice('mold_plane','OFF',('AUTO','MID','OFF')),
+                sec_half=choice('mold_sec_half','AUTO',('AUTO','TOP','BOTTOM')),
+                master=flag('mold_master'))
+        if kind in ('bricks','figures') and 'r2_plate_index' in values:
+            idx=int(values['r2_plate_index']); total=int(values.get('r2_plate_total',0))
+            if not 2 <= total <= 8 or not 0 <= idx < total: raise ValueError('invalid planned plate')
+            common['plate_index']=idx
+            payload['plate_number']=idx+1
+            payload['plate_total']=total
+        payload['args'] = common
+    elif kind == 'brickkit':
+        detail = str(values.get('brickkit_detail', 'AUTO')).upper()
+        mode = str(values.get('brickkit_mode', 'BY_LAYER')).upper().replace('-', '_')
+        colors = float(values.get('brickkit_colors', 3))
+        layer_h = float(values.get('bricks_layer_h', .2))
+        version = float(values.get('gen_version', 1))
+        material = str(values.get('material', 'PLA') or 'PLA').upper()
+        if (detail not in ('AUTO','MICRO','SMALL','BIG') or mode not in ('BY_LAYER','BY_OBJECT')
+                or not math.isfinite(colors) or colors != int(colors) or not 1 <= colors <= 8
+                or not math.isfinite(layer_h) or not .08 <= layer_h <= .32
+                or not math.isfinite(version) or version != int(version) or not 1 <= version <= 99
+                or not re.fullmatch(r'[A-Z0-9][A-Z0-9.+-]{0,19}', material)):
+            raise ValueError('invalid brick kit settings')
+        payload['args'] = dict(detail=detail,mode=mode,colors=int(colors),layer_h=layer_h,
+                               version=int(version),material=material)
+    elif kind == 'giftbox':
+        def number(key, default, lo, hi):
+            value=float(values.get('giftbox_'+key,default))
+            if not math.isfinite(value) or not lo <= value <= hi:
+                raise ValueError('invalid giftbox '+key)
+            return value
+        variant=str(values.get('giftbox_variant','BOX')).upper()
+        adhesion=str(values.get('giftbox_adhesion','OFF')).upper()
+        priority=str(values.get('giftbox_priority','width,depth,height')).lower().split(',')
+        raw_layers=number('layers',2,1,3)
+        ironing=number('ironing',0,0,1)
+        preset=number('preset',0,0,3)
+        if variant not in ('BOX','BOXLOCK','BAG','BAGLOCK') or adhesion not in ('OFF','BRIM','SKIRT'):
+            raise ValueError('invalid giftbox design or adhesion')
+        if raw_layers != int(raw_layers) or preset != int(preset) or ironing not in (0,1) or len(priority)!=3 or set(priority)!={'width','depth','height'}:
+            raise ValueError('invalid giftbox layers, ironing or dimension priority')
+        payload['args']=dict(width=number('width',30,10,400),depth=number('depth',30,10,400),
+            height=number('height',30,10,400),variant=variant,layers=int(raw_layers),
+            adhesion=adhesion,ironing=bool(ironing),speed=number('speed',30,10,100),
+            fold_width=number('fold_width',0,0,4),clearance=number('clearance',.5,0,2),
+            priority=priority,material=str(values.get('material','PLA') or 'PLA'),
+            preset=int(preset))
+    elif kind == 'stringart':
+        def number(key, default, lo, hi, integer=False):
+            value = float(values.get(key, default))
+            if not math.isfinite(value) or not lo <= value <= hi or (integer and value != int(value)):
+                raise ValueError('invalid string art parameter ' + key)
+            return int(value) if integer else value
+        raw_pattern = str(values.get('stringart_pattern', 0)).upper()
+        if raw_pattern not in ('0', '1', 'SPIRAL', 'PHOTO'):
+            raise ValueError('invalid string art pattern')
+        pattern = 'SPIRAL' if raw_pattern in ('0', 'SPIRAL') else 'PHOTO'
+        shape = str(values.get('stringart_shape', 0)).upper()
+        if shape not in ('0', '1', 'ROUND', 'RECT'):
+            raise ValueError('invalid string art shape')
+        args = dict(pattern=pattern, shape='RECT' if shape in ('1', 'RECT') else 'ROUND',
+                    diameter=number('stringart_diameter',180,60,400),
+                    anchors=number('stringart_anchors',300,24,720,True),
+                    lines=number('stringart_lines',1700,50,4000,True),
+                    size_w=number('stringart_w',102,60,400), size_h=number('stringart_h',152,60,400),
+                    ring_h=number('stringart_ringh',2.4,1.2,6), arc=number('stringart_arc',2,0,4),
+                    material=str(values.get('material','PLA') or 'PLA'))
+        if pattern == 'PHOTO':
+            image = source if snapshot.get('source_copy') else _root_image_path(directory, rel)
+            identity = _image_revision(image)
+            if tuple(revision[2:]) != identity:
+                raise ValueError('queued image changed after acceptance')
+            args['source_revision'] = list(identity)
+        payload['args'] = args
+    elif kind == 'plot':
+        if (not _gen_file_safe_path(rel) or rel.startswith('/')
+                or any(part in ('', '.', '..') for part in rel.split('/'))):
+            raise ValueError('unsafe plot source name')
+        as_text = bool(values.get('plot_as_text', 0))
+        if not as_text and (not PLOT_PAT.search(rel) or
+                            (rel.lower().endswith('.gcode') and not values.get('plot_legacy_wrapped'))):
+            raise ValueError('unsupported plot source')
+        payload['as_text'] = as_text or rel.lower().endswith('.txt')
+        settings = {}
+        for key, value in values.items():
+            if not key.startswith('plot_') or key in ('plot_src', 'plot_as_text', 'plot_legacy_wrapped'):
+                continue
+            if not isinstance(value, (int, float, str, bool)) or (isinstance(value, float) and not math.isfinite(value)):
+                raise ValueError('invalid plot parameter ' + key)
+            if isinstance(value, str) and (len(value) > 200 or any(ord(c) < 32 for c in value)):
+                raise ValueError('invalid plot parameter ' + key)
+            if key not in ('plot_algorithm', 'plot_text_font'):
+                if isinstance(value, str) and value.strip().lower() in ('true', 'false'):
+                    value = '1' if value.strip().lower() == 'true' else '0'
+                try:
+                    numeric = float(value)
+                except (TypeError, ValueError):
+                    raise ValueError('invalid numeric plot parameter ' + key)
+                if not math.isfinite(numeric):
+                    raise ValueError('invalid numeric plot parameter ' + key)
+            settings[key] = value
+        if str(settings.get('plot_algorithm', 'HATCH')).upper() not in ('HATCH', 'ADAPTIVE_CONTOUR'):
+            raise ValueError('invalid plot algorithm')
+        payload['values'] = settings
+    elif kind in ('litho', 'colorpic'):
+        image_path = source if snapshot.get('source_copy') else _root_image_path(directory, rel)
+        image_revision = _image_revision(image_path)
+        if tuple(revision[2:]) != image_revision:
+            raise ValueError('queued image changed after acceptance')
+        def number(key, default):
+            value = float(values.get(key, default))
+            if not math.isfinite(value):
+                raise ValueError('invalid image parameter ' + key)
+            return value
+        def flag(key, default):
+            return str(values.get(key, default)).strip().lower() in ('1', 'true', 'on', 'yes')
+        cfg = os.path.join(os.path.dirname(os.path.abspath(directory).rstrip('/')), 'config', 'printer.cfg')
+        common = dict(source_revision=list(image_revision), material=str(values.get('material', 'PLA') or 'PLA'),
+                      bed=frozen_bed(), nozzle=frozen_nozzle(),
+                      version=max(1, min(int(number('gen_version', 1)), 99)))
+        if kind == 'colorpic':
+            algorithm = str(values.get('colorpic_algorithm', 'LINEAR') or 'LINEAR').upper()
+            if algorithm not in ('LINEAR', 'KMEANS', 'ADAPTIVE'):
+                raise ValueError('invalid colorpic algorithm')
+            colors = str(values.get('colorpic_colors', '') or '')
+            if any(c in colors for c in '\\"'):
+                raise ValueError('invalid color palette')
+            common.update(algorithm=algorithm, width_mm=number('colorpic_width', 120),
+                layer_h=number('colorpic_layer_h', .2), bands=max(2, min(int(number('colorpic_bands', 4)), 8)),
+                colors=colors, band_h=number('colorpic_bandh', .8), ironing=flag('colorpic_ironing', True),
+                brim_loops=max(0, min(int(number('colorpic_brim', 3)), 8)), swap=flag('colorpic_swap', True),
+                contrast=flag('colorpic_contrast', True), invert=flag('colorpic_invert', False))
+        else:
+            orient = str(values.get('litho_orient', 'STANDING') or 'STANDING').upper()
+            mapping = str(values.get('litho_mapping', 'LINEAR') or 'LINEAR').upper()
+            stamp_algorithm = str(values.get('stamp_algorithm', 'LINEAR') or 'LINEAR').upper()
+            col_mode = str(values.get('litho_colmode', 'OFF') or 'OFF').upper()
+            if orient not in ('STANDING', 'FLAT') or mapping not in ('LINEAR', 'BEER') or stamp_algorithm not in ('LINEAR', 'ADAPTIVE') or col_mode not in ('OFF', 'LAST', 'EACH'):
+                raise ValueError('invalid lithophane setting')
+            common.update(mapping=mapping, orient=orient, stamp_algorithm=stamp_algorithm,
+                stamp_speckle_area=number('stamp_speckle_area', 0), stamp_grow_mm=number('stamp_grow_mm', 0), col_mode=col_mode,
+                height_mm=number('litho_height', 100), layer_h=number('litho_layer_h', .12),
+                levels=max(0, min(int(number('litho_levels', 0)), 16)), frame=flag('litho_frame', True),
+                brim_loops=max(0, min(int(number('litho_brim', 6)), 10)), ironing=flag('litho_ironing', False),
+                colors=max(1, min(int(number('litho_colors', 1)), 4)),
+                col_layers=max(0, min(int(number('litho_col_layers', 0)), 30)),
+                border=max(0., min(number('litho_border', 0), 12.)), corner_r=max(0., min(number('litho_corner', 0), 20.)),
+                contrast=flag('litho_contrast', True), invert=flag('litho_invert', False),
+                mirror_x=flag('litho_mirror_x', False), mirror_y=flag('litho_mirror_y', False),
+                contour=max(0, min(int(number('litho_contour', 0)), 3)), stamp=flag('litho_stamp', False),
+                stamp_base=max(3.5, min(number('litho_stamp_base', 5), 15.)),
+                stamp_tol=max(.1, min(number('litho_stamp_tol', .25), .5)),
+                handle=max(0, min(int(number('litho_handle', 0)), 3)),
+                stamp_infill=max(5., min(number('litho_stamp_infill', 10), 30.)),
+                stands=max(0, min(int(number('litho_stands', 1)), 1)))
+        payload['args'] = common
+    elif kind == 'stencil':
+        image_path = source if snapshot.get('source_copy') else _root_image_path(directory, rel)
+        image_revision = _image_revision(image_path)
+        if tuple(revision[2:]) != image_revision:
+            raise ValueError('queued image changed after acceptance')
+        def number(key, default):
+            value = float(values.get(key, default))
+            if not math.isfinite(value):
+                raise ValueError('invalid stencil parameter ' + key)
+            return value
+        mode = str(values.get('stencil_mode', 'SPRAY')).upper()
+        algorithm = str(values.get('stencil_algorithm', 'LINEAR')).upper()
+        if mode not in ('SPRAY', 'COLLAGE') or algorithm not in ('LINEAR', 'KMEANS', 'ADAPTIVE'):
+            raise ValueError('invalid stencil mode or algorithm')
+        cfg = os.path.join(os.path.dirname(os.path.abspath(directory).rstrip('/')), 'config', 'printer.cfg')
+        payload['args'] = dict(source_revision=list(image_revision), mode=mode, algorithm=algorithm,
+            steps=max(1, min(int(number('stencil_steps', 3)), 4)),
+            size_mm=number('stencil_size', 100), layer_h=number('stencil_layer_h', .2),
+            thick=number('stencil_thick', .8), frame_w=number('stencil_frame', 8),
+            hole_d=number('stencil_hole', 4.2), speckle_area_mm2=number('stencil_speckle_area', 0),
+            negative=str(values.get('stencil_negative', False)).lower() in ('1', 'true', 'on', 'yes'),
+            material=str(values.get('material', 'PLA')), bed=frozen_bed(),
+            nozzle=frozen_nozzle(), version=max(1, min(int(number('gen_version', 1)), 99)))
+    elif kind == 'toolchain':
+        import toolchain
+        preset_rel = str(values.get('toolchain_preset') or '')
+        if preset_rel:
+            if not preset_rel.lower().endswith('.json'):
+                raise ValueError('toolchain preset must be JSON')
+            if snapshot.get('preset_copy'):
+                from r2_queue_intake import resolve_snapshot
+                preset_path = resolve_snapshot(directory, snapshot['preset_copy'])
+            else:
+                _, preset_path = _file_fix_target(directory, preset_rel)
+            before = tuple(snapshot.get('preset_revision') or ())
+            if not before or _preview_key('', preset_path) != before:
+                raise ValueError('Queued toolchain preset changed after acceptance')
+            if os.path.getsize(preset_path) > 65536:
+                raise ValueError('toolchain preset too large')
+            preset, errors = toolchain.load_preset_file(preset_path)
+            if _preview_key('', preset_path) != before:
+                raise ValueError('Queued toolchain preset changed while reading')
+            if preset is None:
+                raise ValueError(' | '.join(errors))
+        else:
+            jobs, error = toolchain.chain_from_string(str(values.get('toolchain_chain') or ''))
+            if error or not jobs:
+                raise ValueError('Toolchain job list invalid or empty: %s' % (error or 'empty'))
+            preset = toolchain.preset_from_jobs(jobs, 'LCD chain')
+            valid, errors = toolchain.validate_preset(preset)
+            if not valid:
+                raise ValueError(' | '.join(errors))
+        payload['preset'] = preset
+        if snapshot.get('map_copy'):
+            from r2_queue_intake import resolve_snapshot
+            map_path=resolve_snapshot(directory,snapshot['map_copy'])
+            map_revision=tuple(snapshot.get('map_revision') or ())
+            if not map_revision or _preview_key('',map_path)!=map_revision:
+                raise ValueError('Queued toolchain MAP changed after acceptance')
+            payload['chain_map_copy']=snapshot['map_copy']
+            payload['chain_map_revision']=list(map_revision)
+    elif kind == 'mold':
+        def number(key, default):
+            value = float(values.get(key, default))
+            if not math.isfinite(value):
+                raise ValueError('invalid mold parameter ' + key)
+            return value
+        def choice(key, default, options):
+            value = str(values.get(key, default)).upper()
+            if value not in options:
+                raise ValueError('invalid mold parameter ' + key)
+            return value
+        sectors = int(number('mold_sectors', 0))
+        if sectors not in (0, 1, 2):
+            raise ValueError('invalid mold sectors')
+        cfg = os.path.join(os.path.dirname(os.path.abspath(directory).rstrip('/')), 'config', 'printer.cfg')
+        payload['args'] = dict(
+            wall=number('mold_wall', 5), gap=number('mold_gap', .15),
+            pour_d=number('mold_pour', 8), vent_d=number('mold_vent', 2.5),
+            pin_d=number('mold_pin', 3), draft=number('mold_draft', 0),
+            z_off=number('mold_zoff', 0), sectors=sectors,
+            funnel=choice('mold_funnel', 'CONICAL', ('CONICAL', 'NONE')),
+            surface=choice('mold_surface', 'STANDARD', ('STANDARD', 'FINE', 'FUZZY')),
+            layout=choice('mold_layout', 'AUTO', ('AUTO', 'VSPLIT', 'FLAT')),
+            part=choice('mold_part', 'BOTH', ('BOTH', 'TOP', 'BOTTOM')),
+            plane=choice('mold_plane', 'AUTO', ('AUTO', 'MID', 'OFF')),
+            sec_half=choice('mold_sec_half', 'AUTO', ('AUTO', 'TOP', 'BOTTOM')),
+            master=str(values.get('mold_master', False)).lower() in ('1', 'true', 'on', 'yes'),
+            material=str(values.get('material', 'PLA')), bed=frozen_bed(),
+            nozzle=frozen_nozzle(), version=max(1, min(int(number('gen_version', 1)), 99)))
+    elif kind == 'cake':
+        pitch, roll, z = (float(values[k]) for k in ('pitch', 'roll', 'z_offset'))
+        part, reorient = str(values['part']).upper(), values['reorient']
+        if (not all(math.isfinite(v) for v in (pitch, roll, z)) or
+                not -90 <= pitch <= 90 or not -90 <= roll <= 90 or
+                part not in ('UPPER', 'LOWER', 'BOTH') or reorient not in (0, 1)):
+            raise ValueError('invalid cake parameters')
+        payload['args'] = {'yaw': 0.0, 'pitch': pitch, 'roll': roll,
+                           'z_offset': z, 'part': part, 'reorient': bool(reorient)}
+    elif kind == 'texture':
+        map_revision = tuple(snapshot.get('map_revision') or ())
+        map_path = None
+        if map_revision:
+            if snapshot.get('map_copy'):
+                from r2_queue_intake import resolve_snapshot
+                map_path = resolve_snapshot(directory, snapshot['map_copy'])
+            else:
+                _, map_path = _file_fix_target(directory, str(values.get('texture_map', '')))
+            if _preview_key('', map_path) != map_revision:
+                raise ValueError('Queued texture image changed after acceptance')
+        cfg = os.path.join(os.path.dirname(os.path.abspath(directory).rstrip('/')), 'config', 'printer.cfg')
+        payload['args'] = _texture_watch_params(values, map_path, frozen_bed())
+        payload['map_revision'] = list(map_revision) if map_revision else None
+    else:
+        raise ValueError('unknown intake kind')
+    return payload
+
+
 def watch(directory, interval=5.0, once=False):
     """Daemon: process every new/changed .gcode file under DIRECTORY.
 
@@ -29490,41 +33895,129 @@ def watch(directory, interval=5.0, once=False):
     last_dup_sweep = 0.0     # R133i: runtime duplicate sweep (1st pass now)
     NEW_PREVIEW = []          # R73: freshly processed files -> LCD preview push
     PENDING_PREVIEW = []      # R246d: preview pushes deferred while moving
+    _layer_index_cache = {}    # revision-keyed estimates, discarded on restart
 
-    def push_preview(ppath, label='upload'):
-        """R73/R74: read the file's parameters and push them to Klipper so
-        Pre-Print > File (and the plotter group for plot files) shows them
-        BEFORE the print - the old preview only fired on an LCD-started
-        SDCARD_PRINT_FILE, Mainsail starts never pushed anything.
-        R74: the push now ALSO replays the file's _FILE_INFO line, so the
-        Start > File info / Pre-Print / Live menus show THIS file's values."""
-        # R246d (.142b field log 04:04): the 2 KB _PREVIEW_SET script is
-        # real reactor work - it must never land in a homing/KAMP window.
-        # MOTION defers it (a waiting start dialog without motion still
-        # gets it immediately - the dialog needs the file info); the pass
-        # below flushes the pending list once the printer is idle.
+    def push_preview(request):
+        """Apply or defer one versioned request without replaying old selections.
+
+        A live status snapshot is checked again after building the payload. It
+        is a conservative filter, not a mutex or an end-to-end Klipper ACK.
+        """
+        if request is None:
+            return
         if _printer_moving():
-            PENDING_PREVIEW.append((ppath, label))
-            print(f'[preview:{label}] {os.path.basename(ppath)}: printer '
-                  'moving - push waits for idle', flush=True)
+            # One slot: newest selection wins. An upload must not evict one.
+            if request['label'] == 'select' or not PENDING_PREVIEW:
+                PENDING_PREVIEW[:] = [request]
+            print('[preview:%s] %s: motion; deferred' %
+                  (request['label'], request['name']), flush=True)
+            return
+        def retry_unconfirmed():
+            # No command was sent. A newer pending selection always wins.
+            attempts=request.get('_admission_retries', 0)
+            if (request['label']=='select' and attempts < 5 and not PENDING_PREVIEW
+                    and _preview_key(request['name'],request['path'])==request['revision']):
+                PENDING_PREVIEW.append(dict(request, _admission_retries=attempts+1))
+                print('[preview:select] %s: unconfirmed; retry %d/5' %
+                      (request['name'], attempts+1), flush=True)
+            else:
+                print('[preview:%s] %s: stale or unconfirmed; dropped' %
+                      (request['label'], request['name']), flush=True)
+        if not _preview_request_current(request):
+            # A temporary reader/status transition must not permanently
+            # consume the selection nonce. Every retry repeats all fences.
+            retry_unconfirmed()
             return
         try:
-            script_lines, nvals = _preview_script(ppath)
-            ok = _moonraker_gcode('\n'.join(script_lines))
-            print(f'[preview:{label}] {os.path.basename(ppath)}: '
-                  f'{nvals} values pushed' + ('' if ok else ' (moonraker unreachable)'),
-                  flush=True)
+            name, path = request['name'], request['path']
+            _count = _layer_index_cache.get(request['revision'])
+            if (request['label'] == 'select' and _count is None):
+                _req = dict(request)
+                def _layer_job(req=_req):
+                    def current_request():
+                        # _DIALOG_PEEK can issue a newer nonce for the SAME
+                        # dialog while this index waits in the FIFO. Refresh
+                        # only that nonce; epoch, file and revision remain
+                        # fenced and _preview_request_current checks them.
+                        current = dict(req)
+                        status = _moonraker_status(objs=['save_variables'])
+                        values = (status.get('save_variables') or {}).get('variables') or {}
+                        current['nonce'] = str(values.get('preview_nonce', ''))
+                        return current if _preview_request_current(current) else None
+                    req = current_request()
+                    if req is None:
+                        return _QUEUE_NON_ARTIFACT
+                    count = _range_preview_count(req['path'])
+                    if count <= 0 or _preview_key(req['name'], req['path']) != req['revision']:
+                        return _QUEUE_NON_ARTIFACT
+                    req = current_request()
+                    if req is None:
+                        return _QUEUE_NON_ARTIFACT
+                    _layer_index_cache.clear()
+                    _layer_index_cache[req['revision']] = count
+                    _moonraker_gcode(_preview_guard_line(req) +
+                        '\nSET_GCODE_VARIABLE MACRO=_PREVIEW VARIABLE=total_layers VALUE=%d' % count +
+                        '\nSET_GCODE_VARIABLE MACRO=_STATE VARIABLE=total_layers VALUE=%d' % count +
+                        '\nRESPOND MSG="[layers] Range index: %d layers (estimate)"' % count,
+                        retries=1)
+                    return _QUEUE_NON_ARTIFACT
+                _spawn_job('Layer index', 'layerindex:%s:%s' % (request['epoch'], name), _layer_job)
+            if (request['label'] == 'select' and _preview_last.get('layers') == _count and
+                    _preview_dup_skip(name, path, epoch=request['epoch'])):
+                print('[preview] %s: matching re-peek skipped' % name, flush=True)
+                return
+            lines, nvals = _preview_script(path, _count)
+            # This runs inside Klipper's serialized G-code script. If the
+            # context changed while the HTTP request waited, abort the whole
+            # script before any preview or profile command is executed.
+            lines.insert(0, _preview_guard_line(request))
+            if request['label'] == 'select' and "'" not in name:
+                # FILE_PROFILE_AUTO renders the name inside a single-quoted
+                # G-code variable literal. Never silently load a different
+                # profile by stripping an apostrophe from the selected name.
+                lines.append('FILE_PROFILE_AUTO FILE="%s"' % name)
+            # Both file revision and selection/status are re-read after the
+            # potentially slow file scan; do not reuse the earlier snapshot.
+            if _printer_moving() or not _preview_request_current(request):
+                # Still unsent: motion or a short status gap may resolve. The
+                # full context fence is checked again before any later send.
+                retry_unconfirmed()
+                return
+            # A timeout may still mean Klipper applied it: never replay the
+            # same preview/profile script automatically on transport failure.
+            ok = _moonraker_gcode('\n'.join(lines), retries=1)
+            if request['label'] == 'select':
+                # HTTP success is not proof that all commands semantically
+                # applied. Also avoid remembering a changed source revision.
+                _preview_remember(name, path, ok and
+                                  _preview_key(name, path) == request['revision'],
+                                  epoch=request['epoch'])
+                _preview_last['layers'] = _count
+            print('[preview:%s] %s: %d values sent%s' %
+                  (request['label'], name, nvals,
+                   '' if ok else ' (moonraker unreachable)'), flush=True)
         except Exception as e:                              # noqa: BLE001
-            # R100 (field log .77): a 404 right after an update is the
-            # Klipper-restart race - not an error worth alarming anyone
-            print(f'[preview:{label}] {ppath}: {e!r}'
-                  + (' - Klipper still restarting? the values arrive with '
-                     'the next file selection' if '404' in str(e) else ''),
+            print('[preview:%s] %s: %r' % (request['label'], request['name'], e)
+                  + (' - Klipper still restarting? select again later' if '404' in str(e) else ''),
                   flush=True)
 
-    FIX_DONE = []          # R132: files fixed this pass (auto re-select)
+    FIX_DONE = []          # Files fixed this pass (readiness notification)
 
-    def file_fix(kind, name):
+    def _take_aux():
+        # The watcher scanner/file fixes and the worker all used the same
+        # unowned gen_busy bit. Serialize their hold lifetimes locally so one
+        # cannot clear another's flag or rewrite its input concurrently.
+        with _JOB_STATE['lock']:
+            if _JOB_STATE['busy'] or _JOB_STATE.get('aux_busy'):
+                return False
+            _JOB_STATE['aux_busy'] = True
+            return True
+
+    def _release_aux():
+        with _JOB_STATE['lock']:
+            _JOB_STATE['aux_busy'] = False
+
+    def _file_fix_inline(kind, name):
         """R85: fix a file IN PLACE - no re-upload (LCD: Pre-Print > File >
         RetFix file / Vol->mm fix queues itself via a save_variables nonce).
         Sound protocol: r2_confirm comes from the macro (start), this end
@@ -29544,8 +34037,12 @@ def watch(directory, interval=5.0, once=False):
             _moonraker_gcode('RESPOND MSG="File fix: no file selected"\n'
                              'M117 Fix: no file\n_SOUND_LIB NAME=r2_error')
             return
-        rel = name.strip().lstrip('/')
-        p = os.path.join(directory, rel)
+        try:
+            rel, p = _file_fix_target(directory, name)
+        except (OSError, TypeError, ValueError):
+            _moonraker_gcode('RESPOND MSG="File fix: invalid path - request blocked"\n'
+                             'M117 Fix: bad path\n_SOUND_LIB NAME=r2_error')
+            return
         if not os.path.isfile(p):
             _drop147 = ('\nSAVE_VARIABLE VARIABLE=%s VALUE=\'\"\"\''
                         % _chan147) if _chan147 else ''
@@ -29554,43 +34051,45 @@ def watch(directory, interval=5.0, once=False):
                              'M117 Fix: no file\n_SOUND_LIB NAME=r2_error'
                              % rel + _drop147)
             return
-        # never touch a file while a print runs (the macro released the
-        # start dialog before queueing - this catches console races).
-        # R162 (.121 field log): the ONE-SHOT check killed the fix 3s after
-        # the macro had already released the dialog + CANCEL_PRINT_BASE -
-        # on the memory-pressured Pi the moonraker status lagged behind.
-        # Now: the R2 mode is the authority (mode idle = OUR system knows
-        # no print) and a contradicting print_stats gets re-checked for
-        # up to 10 s before the fix gives up.
-        def _fix_busy162():
-            try:
-                st = _moonraker_status()
-            except Exception:                               # noqa: BLE001
-                return None   # unknown - the macro side already guarded
-            if (st.get('print_stats') or {}).get('state') \
-                    not in ('printing', 'paused'):
-                return False
-            _m162 = (st.get('gcode_macro _STATE') or {}).get('mode', '')
-            if _m162 not in ('waiting', 'starting', 'printing', 'paused',
-                             'filament'):
-                return 'stale'   # R2 idle but print_stats busy -> winding down
-            return True
-        _busy162 = _fix_busy162()
-        _wait162 = 0.0
-        while _busy162 == 'stale' and _wait162 < 10.0:
-            time.sleep(1.0)
-            _wait162 += 1.0
-            _busy162 = _fix_busy162()
-        if _busy162 is True:
-            _moonraker_gcode('RESPOND MSG="File fix: blocked - a print is '
-                             'running"\nM117 Fix: printing\n_SOUND_LIB NAME=r2_error')
-            return
-        # R188 (.134): the fix is LIVE work now - gen_busy=1 blocks every
-        # print start while the file is mid-rewrite (LCD sees 'Wait:
-        # generating'), gen_busy=0 at the end - on the error path too.
-        _moonraker_gcode('SAVE_VARIABLE VARIABLE=gen_busy VALUE=1\n'
-                         'M117 Fix running: %s' % kind)
+        # This snapshot is an admission filter, not a reservation or a
+        # guarantee against a concurrent start or external writer. Never turn
+        # a timeout, missing field, or inconsistent status into permission.
         try:
+            st = _moonraker_status(objs=['webhooks', 'print_stats',
+                'gcode_macro _STATE', 'gcode_macro _FLOW_SD',
+                'virtual_sdcard', 'pause_resume', 'save_variables'])
+            admitted = _file_fix_idle_snapshot(st) and not _printer_moving()
+        except Exception:                               # noqa: BLE001
+            admitted = False
+        if not admitted:
+            _moonraker_gcode('RESPOND MSG="File fix blocked: idle state not '
+                             'confirmed - select and request again when safe"\n'
+                             'M117 Fix: not ready\n_SOUND_LIB NAME=r2_error')
+            return
+        # Header I/O failures deny; don't rewrite known sealed calibration
+        # jobs or object-export data through the general file-fix path.
+        if not _file_fix_source_allowed(p):
+            _moonraker_gcode('RESPOND MSG="File fix blocked: data, calibration '
+                             'file or unreadable source"\nM117 Fix: protected\n'
+                             '_SOUND_LIB NAME=r2_error')
+            return
+        # gen_busy is a best-effort flag, not an ownership-bound fence.
+        # Start/resume paths and external writers still need a real reservation.
+        try:
+            sent_busy = _moonraker_gcode('SAVE_VARIABLE VARIABLE=gen_busy VALUE=1\n'
+                                        'M117 Fix running: %s' % kind)
+        except Exception:                               # noqa: BLE001
+            sent_busy = False
+        if not sent_busy:
+            # A timeout can also mean the command was applied without an ACK.
+            # Do not write, and do not blindly clear someone else's flag.
+            print('[filefix] busy flag delivery uncertain; fix not started', flush=True)
+            return
+        try:
+            # Preserve the first available source for this path before *any*
+            # in-place fix. Failure is fatal to the fix, not a warning.
+            from r2_job_service import OriginalArchive
+            OriginalArchive(directory).preserve(p, record_revision=True)
             base = os.path.basename(rel)
             if kind == 'retract':
                 with open(p, 'r', errors='replace') as f:
@@ -29637,7 +34136,8 @@ def watch(directory, interval=5.0, once=False):
                 if n:
                     try:
                         _patch_info_kv(p, 'MAXRATE', '%.1f' % cap)
-                        _moonraker_gcode('\n'.join(_preview_script(p)))
+                        # No automatic preview: reselect explicitly after a
+                        # rewrite so a newer selection cannot be overwritten.
                     except Exception:                           # noqa: BLE001
                         pass
                 print(f'[flowcap] {rel}: {msg}', flush=True)
@@ -29697,7 +34197,7 @@ def watch(directory, interval=5.0, once=False):
                 if n:
                     try:
                         _patch_info_kv(p, 'MOVERATE', '%.0f' % ra)
-                        _moonraker_gcode('\n'.join(_preview_script(p)))
+                        # Preview is refreshed by the next explicit selection.
                     except Exception:                       # noqa: BLE001
                         pass
                 print(f'[segfix] {rel}: {msg}', flush=True)
@@ -29714,10 +34214,14 @@ def watch(directory, interval=5.0, once=False):
                         msg += (', %d crossing(s) stayed as they were (this '
                                 'file has no retract to copy)' % nn)
                     snd = 'r2_done'
+                elif nn:
+                    msg = ('Quality fix: %s unchanged - %d protected block(s); '
+                           '%d possible unprotected crossing(s) left unchanged '
+                           '(no usable retract to copy)' % (base, nk, nn))
+                    snd = 'r2_notice'
                 else:
-                    msg = ('Quality fix: %s needs nothing - %d travel '
-                           'block(s) already protect the skin, no naked '
-                           'crossing found' % (base, nk))
+                    msg = ('Quality fix: %s unchanged - %d protected travel '
+                           'block(s), no unprotected crossing found' % (base, nk))
                     snd = 'r2_notice'
                 _moonraker_gcode('RESPOND MSG=\"%s\"\nM117 QualFix done\n'
                                  '_SOUND_LIB NAME=%s' % (msg, snd))
@@ -29750,24 +34254,30 @@ def watch(directory, interval=5.0, once=False):
                     snd = 'r2_notice'
                 _moonraker_gcode('RESPOND MSG="%s"\nM117 VolFix done\n'
                                  '_SOUND_LIB NAME=%s' % (msg, snd))
-                # refresh the LCD preview so the file info drops the warning
-                try:
-                    _moonraker_gcode('\n'.join(_preview_script(p)))
-                except Exception:                           # noqa: BLE001
-                    pass
+                # Do not replay a stale preview after a rewrite. The next
+                # explicit selection refreshes the LCD information.
                 print(f'[volfix] {rel}: {msg}', flush=True)
         except Exception as e:                              # noqa: BLE001
             _moonraker_gcode('RESPOND MSG="File fix ERROR: %s"\n'
                              'M117 Fix error\n_SOUND_LIB NAME=r2_error' % e)
             print(f'[filefix] {rel}: {e!r}', flush=True)
         else:
-            # R132: completed without error -> eligible for the auto
-            # re-select (the start dialog was released before the fix)
+            # Completed without error -> eligible for the readiness notice.
+            # A released start dialog is not reselected automatically.
             FIX_DONE.append(rel)
         finally:
             # R188: always release the busy flag - a stuck gen_busy would
             # block every print start forever
             _moonraker_gcode('SAVE_VARIABLE VARIABLE=gen_busy VALUE=0')
+
+    def file_fix(kind, name):
+        if not _take_aux():
+            return False
+        try:
+            _file_fix_inline(kind, name)
+            return True
+        finally:
+            _release_aux()
 
     def data_head_if_text(p):
         try:
@@ -29783,9 +34293,9 @@ def watch(directory, interval=5.0, once=False):
         stats['deferred'] = 0
         # R281: while a print runs (start/homing phases included) the scan
         # touches NOTHING: it returns BEFORE any seen-mark, so the first
-        # pass after the print retries every file. An unreachable moonraker
-        # reads as not busy (offline dev hosts keep working).
-        if _printer_busy():
+        # pass after the print retries every file. Only --once permits an
+        # offline transport failure; the live watcher fails closed.
+        if _printer_busy(allow_offline=once):
             return
         _busyck281 = [0.0]      # R281: last busy probe (monotonic, throttled)
 
@@ -29794,23 +34304,9 @@ def watch(directory, interval=5.0, once=False):
             if _nw281 - _busyck281[0] < 1.0:
                 return False
             _busyck281[0] = _nw281
-            return _printer_busy()
+            return _printer_busy(allow_offline=once)
 
-        def _import_pic_render():
-            try:
-                import importlib.util as _ilu
-                _pp = os.path.join(os.path.dirname(os.path.abspath(__file__)),
-                                   'r287_pic_render.py')
-                if not os.path.isfile(_pp):
-                    return None
-                _spec = _ilu.spec_from_file_location('r287_pic_render', _pp)
-                _mod = _ilu.module_from_spec(_spec)
-                _spec.loader.exec_module(_mod)
-                return _mod
-            except Exception:                             # noqa: BLE001
-                return None
-
-        def _work_file281(p, fn, key):
+        def _work_file281_inline(p, fn, key):
             # R281: EVERY per-file rewrite (center-exclude upgrade, meta
             # finalize, the tagging pass - which now also VERIFIES the
             # file's tags against its geometry) runs under the gen_busy
@@ -29822,26 +34318,22 @@ def watch(directory, interval=5.0, once=False):
             nonlocal _done98
             _held281 = _moonraker_gcode(
                 'SAVE_VARIABLE VARIABLE=gen_busy VALUE=1', loud=False)
+            if not _held281 and not once:
+                # Do not mark a file seen or rewrite it without even an
+                # acknowledged start hold. Offline --once remains explicit.
+                print('[scan] no start hold; retry %s later' % fn, flush=True)
+                return
             try:
+                if not once and _printer_busy():
+                    return
                 seen[p] = key
                 _seen_dirty149[0] += 1     # R149: persist across restarts
                 _done98 += 1
-                if _is_flow_sd(p):
+                if _is_flow_sd(p) or _is_new_gen_path(os.path.relpath(p, directory).replace(os.sep, '/')) and os.path.relpath(p, directory).startswith(('Bricks/OriginalGcode-V', 'BricksPractical/Praxis-V', 'BricksPractical/Batch-')):
+                    # Sealed catalogue outputs have byte hashes in a manifest;
+                    # scanner rewrites would silently invalidate that receipt.
                     stats['tagged_before'] += 1
                     return
-                # R226 (.136x field log): Orca/Bambu define objects with
-                # CENTER only - KAMP's SMART_PARK / adaptive mesh read
-                # .polygon and ABORT the print start (jinja UndefinedError,
-                # three SMART_PARK errors in the field log, no print). The
-                # watcher measures the real outline from the object's own
-                # moves and appends POLYGON= to CENTER-only defines.
-                # Cached by the seen-key above (changed files only),
-                # idempotent, cheap head-read early exit.
-                try:
-                    if _upgrade_center_excludes(p):
-                        stats['eod_upgraded'] = stats.get('eod_upgraded', 0) + 1
-                except Exception as _e226:                         # noqa: BLE001
-                    print('[eod226] %s: %r' % (fn, _e226), flush=True)
                 # R134 (.103 field redesign): plot sources are NEVER touched
                 # in the scan. The old flow auto-converted every upload
                 # (*.png, *.jpg.gcode, *.txt ...) into plotter g-code in the
@@ -29875,14 +34367,47 @@ def watch(directory, interval=5.0, once=False):
                     stats['tagged_before'] += 1
                     _meta_finalize(p)     # R212: Mainsail meta for gen files
                     return
+                # No rewrite without an acknowledged hold and a verified
+                # archive snapshot. This is cooperative, not an external
+                # writer reservation. Distinct pre-write bytes under the same
+                # name are retained as SHA-addressed snapshots.
+                if not _held281:
+                    stats['errors'] += 1
+                    seen.pop(p, None)
+                    print('[archive] %s: busy hold not acknowledged; no rewrite' % fn, flush=True)
+                    return
+                try:
+                    from r2_job_service import OriginalArchive
+                    OriginalArchive(directory).preserve(p, record_revision=True)
+                except Exception as exc:                           # noqa: BLE001
+                    stats['errors'] += 1
+                    seen.pop(p, None)
+                    print('[archive] %s: %r; no rewrite' % (fn, exc), flush=True)
+                    return
+                # R226 (.136x field log): Orca/Bambu define objects with
+                # CENTER only - KAMP's SMART_PARK / adaptive mesh read
+                # .polygon and ABORT the print start (jinja UndefinedError,
+                # three SMART_PARK errors in the field log, no print). The
+                # watcher measures the real outline from the object's own
+                # moves and appends POLYGON= to CENTER-only defines.
+                # Cached by the seen-key above (changed files only),
+                # idempotent, cheap head-read early exit.
+                try:
+                    if _upgrade_center_excludes(p):
+                        stats['eod_upgraded'] = stats.get('eod_upgraded', 0) + 1
+                except Exception as _e226:                         # noqa: BLE001
+                    print('[eod226] %s: %r' % (fn, _e226), flush=True)
                 try:
                     # R281: verify_tagged=True - the tag-vs-geometry audit
                     # becomes a VERDICT (conflicts discard the foreign tags
                     # wholesale, the geometry classifier re-derives)
                     s = process(p, retract_rewrite=rrw, verify_tagged=True)
                 except Exception as e:              # noqa: BLE001
+                    # Do not persist a failed upload as processed: an idle
+                    # pass after the error/restart must be able to retry it.
+                    seen.pop(p, None)
                     stats['errors'] += 1
-                    print(f'[!] {fn}: {e!r}', flush=True)
+                    print(f'[!] {fn}: {e!r} (will retry)', flush=True)
                     return
                 if s['skipped']:
                     stats['tagged_before'] += 1
@@ -29890,15 +34415,6 @@ def watch(directory, interval=5.0, once=False):
                 else:
                     stats['processed'] += 1
                     NEW_PREVIEW.append(p)
-                    try:
-                        _pic_mod = _import_pic_render()
-                        if _pic_mod is not None:
-                            _pic_mod.render(p, os.path.join(
-                                os.path.dirname(p),
-                                _pic_mod.pic_name(fn)))
-                    except Exception as _e287pic:        # noqa: BLE001
-                        print('[pic] %s: render skipped (%r)' % (fn, _e287pic),
-                              flush=True)
                     print(f'[ok] {fn}: +{s["marks_added"]} LAYER_MARK ({s["method"]}), '
                           f'+{s["types"]} APPLY_TYPE, _FILE_INFO layers={s["layers"]}, '
                           f'by_object={s["by_object"]}'
@@ -29919,9 +34435,9 @@ def watch(directory, interval=5.0, once=False):
 
         # R281: while a print runs (start/homing phases included) the scan
         # touches NOTHING: it returns BEFORE any seen-mark, so the first
-        # pass after the print retries every file. An unreachable moonraker
-        # reads as not busy (offline dev hosts keep working).
-        if _printer_busy():
+        # pass after the print retries every file. Only --once permits an
+        # offline transport failure; the live watcher fails closed.
+        if _printer_busy(allow_offline=once):
             return
         for root, dirs, files in os.walk(directory):
             dirs[:] = [d for d in dirs if not d.startswith('.') and d != 'crash_archive']
@@ -29941,8 +34457,7 @@ def watch(directory, interval=5.0, once=False):
                 # FRONT of the binary header, so the triangle count sat at
                 # the wrong offset and NO viewer could open it ('one showed
                 # only a sphere'). Data is data: never tag, never list.
-                if fn.lower().endswith(('.stl.gcode', '.obj.gcode')) \
-                        or '/stl/' in p.replace('\\', '/').lower():
+                if _is_data_file(p):
                     continue
                 # R249: a root LINK is a pointer to an output that is scanned
                 # in its own folder. Processing it here would re-tag the file
@@ -29983,7 +34498,14 @@ def watch(directory, interval=5.0, once=False):
                           'and the rest retry on the next pass' % fn,
                           flush=True)
                     return
-                _work_file281(p, fn, key)
+                if not _take_aux():
+                    # Leave unseen so the next idle scan picks it up.
+                    stats['deferred'] += 1
+                    return
+                try:
+                    _work_file281_inline(p, fn, key)
+                finally:
+                    _release_aux()
         # R98 (field log .75): backlog bookkeeping - the initial message
         # reports what is deferred, the last chunk reports completion
         if stats['deferred']:
@@ -30007,6 +34529,7 @@ def watch(directory, interval=5.0, once=False):
         pass
     last_nonce = None
     last_preview_nonce = None
+    _preview_capture_retry = {'nonce':None, 'count':0}
     last_label_nonce = None
     last_cable_tie_nonce = None
     last_angle_nonce = None
@@ -30035,8 +34558,11 @@ def watch(directory, interval=5.0, once=False):
     last_frame_nonce = None         # R90: picture frame / display case
     last_texture_nonce = None       # R91: fuzzy skin / bumps on an existing file
     last_file_check_nonce = None   # R93: file version census / retag
+    file_check_cursor = ''        # continue bounded explicit batches, never auto-run
+    file_check_cursor_mode = ''
     last_litho_del_nonce = None
     pushed_images = None             # R89: last image list pushed to the LCD
+    pushed_image_revisions = None    # refresh header dimensions after replacement
     pushed_img_page = -1        # R216: image list page state
     pushed_img_total = -1       # R216: full image count
     last_fit_nonce = None
@@ -30061,12 +34587,15 @@ def watch(directory, interval=5.0, once=False):
     last_speed_nonce = None          # R216: speed fix (direct ways)
     last_qcancel_nonce = None        # R133c: GEN_QUEUE_CANCEL
     last_gen_del_nonce = None        # R133f: gen file delete
-    last_img_pick_nonce = None       # R174: SD browser image -> root copy
+    last_img_pick_nonce = None       # R174: legacy browser image copy
+    last_img_pick_request = None     # current, acknowledged selection protocol
     last_del_nonce = None            # R175d: SD browser universal delete
     last_scale_nonce = None          # R176: scale X/Y with flow recalc
     last_cake_nonce = None           # R177: cake cut (plane split)
     last_stringart_nonce = None      # R178: string art (R171 live)
     gen_files_pushed = ['']          # R133f: generator outputs for the LCD
+    waiting_gen_pushed = [None]
+    gen_files_last_check = [0.0]    # volatile mirror verification (independent of parked SD browser)
     sd_tree_pushed = [None]          # R154/R247: folder tree (daemon-side now)
     sd_cur_pushed = [None]           # R247: last sd_cur pushed (current folder)
     sd_gen_n = [0]                   # R247: mirror generation, bumped per push
@@ -30100,6 +34629,10 @@ def watch(directory, interval=5.0, once=False):
         # notice landed in a console nobody was watching), and the swallowed
         # M117 of the old notice ('\\n' literal instead of a newline) is
         # fixed with it.
+        # Use the same post-motion grace period as the directory scanner.
+        # Jobs remain in the FIFO until the printer has stayed idle long
+        # enough; repeated busy/unknown samples restart the grace period.
+        worker_idle_since = None
         while True:
             # R224 (.136v field review): the zombie net. While a build
             # thread lives (a normal one is joined below - only an
@@ -30129,13 +34662,44 @@ def watch(directory, interval=5.0, once=False):
                     time.sleep(5.0)
                     continue
                 _zdone = _JOB_STATE.get('zombie')
-                if _zdone is not None:
-                    with _JOB_STATE['lock']:
-                        _JOB_STATE['keys'].discard(_zdone[1])
-                _JOB_STATE['thread'] = None
-                _JOB_STATE['zombie'] = None
-                _JOB_STATE['busy'] = False
-                _JOB_YIELD['on'] = False
+                _zdefer_error = None
+                with _JOB_STATE['lock']:
+                    if _zdone is not None:
+                        _zkey=_zdone[1]
+                        _zdurable=_JOB_STATE.get('durable_jobs',{}).get(_zkey)
+                        if _zdurable and _JOB_STATE.get('kill'):
+                            if not _job_finish_key_locked(_JOB_STATE,_zkey,'cancelled','cancelled by operator'):
+                                _zdefer_error=RuntimeError('cancellation not yet saved')
+                        elif _zdurable:
+                            try:
+                                _zjournal=_JOB_STATE['durable_journal']
+                                _zstatus,_zdelay=_zjournal.defer(_zdurable['id'],
+                                    'timed out; worker exited without confirmed result')
+                                _JOB_STATE['durable_jobs'].pop(_zkey,None)
+                                _JOB_STATE.setdefault('durable_retry_forget',set()).add(_zdurable['id'])
+                                _JOB_STATE['durable_retry_waiting']=_zjournal.retry_waiting()
+                                _zreg=_JOB_STATE.get('registry')
+                                _zid=_JOB_STATE.get('job_ids',{}).pop(_zkey,None)
+                                if _zreg and _zid:
+                                    try:_zreg.transition(_zid,'retrying' if _zstatus=='retry' else 'failed')
+                                    except (KeyError,ValueError):pass
+                                _JOB_STATE['keys'].discard(_zkey)
+                            except Exception as exc:
+                                _zdefer_error=exc
+                        else:
+                            _job_finish_key_locked(_JOB_STATE,_zkey,'failed',
+                                'timed out; thread exited, output not confirmed')
+                    if _zdefer_error is None:
+                        _JOB_STATE['thread'] = None
+
+                        _JOB_STATE['zombie'] = None
+                        _JOB_STATE['busy'] = False
+                        _JOB_STATE['kill'] = None
+                        _JOB_YIELD['on'] = False
+                if _zdefer_error is not None:
+                    print('[queue] stalled-job retry not saved: %r' % _zdefer_error,flush=True)
+                    time.sleep(5.0)
+                    continue
                 _job_led_done()     # R240: a zombie job ended
                 try:
                     _moonraker_gcode(
@@ -30144,29 +34708,35 @@ def watch(directory, interval=5.0, once=False):
                         'ended - the queue is free"\nM117 Gen queue free')
                 except Exception:                               # noqa: BLE001
                     pass
-            item = None
+            # A waiting item stays in the FIFO while we sample printer/RAM.
+            # CLEAR/STOP can therefore remove it until the atomic dispatch
+            # transition below. Never hold this lock across external I/O.
             with _JOB_STATE['lock']:
-                if _JOB_STATE['queue']:
-                    item = _JOB_STATE['queue'].pop(0)
+                item = _JOB_STATE['queue'][0] if _JOB_STATE['queue'] else None
+                _k238w = _JOB_STATE.get('kill') if item else None
+                if item and item[1] in _JOB_STATE.get('cancel_pending', set()):
+                    _k238w = _k238w or 'SKIP'
+                if _k238w:
+                    _JOB_STATE['kill'] = None
+                    _JOB_STATE['queue'].pop(0)
+                    if not _job_finish_key_locked(
+                            _JOB_STATE, item[1], 'cancelled', 'cancelled before start'):
+                        _JOB_STATE['queue'].insert(0, item)
+                        _k238w = 'CANCEL_NOT_SAVED'
+                    elif _k238w == 'STOP':
+                        _job_drop_pending_locked(_JOB_STATE, _JOB_STATE.get('kill_cutoff'))
             if item is None:
+                # No busy sampling occurs without an item. Force a fresh idle
+                # window for the next job instead of trusting an old sample.
+                worker_idle_since = None
                 time.sleep(0.4)
                 continue
-            # Unpack before inspecting kill: cancellation can arrive just
-            # after dequeue and needs the actual job's name and key.
             name, key, fn, outs, t_spawn, t_wait, t_notice, ram_min = item
-            _genq_push()      # R236: one left the waiting line
-            with _JOB_STATE['lock']:
-                _n236 = len(_JOB_STATE['queue'])
-            # R238 (.136ai): a queued job parked in the busy/RAM wait can be
-            # cancelled too - it never started, so dropping it is instant
-            if _JOB_STATE.get('kill'):
-                _k238w = _JOB_STATE['kill']
-                _JOB_STATE['kill'] = None
-                if _k238w == 'STOP':
-                    with _JOB_STATE['lock']:
-                        _job_drop_pending_locked(_JOB_STATE)
-                with _JOB_STATE['lock']:
-                    _JOB_STATE['keys'].discard(key)
+            if _k238w == 'CANCEL_NOT_SAVED':
+                _moonraker_gcode('RESPOND MSG="[queue] Cancel not saved - job remains pending. Check journal/storage."', retries=1)
+                time.sleep(5.0)
+                continue
+            if _k238w:
                 try:
                     _moonraker_gcode(
                         'RESPOND MSG="[queue] %s dropped (cancel - it never '
@@ -30180,7 +34750,14 @@ def watch(directory, interval=5.0, once=False):
                 continue
             _spin148['win'] = True      # R236: CPU window is contaminated
             _ram162 = _mem_available_mb()
-            if _printer_busy() or (0 < _ram162 < ram_min):
+            _worker_busy = _printer_busy(allow_waiting=True)
+            if _worker_busy:
+                worker_idle_since = None
+            elif worker_idle_since is None:
+                worker_idle_since = time.monotonic()
+            _settling = (worker_idle_since is None or
+                         time.monotonic() - worker_idle_since < 8.0)
+            if _worker_busy or _settling or (0 < _ram162 < ram_min):
                 # print has priority - requeue and let it finish first.
                 # R162 (.121 field log): below the job's headroom a
                 # generator build starves klippy on the Pi Zero 2 W ->
@@ -30195,13 +34772,11 @@ def watch(directory, interval=5.0, once=False):
                 # R188: 10s instead of 90 - the user must KNOW the job is
                 # parked (field report: 'did it start? did it not?')
                 # R223: repeats every 120s and names the actual way out.
-                if _waited > 10.0 and time.monotonic() - (t_notice or 0) > 120.0:
+                if _waited > 10.0 and (not t_notice or time.monotonic() - t_notice > 120.0):
                     try:
-                        if _printer_busy():
-                            _why162 = ('the printer is busy (a print, a '
-                                       'start phase or the start dialog) '
-                                       '- it builds the moment the '
-                                       'printer idles')
+                        if _worker_busy or _settling:
+                            _why162 = ('the printer is busy or settling '
+                                       'after motion - the job remains queued')
                         else:
                             _why162 = ('only %dMB RAM free, image builds '
                                        'want %dMB - a PI restart frees it '
@@ -30215,11 +34790,88 @@ def watch(directory, interval=5.0, once=False):
                         pass
                     t_notice = time.monotonic()
                 with _JOB_STATE['lock']:
-                    _JOB_STATE['queue'].insert(
-                        0, (name, key, fn, outs, t_spawn, t_wait, t_notice,
-                            ram_min))
+                    # The head may have been cleared while sampling or
+                    # sending the wait notice; never resurrect that job.
+                    if _JOB_STATE['queue'] and _JOB_STATE['queue'][0] is item:
+                        _JOB_STATE['queue'][0] = (
+                            name, key, fn, outs, t_spawn, t_wait, t_notice, ram_min)
                 time.sleep(5.0)
                 continue
+            with _JOB_STATE['lock']:
+                if not _JOB_STATE['queue'] or _JOB_STATE['queue'][0] is not item:
+                    continue
+                _aux_wait = bool(_JOB_STATE.get('aux_busy'))
+                if not _aux_wait:
+                    _JOB_STATE['queue'].pop(0)
+                    _JOB_STATE['busy'] = True
+                    _JOB_YIELD['on'] = True
+                    _n236 = len(_JOB_STATE['queue'])
+            if _aux_wait:
+                # Never spin on a long file rewrite: Klipper needs the CPU.
+                time.sleep(0.5)
+                continue
+            # The worker does not sample motion while a job runs.
+            # Require a new idle window before starting the next one.
+            worker_idle_since = None
+            _genq_push()
+            _job_led(1, force=True)
+            # Acquire in Klipper's G-code serialization context: if the user
+            # already decided to print, never start work based on a stale poll.
+            _held = _moonraker_gcode('_GEN_ACQUIRE_HOLD', retries=1)
+            if _held:
+                try:
+                    _status = _moonraker_status(objs=['save_variables'])
+                    _vars = (_status.get('save_variables') or {}).get('variables') or {}
+                    _held = _vars.get('gen_busy') in (True, 1) and not _printer_busy(allow_waiting=True)
+                except Exception:
+                    _held = False
+            if not _held:
+                with _JOB_STATE['lock']:
+                    if _JOB_STATE.get('kill'):
+                        if not _job_finish_key_locked(_JOB_STATE, key, 'cancelled', 'cancelled before start'):
+                            _JOB_STATE['queue'].insert(0, item)
+                        _JOB_STATE['kill'] = None
+                    else:
+                        _JOB_STATE['queue'].insert(0, item)
+                    _JOB_STATE['busy'] = False
+                    _JOB_YIELD['on'] = False
+                # If an HTTP timeout raised the hold, the regular stale-hold
+                # reconciliation clears it once no worker owns it.
+                _genq_push()
+                time.sleep(5.0)
+                continue
+            _durable = _JOB_STATE.get('durable_jobs', {}).get(key)
+            if _durable:
+                try:
+                    _claimed = _JOB_STATE['durable_journal'].claim_for_worker(
+                        _durable['id'], uncertain=_durable.get('claim_uncertain',False))
+                    if not _claimed:
+                        with _JOB_STATE['lock']:
+                            _JOB_STATE['durable_jobs'].pop(key,None)
+                            _JOB_STATE['keys'].discard(key)
+                            _old_id=_JOB_STATE.get('job_ids',{}).pop(key,None)
+                            _registry=_JOB_STATE.get('registry')
+                            if _registry and _old_id:
+                                try:_registry.transition(_old_id,'cancelled',error='already cancelled or finished')
+                                except (KeyError,ValueError):pass
+                            _JOB_STATE['busy']=False
+                            _JOB_YIELD['on']=False
+                        _moonraker_gcode('SAVE_VARIABLE VARIABLE=gen_busy VALUE=0',retries=1)
+                        _genq_push()
+                        continue
+                    _durable['state'] = 'running'
+                    _durable.pop('claim_uncertain',None)
+                except Exception as exc:
+                    _durable['claim_uncertain']=True
+                    print('[queue] durable claim failed; job deferred: %r' % exc, flush=True)
+                    with _JOB_STATE['lock']:
+                        _JOB_STATE['queue'].insert(0, item)
+                        _JOB_STATE['busy'] = False
+                        _JOB_YIELD['on'] = False
+                    _moonraker_gcode('SAVE_VARIABLE VARIABLE=gen_busy VALUE=0', retries=1)
+                    _genq_push()
+                    time.sleep(5.0)
+                    continue
             if time.monotonic() - t_spawn > 3.0:
                 # queued behind another job / a busy phase: this build STARTS
                 # now - say so (the .120 field log: sounds got lost when
@@ -30232,38 +34884,47 @@ def watch(directory, interval=5.0, once=False):
                            name))
                 except Exception:                           # noqa: BLE001
                     pass
-            _JOB_STATE['busy'] = True
-            _JOB_YIELD['on'] = True
-            _job_led(1, force=True)
-            # R188 (.134): LIVE work begins - gen_busy=1 blocks print
-            # starts (LCD: 'Wait: generating') until the post-job stamping
-            # is done too (the moverate scan is exactly the CPU spike that
-            # must not collide with a homing print start - field log .133)
-            try:
-                _moonraker_gcode(
-                    'SAVE_VARIABLE VARIABLE=gen_busy VALUE=1')
-            except Exception:                               # noqa: BLE001
-                pass
             # R223: the build runs in its own thread so a wedged one can be
             # abandoned (header note above). fn() never blocks the worker.
             box = {}
             def _run223():
+                _JOB_REPORT_CONTEXT.pending = []
+                _JOB_REPORT_CONTEXT.output_finalized = False
+                _JOB_REPORT_CONTEXT.durable_id = _durable['id'] if _durable else None
                 try:
-                    box['outs'] = fn() or []
+                    if _JOB_STATE.get('kill'):
+                        raise _JobCancelled(_JOB_STATE['kill'])
+                    box['outs'] = fn()
                 except Exception as e:                          # noqa: BLE001
                     box['err'] = e
+                finally:
+                    box['reports'] = _JOB_REPORT_CONTEXT.pending
+                    box['output_finalized'] = _JOB_REPORT_CONTEXT.output_finalized
+                    del _JOB_REPORT_CONTEXT.output_finalized
+                    del _JOB_REPORT_CONTEXT.pending
+                    del _JOB_REPORT_CONTEXT.durable_id
             th = threading.Thread(target=_run223, daemon=True,
                                   name='r2job-%s' % key.replace(':', '-'))
             _JOB_STATE['thread'] = th        # R224: zombie net + clear check
-            _reg_w = _get_job_registry()
+            _reg_w = _get_job_registry(directory)
             _jid_w = _JOB_STATE.get('job_ids', {}).get(key)
             if _reg_w is not None and _jid_w:
                 try:
                     _reg_w.transition(_jid_w, 'running')
                 except Exception:                           # noqa: BLE001
                     pass
+            th.r2_heartbeat = time.monotonic()
             th.start()
-            th.join(JOB_STUCK_S)
+            if name == 'Catalog':
+                # Multi-plate jobs can take much longer than 20 minutes. The
+                # builders and subprocess wait call tick; stop only if that
+                # cooperative heartbeat has actually been absent for 20 min.
+                while th.is_alive():
+                    th.join(1.0)
+                    if th.is_alive() and time.monotonic() - th.r2_heartbeat >= JOB_STUCK_S:
+                        break
+            else:
+                th.join(JOB_STUCK_S)
             # R224 (.136v field review): the STUCK branch lives OUTSIDE the
             # releasing try/finally below - a `continue` inside that try
             # would run the finally and drop gen_busy although the thread
@@ -30307,39 +34968,39 @@ def watch(directory, interval=5.0, once=False):
                         pass
                 # Retain the key until the zombie net sees this thread end.
                 continue
+            _durable_result = 'failed'
+            _durable_detail = 'worker failed before completion'
             try:
                 if 'err' in box:
                     e = box['err']
+                    _durable_result = ('cancelled' if isinstance(e, _JobCancelled) else
+                                       'retry' if _durable and _job_retryable(e) else 'failed')
+                    _durable_detail = str(e)
                     if _reg_w is not None and _jid_w:
                         try:
                             _reg_w.transition(
                                 _jid_w,
-                                'cancelled' if isinstance(e, _JobCancelled)
-                                else 'failed',
+                                'cancelled' if _durable_result == 'cancelled' else
+                                'retrying' if _durable_result == 'retry' else 'failed',
                                 error=str(e))
                         except Exception:                   # noqa: BLE001
                             pass
                     if isinstance(e, _JobCancelled):
                         # R238 (.136ai): user cancel from the queue menu -
-                        # the partial output dies, the queue says what happens
+                        # the queue reports what happens
                         # next (SKIP: the next job starts, STOP: queue clear)
                         _k238c = str(e) or _JOB_STATE.get('kill') or 'SKIP'
                         _JOB_STATE['kill'] = None
                         if _k238c == 'STOP':
                             with _JOB_STATE['lock']:
                                 _job_drop_pending_locked(_JOB_STATE)
-                        for _o238 in (outs or []):
-                            try:
-                                if _o238 and os.path.isfile(_o238):
-                                    os.remove(_o238)
-                                    print('[queue] partial output removed: '
-                                          '%s' % _o238, flush=True)
-                            except OSError:
-                                pass
+                        # A path supplied at enqueue is not proof that this
+                        # job created it. Never delete a possibly preexisting
+                        # file; individual generators own their staging cleanup.
                         try:
                             _moonraker_gcode(
-                                'RESPOND MSG="[queue] %s CANCELLED - partial '
-                                'output deleted%s"\n'
+                                'RESPOND MSG="[queue] %s CANCELLED - check for '
+                                'partial output%s"\n'
                                 'M117 %s cancelled\n'
                                 '_SOUND_LIB NAME=r2_notice'
                                 % (name,
@@ -30349,18 +35010,29 @@ def watch(directory, interval=5.0, once=False):
                             pass
                         print('[queue] %s cancelled (%s)' % (name, _k238c),
                               flush=True)
+                    elif _durable_result == 'retry':
+                        print(f'[job:{name}] temporary error; scheduling retry: {e!r}', flush=True)
                     else:
                         print(f'[job:{name}] error: {e!r}', flush=True)
                         try:
                             _moonraker_gcode(
-                                'RESPOND MSG="[queue] %s ABORTED: %s"\n'
+                                'RESPOND MSG="[queue] %s failed: %s"\n'
                                 'M117 %s error\n_SOUND_LIB NAME=r2_error'
-                                % (name, e, name))
+                                % (_queue_error_message(name, 35),
+                                   _queue_error_message(e),
+                                   _queue_error_message(name, 35)))
                         except Exception:                       # noqa: BLE001
                             pass
                     outs = []
                 else:
-                    outs = box.get('outs') or []
+                    raw_outs = box.get('outs')
+                    _non_artifact = raw_outs is _QUEUE_NON_ARTIFACT
+                    if _non_artifact:
+                        outs = []
+                    elif isinstance(raw_outs, (str, os.PathLike)):
+                        outs = [str(raw_outs)]
+                    else:
+                        outs = list(raw_outs or [])
                     # Validate generated output artifacts before stamping/done.
                     _val_checks = []
                     _valid_outs = []
@@ -30377,40 +35049,37 @@ def watch(directory, interval=5.0, once=False):
                         except Exception:                   # noqa: BLE001
                             pass
                     for _vo in outs:
-                        if _vjo is not None:
-                            _vc = _vjo(_vo, root_dir=directory)
-                            _val_checks.append(_vc)
-                            if not _vc['ok']:
-                                print('[job:%s] invalid output %s: %s'
-                                      % (name, _vo, '; '.join(_vc['errors'])),
-                                      flush=True)
-                                continue
-                        _valid_outs.append(_vo)
-                    if _reg_w is not None and _jid_w:
-                        _bad_vc = [c for c in _val_checks if not c['ok']]
                         try:
-                            if _bad_vc:
-                                _reg_w.transition(
-                                    _jid_w, 'failed', outputs=outs,
-                                    validation=_val_checks,
-                                    error='; '.join(
-                                        ', '.join(c['errors'])
-                                        for c in _bad_vc))
-                            else:
-                                _reg_w.transition(
-                                    _jid_w, 'succeeded', outputs=_valid_outs,
-                                    validation=_val_checks)
-                        except Exception:                   # noqa: BLE001
-                            pass
+                            if _vjo is None:
+                                raise RuntimeError('output validator unavailable')
+                            _vc = _vjo(_vo, root_dir=directory)
+                        except Exception as _ve:
+                            _vc = {'ok': False, 'path': str(_vo),
+                                   'errors': ['validation failed: %s' % _ve]}
+                        _val_checks.append(_vc)
+                        if not _vc['ok']:
+                            print('[job:%s] invalid output %s: %s'
+                                  % (name, _vo, '; '.join(_vc['errors'])),
+                                  flush=True)
+                            continue
+                        _valid_outs.append(_vo)
+                    _bad_vc = [c for c in _val_checks if not c['ok']]
+                    _reported_outs = list(outs)
                     outs = _valid_outs
                 # R133b: the worker stamps the worst move rate into the
                 # file info (the selection path never measures files -
                 # that full-file scan blocked the LCD for minutes on the
                 # field Pi)
+                _post_errors = []
+                _post_changed = []
                 for _o in (outs or []):
                     try:
-                        if _is_flow_sd(_o):
-                            continue  # immutable verified calibration, no moverate/tag patch
+                        _pre_stat = os.stat(_o)
+                        _pre_key = (_pre_stat.st_dev, _pre_stat.st_ino,
+                                    _pre_stat.st_size, _pre_stat.st_mtime_ns,
+                                    _pre_stat.st_ctime_ns)
+                        if box.get('output_finalized') or _is_flow_sd(_o) or ((name == 'Catalog' or name.startswith('Bricks plate ')) and _is_new_gen_path(os.path.relpath(_o, directory))):
+                            continue  # already finalized before durable publication / sealed catalogue hash
                         if _o and os.path.isfile(_o) \
                                 and str(_o).endswith('.gcode') \
                                 and not str(_o).lower().endswith(('.stl.gcode', '.obj.gcode')):
@@ -30448,14 +35117,109 @@ def watch(directory, interval=5.0, once=False):
                                                % _m2r238s if _m2r238s else ''))
                                     except Exception:             # noqa: BLE001
                                         pass
-                    except Exception:                           # noqa: BLE001
-                        pass
+                        _post_stat = os.stat(_o)
+                        if _pre_key != (_post_stat.st_dev, _post_stat.st_ino,
+                                        _post_stat.st_size, _post_stat.st_mtime_ns,
+                                        _post_stat.st_ctime_ns):
+                            _post_changed.append(_o)
+                    except Exception as _pe:                    # noqa: BLE001
+                        _post_errors.append('%s: %s' % (_o, _pe))
+                if 'err' not in box:
+                    for _changed in _post_changed:
+                        try:
+                            _check = _vjo(_changed, root_dir=directory)
+                        except Exception as _ve:
+                            _check = {'ok': False, 'path': str(_changed),
+                                      'errors': ['final validation failed: %s' % _ve]}
+                        _val_checks.append(_check)
+                        if not _check['ok']:
+                            _bad_vc.append(_check)
+                    if _non_artifact and _durable:
+                        _post_errors.append('durable generator returned non-artifact result')
+                    _failed = bool(_bad_vc or _post_errors or
+                                   (not _reported_outs and not _non_artifact))
+                    if _failed:
+                        _durable_result = 'failed'
+                        _durable_detail = '; '.join(
+                            [', '.join(c['errors']) for c in _bad_vc] + _post_errors
+                        ) or 'job produced no outputs'
+                        print('[job:%s] finalization failed: %s' % (name, _durable_detail), flush=True)
+                        outs = []
+                    else:
+                        _durable_result, _durable_detail = 'completed', ''
+                    if _reg_w is not None and _jid_w:
+                        try:
+                            _reg_w.transition(_jid_w, 'failed' if _failed else 'succeeded',
+                                outputs=_reported_outs, validation=_val_checks,
+                                error=_durable_detail if _failed else None)
+                        except Exception as _re:               # noqa: BLE001
+                            print('[queue] registry completion failed: %r' % _re, flush=True)
+                    if _failed:
+                        try:
+                            _moonraker_gcode(
+                                'RESPOND MSG="[queue] %s failed: %s"\n'
+                                'M117 Generator error\n_SOUND_LIB NAME=r2_error'
+                                % (_queue_error_message(name, 35),
+                                   _queue_error_message(_durable_detail)))
+                        except Exception:                       # noqa: BLE001
+                            pass
+                    else:
+                        if name == 'Catalog':
+                            for _catalog_output in outs:
+                                _catalog_rel = os.path.relpath(_catalog_output, directory).replace(os.sep, '/')
+                                if _is_new_gen_path(_catalog_rel) and _gen_file_safe_path(_catalog_rel):
+                                    try:
+                                        _moonraker_gcode('_SELECT_FILE FILE="%s"' % _catalog_rel, retries=1)
+                                    except Exception as _ce:
+                                        print('[catalog] file-list notification failed: %r' % _ce, flush=True)
+                        for _script, _kwargs in box.get('reports', []):
+                            try:
+                                if not _moonraker_gcode(_script, **_kwargs):
+                                    print('[queue] completion notification not delivered for %s' % name, flush=True)
+                            except Exception as _ne:           # noqa: BLE001
+                                print('[queue] completion notification failed for %s: %r' % (name, _ne), flush=True)
             finally:
-                _JOB_YIELD['on'] = False
-                _JOB_STATE['busy'] = False
-                _JOB_STATE['kill'] = None    # R238: cancel door closed
-                _JOB_STATE['thread'] = None      # R224: zombie net off
-                _JOB_STATE['zombie'] = None
+                if _durable:
+                    try:
+                        _journal=_JOB_STATE['durable_journal']
+                        if _durable_result == 'retry':
+                            # Transfer back to the journal atomically with the
+                            # in-memory ownership change, so CLEAR cannot miss it.
+                            with _JOB_STATE['lock']:
+                                _durable_result, delay = _journal.defer(_durable['id'], _durable_detail)
+                                _JOB_STATE['durable_jobs'].pop(key, None)
+                                _JOB_STATE.setdefault('durable_retry_forget',set()).add(_durable['id'])
+                                _JOB_STATE['durable_retry_waiting']=_journal.retry_waiting()
+                            if _durable_result == 'retry':
+                                _moonraker_gcode('RESPOND MSG="[queue] %s: waiting; automatic retry in %d s"\nM117 Retry scheduled' %
+                                                 (_queue_error_message(name,35),delay),retries=1)
+                        else:
+                            _journal.transition(_durable['id'], 'running', _durable_result, _durable_detail)
+                            if _durable_result in ('failed','cancelled'):_JOB_STATE['catalog_progress_restored']=False
+                        _JOB_STATE['durable_jobs'].pop(key, None)
+                        if _durable_result == 'completed':
+                            if any(str(path).lower().endswith('.gcode') and
+                                   not str(path).lower().endswith(('.stl.gcode','.obj.gcode'))
+                                   for path in outs):
+                                notice='RESPOND MSG="[queue] Generator output ready in file list - select explicitly"\nM117 File ready'
+                            else:
+                                notice='RESPOND MSG="[queue] Preparation complete - no print file ready from this step"\nM117 Preparation done'
+                            _moonraker_gcode(notice, retries=1)
+                        elif _durable_result == 'failed':
+                            _moonraker_gcode('RESPOND MSG="[queue] Generator failed or output invalid - inspect watcher log"\nM117 Generator error', retries=1)
+                    except Exception as exc:
+                        # It may have committed before the exception. Retain
+                        # the exact outcome and retry idempotently, rather than
+                        # leaving a running record until the next reboot.
+                        with _JOB_STATE['lock']:
+                            _JOB_STATE.setdefault('durable_finalization_pending',{})[_durable['id']] = {
+                                'key':key, 'outcome':_durable_result, 'detail':_durable_detail}
+                        print('[queue] finished job will retry saving: %r' % exc, flush=True)
+                        try:
+                            _moonraker_gcode('RESPOND MSG="[queue] Abschluss wird automatisch erneut gespeichert"\nM117 Speichern wartet',retries=1)
+                        except Exception:pass
+                # Keep the queue marked busy through finalization and the
+                # release notification; STOP must not target a future job.
                 _job_led_done()     # R240: job ended
                 # R224 (.136s field log): a fresh generator file must show
                 # up in the LCD SD browser IMMEDIATELY - the tree push used
@@ -30465,6 +35229,9 @@ def watch(directory, interval=5.0, once=False):
                 # low RAM (one batched SAVE_VARIABLE, no print collision -
                 # busy still wins).
                 if outs:
+                    waiting_gen_pushed[0] = None
+                    with _JOB_STATE['lock']:
+                        _JOB_STATE['held_refresh_pending'] = True
                     _JOB_STATE['dirty'] = True
                     # R236 (.136af field log): moonraker's file manager
                     # missed the files the watcher wrote (the web UI
@@ -30502,9 +35269,1790 @@ def watch(directory, interval=5.0, once=False):
                 except Exception:                               # noqa: BLE001
                     pass
                 with _JOB_STATE['lock']:
+                    _JOB_YIELD['on'] = False
+                    _JOB_STATE['busy'] = False
+                    _JOB_STATE['kill'] = None
+                    _JOB_STATE['thread'] = None
+                    _JOB_STATE['zombie'] = None
                     _JOB_STATE['keys'].discard(key)
+                    _JOB_STATE.get('job_ids', {}).pop(key, None)
 
-    def _spawn_job(name, key, fn, outs=None, ram_min=60):
+    def _submit_brick_plates(planned, settings, rows, tick, missing_parts=None, requested_instances=None, ram_mb=256, pending_rows=None, display_progress=True, progress_parent=None, feed_chunk=False, failed_parts=None):
+        """Freeze each planned STL and commit all plate jobs in one transaction."""
+        import json, uuid
+        from r2_queue_intake import snapshot_lock, _copy_snapshot
+        from r2_catalog import atomic
+        journal = _JOB_STATE.get('durable_journal')
+        if journal is None or not _JOB_STATE.get('durable_ready'):
+            raise RuntimeError('persistent queue unavailable; plate plan was not accepted')
+        batch=uuid.uuid4().hex
+        base=os.path.join(directory,'BricksPractical')
+        os.makedirs(base,exist_ok=True)
+        if os.path.islink(base): raise ValueError('unsafe Bricks output folder')
+        folder=os.path.join(base,'Batch-'+batch)
+        os.mkdir(folder,0o755)
+        records=[]; ids=[]; deferred=[]; pending_parts=[]
+        manifest=os.path.join(folder,'manifest.json')
+        try:
+            with snapshot_lock(os.path.dirname(os.path.abspath(directory).rstrip('/'))):
+                for number,plate in enumerate(planned,1):
+                    tick();jid=uuid.uuid4().hex;ids.append(jid)
+                    source=os.path.relpath(plate['source'],directory)
+                    ref,revision,_=_copy_snapshot(directory,source,jid,'source')
+                    payload=dict(source=plate['name']+'.stl',source_copy=ref,revision=revision,
+                                 settings=settings,instances=plate['instances'],plate_name=plate['name'],
+                                 batch=batch,plan_root=os.path.basename(os.path.abspath(directory)),number=number,total=len(planned),ram_min_mb=max(160,min(1000,int(ram_mb))),job_id=jid,progress_parent=progress_parent)
+                    records.append((jid,payload))
+                for row in (pending_rows or []):
+                    tick();jid=uuid.uuid4().hex;ids.append(jid)
+                    pending_parts.append(dict(job_id=jid,part=str(row['id']),color=str(row['color']),quantity=row['quantity'],status='WAITING'))
+                    deferred.append((jid,_catalog_deferred_payload(directory,jid,dict(action='practical',rows=[row],settings=settings,ram_mb=ram_mb,
+                        retry_reason=str(row.get('_retry_reason',''))[:500],
+                        plan_root=os.path.basename(os.path.abspath(directory)),deferred_single=True,progress_parent=dict(folder='BricksPractical',plan=os.path.basename(folder),job_id=jid)))))
+                for issue in (failed_parts or []):
+                    pending_parts.append(dict(issue,job_id=uuid.uuid4().hex,status='FAILED'))
+                # Only a whole explicitly requested all-missing plan gets an
+                # empty manual job. Never create one for deferred single rows,
+                # feed chunks, transient sources or geometry errors.
+                empty_job = bool(missing_parts and not records and not deferred and
+                                 not failed_parts and not progress_parent and not feed_chunk)
+                if empty_job:
+                    from r2_bricks_job import write_empty_gcode
+                    write_empty_gcode(os.path.join(folder,'Bricks-Empty.gcode'), settings)
+                document=dict(schema='r2-practical-plate-batch/1',batch=batch,
+                              status='NO_PARTS' if empty_job else ('PLANNED' if records or deferred else 'NO_PARTS'),
+                              empty_job=empty_job, empty_gcode='Bricks-Empty.gcode' if empty_job else None,
+                              enable_empty_if_all_missing=not progress_parent and not feed_chunk,
+                              autostart=False, settings=settings,rows=rows,
+                              complete_requested_bom=not missing_parts and not pending_parts, missing_parts=missing_parts or [],failed_parts=failed_parts or [],pending_parts=pending_parts,
+                              requested_count_is_mixed_units=any(x.get('quantity_unit')=='sets' for x in (missing_parts or [])),
+                              unknown_inventory_sets=sum(x['quantity'] for x in (missing_parts or []) if x.get('quantity_unit')=='sets'),
+                              requested_instances=requested_instances if requested_instances is not None else sum(r['quantity'] for r in rows),
+                              plates=[dict(number=p['number'],job_id=jid,
+                                           file=p['plate_name']+'.gcode',instances=p['instances'])
+                                      for jid,p in records],
+                              notice='Individual jobs may fail or be cancelled; only existing plate files are ready.')
+                atomic(manifest,(json.dumps(document,ensure_ascii=True,indent=2)+'\n').encode())
+                readme = ['# Bricks Praxis: Einzelplatten', '',
+                          '%d Platten: Jede wird separat erzeugt und kann getrennt fehlschlagen.' % len(records),
+                          'Nur vorhandene G-Code-Dateien sind fertig. Farbe im Dateinamen beachten.',
+                          'Stuetzen und Brim entfernen, insbesondere an Bohrungen und Gelenken.',
+                          'Dekore sind einfarbig; kleine Details und Passungen pruefen.',
+                          'Der Gesamtplan bleibt auch bei abgebrochenen Platten erhalten.']
+                from r2_practical import substitution_notes
+                substitutions=substitution_notes(rows)
+                if substitutions:readme.extend(['', 'Ersatz / alternative Quellen:']+substitutions)
+                waiting=[item for item in pending_parts if item.get('status')=='WAITING']
+                if waiting:
+                    readme.extend(['', 'Wird automatisch nachgeholt:'] + ['- %(quantity)s x %(part)s, Farbe %(color)s' % item for item in waiting])
+                if failed_parts:
+                    readme.extend(['', 'Nicht verarbeitbare Teile:'] + ['- %(quantity)s x %(part)s, Farbe %(color)s: %(reason)s' % item for item in failed_parts])
+                if empty_job:
+                    readme.extend(['', 'Bricks-Empty.gcode: nur Start/Purge/Ende, keine Teile; manuell starten.'])
+                if missing_parts:
+                    readme.extend(['', 'Nicht erzeugte Teile:'] + ['- %(quantity)s x %(part)s, Farbe %(color)s: %(reason)s' % item for item in missing_parts])
+                atomic(os.path.join(folder,'README.md'),('\n'.join(readme)+'\n').encode())
+                notices = ['# Source attribution', '',
+                           'Source models retain their original license and author notices.',
+                           'Slicing, orientation and support generation are modifications.', '']
+                seen = set()
+                for row in rows:
+                    geometry = row.get('geometry', {})
+                    source_info = geometry.get('source', {})
+                    for dep, info in source_info.get('dependencies', {}).items():
+                        url = info.get('url', '')
+                        if url in seen: continue
+                        seen.add(url); notices.extend(['## '+str(dep), url])
+                        notices.extend(str(line) for line in info.get('notices', [])); notices.append('')
+                    if not source_info:
+                        notices.extend(['## '+str(row.get('id','')), str(geometry.get('attribution','')),
+                                        str(geometry.get('license','')), str(geometry.get('url','')), ''])
+                atomic(os.path.join(folder,'ATTRIBUTION.md'),('\n'.join(notices)+'\n').encode())
+                # After COMMIT the normal journal poll exposes every plate in
+                # FIFO. Never remove copies on uncertain commit outcomes.
+                tick()
+                if records or deferred or getattr(_JOB_REPORT_CONTEXT,'durable_id',None):journal.enqueue_plate_batch(records,parent_id=getattr(_JOB_REPORT_CONTEXT,'durable_id',None),deferred=deferred,receipt=manifest,feed_mode=feed_chunk)
+        except BaseException:
+            # Clean rejected copies only after a fresh read proves no record
+            # committed. A commit with an uncertain outcome must be retained.
+            try:
+                from r2_queue_intake import discard_snapshot
+                import shutil
+                with snapshot_lock(os.path.dirname(os.path.abspath(directory).rstrip('/'))):
+                    with journal._connect() as db:
+                        parent=getattr(_JOB_REPORT_CONTEXT,'durable_id',None)
+                        any_committed = bool(parent and db.execute('SELECT 1 FROM plate_batches WHERE parent_id=?',(parent,)).fetchone()) or any(db.execute('SELECT 1 FROM jobs WHERE id=?',(jid,)).fetchone() for jid in ids)
+                    if not any_committed:
+                        for jid in ids: discard_snapshot(os.path.dirname(journal.path), jid)
+                        shutil.rmtree(folder)
+                    elif display_progress:
+                        _remember_catalog_plan(directory,manifest)
+            except Exception as cleanup_error:
+                print('[Bricks] rejected plan cleanup deferred: %r' % cleanup_error, flush=True)
+            raise
+        if display_progress:
+            try:_remember_catalog_plan(directory,manifest)
+            except (OSError,ValueError) as error:print('[Bricks] Fortschritt nicht gemerkt: %r'%error,flush=True)
+        try:
+            notices=['RESPOND MSG="[Bricks] %d Platten gespeichert - %d Positionen fehlen - siehe README"' % (len(records),len(missing_parts or [])),
+                     'M117 Bricks %d fehlen' % len(missing_parts or [])]
+            if empty_job:
+                notices.append('RESPOND MSG="Bricks: Leerdatei mit Start/Purge/Ende bereit, keine Teile, kein Autostart."')
+            for item in (missing_parts or [])[:8]:
+                part=re.sub(r'[^A-Za-z0-9._-]','',str(item['part']))[:24]
+                color=re.sub(r'[^0-9]','',str(item['color']))[:6]
+                notices.append('RESPOND MSG="Fehlt %dx %s Farbe %s"' % (item['quantity'],part,color))
+            if display_progress:
+                notices.append(_catalog_missing_script(missing_parts))
+                notices.append(_catalog_pending_script(pending_parts,os.path.basename(folder),requested_instances if requested_instances is not None else sum(r['quantity'] for r in rows)))
+            if waiting:notices.append('RESPOND MSG="Bricks: %d Positionen werden automatisch nachgeholt"'%len(waiting))
+            if failed_parts:notices.append('RESPOND MSG="Bricks: %d Positionen nicht verarbeitbar - siehe Wart/Fehl"'%len(failed_parts))
+            _moonraker_gcode('\n'.join(notices),retries=1)
+        except Exception as notice_error:
+            print('[Bricks] plate plan saved, notice failed: %r' % notice_error, flush=True)
+        return [manifest]
+
+    def _submit_kit_plates(src, rel, revision, parent, plan, bed, nozzle, private):
+        """Own a copy of the frozen model per kit plate and commit as one batch."""
+        import uuid, shutil
+        from r2_queue_intake import snapshot_lock, _copy_snapshot, discard_snapshot
+        from r2_catalog import atomic
+        journal = _JOB_STATE.get('durable_journal')
+        if journal is None or not _JOB_STATE.get('durable_ready'):
+            raise RuntimeError('persistent queue unavailable; kit plan not accepted')
+        count=plan['plate_count']; ids=[]; records=[]
+        stage=os.path.join(private,'source.gcode')
+        shutil.copyfile(src,stage)
+        if _preview_key('',src)!=revision:
+            raise ValueError('kit source changed during planning')
+        batch=uuid.uuid4().hex
+        manifest=os.path.join(_gensub(directory,'kit'),'KitPlan-'+batch+'.json')
+        try:
+            with snapshot_lock(os.path.dirname(os.path.abspath(directory).rstrip('/'))):
+                for i in range(count):
+                    _job_tick(); jid=uuid.uuid4().hex;ids.append(jid)
+                    ref,rev,_=_copy_snapshot(directory,os.path.relpath(stage,directory),jid,'source')
+                    child=dict(parent,source=rel,source_copy=ref,revision=rev,
+                               plate_index=i,plate_total=count,plan_bed=list(bed),plan_nozzle=nozzle)
+                    records.append((jid,child))
+                atomic(manifest,(json.dumps({'schema':'r2-kit-plate-batch/1','batch':batch,
+                    'parts':plan['parts'],'plates':[{'number':i+1,'job_id':jid,'parts':plan['parts_per_plate'][i]}
+                                                    for i,(jid,_) in enumerate(records)]},indent=2)+'\n').encode())
+                _job_tick(); journal.enqueue_plate_batch(records,kind='brickkit',parent_id=getattr(_JOB_REPORT_CONTEXT,'durable_id',None))
+        except BaseException:
+            try:
+                with snapshot_lock(os.path.dirname(os.path.abspath(directory).rstrip('/'))):
+                    with journal._connect() as db:
+                        committed=any(db.execute('SELECT 1 FROM jobs WHERE id=?',(jid,)).fetchone() for jid in ids)
+                    if not committed:
+                        for jid in ids:discard_snapshot(os.path.dirname(journal.path),jid)
+                        if os.path.exists(manifest):os.unlink(manifest)
+            except Exception as exc:print('[kit] cleanup deferred: %r' % exc,flush=True)
+            raise
+        _job_report('RESPOND MSG="Brick kit: %d Platten einzeln gespeichert"' % count)
+        return [manifest]
+
+    def _submit_frame_plates(parent, plan, bed, nozzle, kind='frame'):
+        import uuid
+        from r2_catalog import atomic
+        journal=_JOB_STATE.get('durable_journal')
+        if journal is None or not _JOB_STATE.get('durable_ready'):
+            raise RuntimeError('persistent queue unavailable; frame plan not accepted')
+        batch=uuid.uuid4().hex; count=plan['plate_count']; records=[]
+        for i in range(count):
+            _job_tick();jid=uuid.uuid4().hex
+            child=dict(parent,plate_index=i,plate_total=count,plan_bed=list(bed),plan_nozzle=nozzle)
+            records.append((jid,child))
+        manifest=os.path.join(_gensub(directory,'mold' if kind=='moldblank' else 'frames'),kind.title()+'Plan-'+batch+'.json')
+        atomic(manifest,(json.dumps({'schema':'r2-frame-plate-batch/1','batch':batch,
+               'plates':[{'number':i+1,'job_id':jid} for i,(jid,_) in enumerate(records)]},indent=2)+'\n').encode())
+        try:
+            _job_tick();journal.enqueue_plate_batch(records,kind=kind,parent_id=getattr(_JOB_REPORT_CONTEXT,'durable_id',None))
+        except BaseException:
+            try:
+                with journal._connect() as db:
+                    committed=any(db.execute('SELECT 1 FROM jobs WHERE id=?',(jid,)).fetchone() for jid,_ in records)
+                if not committed:os.unlink(manifest)
+            except Exception as exc:print('[frame] cleanup deferred: %r' % exc,flush=True)
+            raise
+        _job_report('RESPOND MSG="%s: %d Platten einzeln gespeichert"' % (kind.title(),count))
+        return [manifest]
+
+    def _submit_stencil_plates(src, rel, revision, parent, plan, private, output_dir, kind='stencil'):
+        """Copy the accepted image independently for every planned tone plate."""
+        import uuid, shutil
+        from r2_queue_intake import snapshot_lock, _copy_snapshot, discard_snapshot
+        from r2_catalog import atomic
+        journal=_JOB_STATE.get('durable_journal')
+        if journal is None or not _JOB_STATE.get('durable_ready'):
+            raise RuntimeError('persistent queue unavailable; stencil plan not accepted')
+        count=plan['plate_count']; ids=[]; records=[]
+        stage=os.path.join(private, os.path.basename(rel))
+        shutil.copyfile(src,stage)
+        if _preview_key('',src)!=revision:raise ValueError('stencil image changed during planning')
+        batch=uuid.uuid4().hex
+        manifest=os.path.join(output_dir,kind.title()+'Plan-'+batch+'.json')
+        try:
+            with snapshot_lock(os.path.dirname(os.path.abspath(directory).rstrip('/'))):
+                for i in range(count):
+                    _job_tick();jid=uuid.uuid4().hex;ids.append(jid)
+                    ref,rev,_=_copy_snapshot(directory,os.path.relpath(stage,directory),jid,'source')
+                    args=dict(parent['args'])
+                    if kind in ('stencil','litho'):args['source_revision']=rev[2:]
+                    if kind=='litho':args['handle']=0 if i==0 else 3
+                    child=dict(parent,source=rel,source_copy=ref,revision=rev,args=args,
+                               plate_index=i,plate_total=count)
+                    records.append((jid,child))
+                atomic(manifest,(json.dumps({'schema':'r2-stencil-plate-batch/1','batch':batch,
+                    'plates':[{'number':i+1,'job_id':jid} for i,(jid,_) in enumerate(records)]},indent=2)+'\n').encode())
+                _job_tick();journal.enqueue_plate_batch(records,kind=kind,parent_id=getattr(_JOB_REPORT_CONTEXT,'durable_id',None))
+        except BaseException:
+            try:
+                with snapshot_lock(os.path.dirname(os.path.abspath(directory).rstrip('/'))):
+                    with journal._connect() as db:
+                        committed=any(db.execute('SELECT 1 FROM jobs WHERE id=?',(jid,)).fetchone() for jid in ids)
+                    if not committed:
+                        for jid in ids:discard_snapshot(os.path.dirname(journal.path),jid)
+                        if os.path.exists(manifest):os.unlink(manifest)
+            except Exception as exc:print('[stencil] cleanup deferred: %r' % exc,flush=True)
+            raise
+        _job_report('RESPOND MSG="%s: %d Platten einzeln gespeichert"' % (kind.title(),count))
+        return [manifest]
+
+    def _submit_label_plates(parent, plan, args):
+        import uuid
+        from r2_catalog import atomic
+        journal=_JOB_STATE.get('durable_journal')
+        if journal is None or not _JOB_STATE.get('durable_ready'):
+            raise RuntimeError('persistent queue unavailable; label plan not accepted')
+        batch=uuid.uuid4().hex;records=[];total=len(plan['batches'])
+        for i,item in enumerate(plan['batches']):
+            _job_tick();jid=uuid.uuid4().hex;local=dict(args)
+            local.pop('out_dir',None)
+            if item['handle_only']:local['handle']=3
+            elif local.get('stamp') and int(local.get('handle',0))==2:local['handle']=0
+            child=dict(parent,texts=item['texts'],job_cfgs=item['job_cfgs'],label_args=local,
+                       plate_index=i,plate_total=total,handle_only=item['handle_only'])
+            records.append((jid,child))
+        output_dir=_gensub(directory,'labels')
+        manifest=os.path.join(output_dir,'LabelPlan-'+batch+'.json')
+        atomic(manifest,(json.dumps({'schema':'r2-label-plate-batch/1','batch':batch,
+            'plates':[{'number':i+1,'job_id':jid,'handle_only':records[i][1]['handle_only']}
+                      for i,(jid,_) in enumerate(records)]},indent=2)+'\n').encode())
+        try:
+            _job_tick();journal.enqueue_plate_batch(records,kind='labels',parent_id=getattr(_JOB_REPORT_CONTEXT,'durable_id',None))
+        except BaseException:
+            try:
+                with journal._connect() as db:
+                    committed=any(db.execute('SELECT 1 FROM jobs WHERE id=?',(jid,)).fetchone() for jid,_ in records)
+                if not committed:os.unlink(manifest)
+            except Exception as exc:print('[labels] cleanup deferred: %r' % exc,flush=True)
+            raise
+        _job_report('RESPOND MSG="Labels: %d Platten einzeln gespeichert"' % total)
+        return [manifest]
+
+    def _submit_strict_plates(files, tick):
+        """Queue separately publishable, byte-sealed strict outputs and receipts.
+
+        Strict geometry inspection and path generation happen before this
+        callback, in private storage. No remote fetch is needed after commit.
+        """
+        import uuid, shutil, hashlib
+        from r2_queue_intake import snapshot_lock, _copy_snapshot, discard_snapshot
+        from r2_catalog import atomic
+        journal=_JOB_STATE.get('durable_journal')
+        if journal is None or not _JOB_STATE.get('durable_ready'):
+            raise RuntimeError('persistent queue unavailable; strict plan not accepted')
+        if len(files)<2:raise ValueError('strict planner produced no plates')
+        source_manifest=os.path.abspath(files[-1]);stage_dir=os.path.dirname(source_manifest)
+        with open(source_manifest,encoding='utf8') as stream:
+            manifest_data=json.load(stream)
+        plates=manifest_data.get('plates')
+        if not isinstance(plates,list) or len(plates)!=len(files)-1:raise ValueError('strict plate manifest mismatch')
+        base=os.path.join(directory,'Bricks');os.makedirs(base,exist_ok=True)
+        if os.path.islink(base):raise ValueError('unsafe Bricks output folder')
+        batch=str(int(uuid.uuid4().hex,16));folder=os.path.join(base,'OriginalGcode-V'+batch)
+        os.mkdir(folder,0o755);records=[];ids=[]
+        try:
+            with snapshot_lock(os.path.dirname(os.path.abspath(directory).rstrip('/'))):
+                for number,(record,source) in enumerate(zip(plates,files[:-1]),1):
+                    tick();name=os.path.basename(source)
+                    if os.path.dirname(os.path.abspath(source))!=stage_dir or record.get('file')!=name:
+                        raise ValueError('strict plate path mismatch')
+                    if not re.fullmatch(r'V[0-9]+_Bricks_C[0-9]+_P[0-9]+\.gcode',name):raise ValueError('strict plate name invalid')
+                    h=hashlib.sha256()
+                    with open(source,'rb') as stream:
+                        for block in iter(lambda:stream.read(1024*1024),b''):
+                            tick();h.update(block)
+                    if h.hexdigest()!=record.get('gcode_sha256'):raise ValueError('strict plate checksum mismatch')
+                    jid=uuid.uuid4().hex;ids.append(jid)
+                    ref,revision,_=_copy_snapshot(directory,os.path.relpath(source,directory),jid,'source')
+                    records.append((jid,{'source':name,'source_copy':ref,'revision':revision,
+                                  'folder':os.path.basename(folder),'plate_name':name,'sha256':h.hexdigest(),
+                                  'number':number,'total':len(plates)}))
+                for doc in ('manifest.json','BOM.csv','DRUCKPLAN.md'):
+                    path=os.path.join(stage_dir,doc)
+                    if os.path.islink(path) or not os.path.isfile(path):raise ValueError('strict receipt missing')
+                    with open(path,'rb') as stream:atomic(os.path.join(folder,doc),stream.read())
+                tick();journal.enqueue_plate_batch(records,kind='strictplate',parent_id=getattr(_JOB_REPORT_CONTEXT,'durable_id',None))
+        except BaseException:
+            try:
+                with snapshot_lock(os.path.dirname(os.path.abspath(directory).rstrip('/'))):
+                    with journal._connect() as db:
+                        committed=any(db.execute('SELECT 1 FROM jobs WHERE id=?',(jid,)).fetchone() for jid in ids)
+                    if not committed:
+                        for jid in ids:discard_snapshot(os.path.dirname(journal.path),jid)
+                        shutil.rmtree(folder)
+            except Exception as exc:print('[strict] cleanup deferred: %r' % exc,flush=True)
+            raise
+        _job_report('RESPOND MSG="Bricks Streng: %d fertige Platten einzeln gespeichert"' % len(records))
+        return [os.path.join(folder,'manifest.json')]
+
+    def _submit_large_strict_plan(rows, settings, tick, mode='strict', ram_mb=256, origin=None):
+        """Store a large list once, then feed small per-part plate batches."""
+        import uuid, hashlib, shutil
+        from r2_catalog import atomic
+        journal=_JOB_STATE.get('durable_journal')
+        if journal is None or not _JOB_STATE.get('durable_ready'):raise RuntimeError('persistent queue unavailable')
+        total=sum(int(row['quantity']) for row in rows)
+        if not rows or total<1 or total>100000:raise ValueError('invalid large strict basket')
+        if mode not in ('strict','practical'):raise ValueError('invalid catalog feed mode')
+        if mode=='practical':
+            root=os.path.join(directory,'BricksPractical');os.makedirs(root,exist_ok=True)
+            prefix='Batch-';feed_kind='bricksplate';feed_action='practicalfeed'
+        else:
+            root=_gensub(directory,'bricks');prefix='Teileplan-';feed_kind='strictsource';feed_action='strictfeed'
+        if os.path.islink(root) or not os.path.isdir(root):raise ValueError('unsafe catalog feed folder')
+        folder=os.path.join(root,prefix+uuid.uuid4().hex)
+        os.mkdir(folder,0o755);items=[];pending=[]
+        try:
+            for position,row in enumerate(rows,1):
+                quantity=row['quantity']
+                if type(quantity) is not int or quantity<1:raise ValueError('invalid part quantity')
+                for offset in range(0,quantity,128):
+                    tick();part=dict(row);part['quantity']=min(128,quantity-offset);jid=uuid.uuid4().hex
+                    items.append(dict(job_id=jid,row_index=position-1,quantity=part['quantity']))
+                    entry=dict(job_id=jid,feed_index=len(items)-1,position=position,part=str(row['id']),
+                               color=str(row['color']),quantity=part['quantity'],status='WAITING')
+                    if row.get('data',{}).get('inventory_unavailable') is True:
+                        entry.update(quantity_unit='sets',set_num=row['data']['source_set'])
+                    pending.append(entry)
+            feed=json.dumps(dict(schema='r2-strict-feed/1',items=items,rows=rows,settings=settings),ensure_ascii=True,sort_keys=True,allow_nan=False,separators=(',',':')).encode()
+            # The input can itself be 16 MiB; row indices and stable job IDs
+            # add overhead. Keep a separate bounded budget for the feed.
+            if len(feed)>48*1024*1024:raise ValueError('large catalog plan exceeds source budget')
+            sha=hashlib.sha256(feed).hexdigest();atomic(os.path.join(folder,'.feed.json'),feed)
+            document=dict(schema='r2-strict-source-plates/1',status='PLANNED',complete_requested_bom=False,
+                          settings=settings,enable_empty_if_all_missing=True,empty_job=False,autostart=False,
+                          requested_count_is_mixed_units=any(x.get('quantity_unit')=='sets' for x in pending),
+                          unknown_inventory_sets=sum(x['quantity'] for x in pending if x.get('quantity_unit')=='sets'),
+                          requested_instances=total,available=[],missing_parts=[],pending_parts=pending,plates=[],
+                          notice='Einzelplatten werden schrittweise automatisch eingeplant.')
+            if origin is not None:document['origin']=origin
+            manifest=os.path.join(folder,'manifest.json')
+            atomic(manifest,(json.dumps(document,ensure_ascii=True,indent=2)+'\n').encode())
+            atomic(os.path.join(folder,'README.md'),('Bricks: %d Teile. Platten werden schrittweise automatisch eingeplant.\n'%total).encode())
+            feeder=uuid.uuid4().hex
+            request=dict(action=feed_action,plan=os.path.basename(folder),plan_root=os.path.basename(os.path.abspath(directory)),cursor=0,feed_sha256=sha,ram_mb=max(160,min(1000,int(ram_mb))),remaining_parts=total)
+            tick();journal.enqueue_plate_batch([],kind=feed_kind,parent_id=getattr(_JOB_REPORT_CONTEXT,'durable_id',None),
+                    deferred=[(feeder,request)],receipt=manifest,feed_mode=True)
+        except BaseException:
+            try:
+                with journal._connect() as db:committed=bool(locals().get('feeder') and db.execute('SELECT 1 FROM jobs WHERE id=?',(feeder,)).fetchone())
+                if not committed:shutil.rmtree(folder)
+            except Exception as exc:print('[strict] large plan cleanup deferred: %r'%exc,flush=True)
+            raise
+        try:_remember_catalog_plan(directory,manifest)
+        except (OSError,ValueError) as exc:print('[Bricks] Fortschritt nicht gemerkt: %r'%exc,flush=True)
+        _job_report('RESPOND MSG="Bricks: %d Teile werden schrittweise als Plattenjobs eingeplant"\n%s'%(total,_catalog_pending_script(pending,os.path.basename(folder),total)))
+        return [manifest]
+
+    def _feed_large_strict(payload,tick):
+        """Atomically publish one immutable part chunk and the next feeder."""
+        import uuid,hashlib
+        plan=payload.get('plan');cursor=payload.get('cursor');expected=payload.get('feed_sha256')
+        mode=payload.get('action','strictfeed')
+        if mode not in ('strictfeed','practicalfeed'):raise ValueError('invalid catalog feeder mode')
+        practical=(mode=='practicalfeed')
+        if (not re.fullmatch(r'Batch-[0-9a-f]{32}' if practical else r'Teileplan-[0-9a-f]{32}',str(plan)) or type(cursor) is not int or cursor<0 or
+                not re.fullmatch(r'[0-9a-f]{64}',str(expected))):raise ValueError('invalid large catalog feeder')
+        folder_name='BricksPractical' if practical else 'Bricks'
+        base=os.path.join(directory,folder_name);folder=os.path.join(base,plan)
+        if any(os.path.islink(p) or not os.path.isdir(p) for p in (base,folder)):raise ValueError('unsafe strict feeder plan')
+        feedfile=os.path.join(folder,'.feed.json')
+        if os.path.islink(feedfile):raise ValueError('unsafe strict feeder source')
+        with open(feedfile,'rb') as stream:raw=stream.read(48*1024*1024+1)
+        if len(raw)>48*1024*1024 or hashlib.sha256(raw).hexdigest()!=expected:raise ValueError('strict feeder source changed')
+        doc=json.loads(raw);items=doc['items'];settings=doc['settings']
+        if doc.get('schema')!='r2-strict-feed/1' or not isinstance(items,list) or cursor>=len(items):raise ValueError('invalid strict feeder cursor')
+        source_rows=doc.get('rows')
+        if not isinstance(source_rows,list):raise ValueError('invalid catalog feeder rows')
+        rootname=os.path.basename(os.path.abspath(directory))
+        ram_mb=max(160,min(1000,int(payload.get('ram_mb',256))))
+        # One transaction imports a small page, not just one position.  This
+        # avoids rereading a multi-megabyte frozen basket for every position,
+        # while keeping each source preparation and each plate independent.
+        from r2_queue_intake import snapshot_lock, discard_snapshot
+        data_dir=os.path.dirname(os.path.abspath(directory).rstrip('/'))
+        requests=[];snapshot_ids=[]
+        with snapshot_lock(data_dir):
+            try:
+                end=min(len(items),cursor+16);requests=[]
+                for item in items[cursor:end]:
+                    tick();jid=item['job_id'];index=item['row_index'];quantity=item['quantity']
+                    if (not re.fullmatch(r'[0-9a-f]{32}',str(jid)) or
+                            type(index) is not int or not 0<=index<len(source_rows) or
+                            type(quantity) is not int or not 1<=quantity<=128):
+                        raise ValueError('invalid catalog feeder item')
+                    row=dict(source_rows[index]);row['quantity']=quantity
+                    child=dict(action='practical' if practical else 'gcode',rows=[row],settings=settings,deferred_single=True,feed_chunk=True,plan_root=rootname,ram_mb=ram_mb,
+                               progress_parent=dict(folder=folder_name,plan=plan,job_id=jid))
+                    snapshot_ids.append(jid)
+                    requests.append((jid,_catalog_deferred_payload(directory,jid,child)))
+                if end<len(items):
+                    remaining=payload.get('remaining_parts')
+                    consumed=sum(x['quantity'] for x in items[cursor:end])
+                    if type(remaining) is not int or not consumed<=remaining<=100000:
+                        # Compatibility with feeders saved before the counter existed.
+                        remaining=sum(int(x['quantity']) for x in items[cursor:])
+                    requests.append((uuid.uuid4().hex,dict(action=mode,plan=plan,plan_root=rootname,cursor=end,feed_sha256=expected,ram_mb=ram_mb,
+                        remaining_parts=remaining-consumed)))
+                tick();_JOB_STATE['durable_journal'].enqueue_plate_batch([],kind='bricksplate' if practical else 'strictsource',
+                      parent_id=getattr(_JOB_REPORT_CONTEXT,'durable_id',None),deferred=requests,
+                      receipt=os.path.join(folder,'manifest.json'),feed_mode=True)
+            except BaseException:
+                # Never erase a child after an uncertain database commit.
+                try:
+                    journal=_JOB_STATE['durable_journal']
+                    with journal._connect() as db:
+                        for jid in snapshot_ids:
+                            if not db.execute('SELECT 1 FROM jobs WHERE id=?',(jid,)).fetchone():
+                                discard_snapshot(data_dir,jid)
+                except Exception as exc:
+                    print('[catalog] feeder snapshot cleanup deferred: %r'%exc,flush=True)
+                raise
+        if end==len(items):
+            try:os.unlink(feedfile)
+            except OSError as exc:print('[strict] feeder cleanup deferred: %r'%exc,flush=True)
+        return [os.path.join(folder,'manifest.json')]
+
+    def _submit_strict_source_plates(http, rows, settings, tick, defer_remote=True, progress_parent=None, feed_chunk=False):
+        """Freeze original inputs, then queue independently generated plates."""
+        import uuid, tempfile, shutil
+        from r2_catalog import CatalogError, CatalogSourceMissing, CatalogMappingUnavailable, CatalogInventoryUnavailable, atomic
+        from r2_queue_intake import snapshot_lock, _copy_snapshot, discard_snapshot
+        from r2_frozen_catalog import capture_part
+        journal=_JOB_STATE.get('durable_journal')
+        if journal is None or not _JOB_STATE.get('durable_ready'):
+            raise RuntimeError('persistent queue unavailable')
+        root=_gensub(directory,'bricks')
+        folder=os.path.join(root,'Teileplan-'+uuid.uuid4().hex)
+        os.mkdir(folder,0o755)
+        records=[];ids=[];missing=[];available=[];deferred=[];pending_parts=[]
+        try:
+            with tempfile.TemporaryDirectory(prefix='.r2sources-',dir=root) as work:
+                with snapshot_lock(os.path.dirname(os.path.abspath(directory).rstrip('/'))):
+                    for position,row in enumerate(rows,1):
+                        tick()
+                        try:
+                            raw=capture_part(http,row,settings,tick)
+                        except (CatalogError,OSError,KeyError,TypeError,ValueError) as exc:
+                            from r2_retry_policy import is_transient, is_remote_unavailable
+                            if is_remote_unavailable(exc) and defer_remote:
+                                jid=uuid.uuid4().hex;ids.append(jid)
+                                pending_parts.append(dict(job_id=jid,position=position,part=str(row['id']),
+                                                          color=str(row['color']),quantity=row['quantity'],status='WAITING'))
+                                deferred.append((jid,_catalog_deferred_payload(directory,jid,dict(action='gcode',rows=[row],settings=settings,
+                                    retry_reason=str(exc)[:500],plan_root=os.path.basename(os.path.abspath(directory)),deferred_single=True,progress_parent=dict(folder='Bricks',plan=os.path.basename(folder),job_id=jid)))))
+                                continue
+                            if is_transient(exc): raise
+                            issue=dict(position=position,part=str(row['id']),color=str(row['color']),quantity=row['quantity'],reason=str(exc)[:500])
+                            if isinstance(exc,(CatalogSourceMissing,CatalogMappingUnavailable,CatalogInventoryUnavailable)):
+                                issue['source_status'] = ('inventory-unknown' if isinstance(exc,CatalogInventoryUnavailable) else
+                                                          'mapping-unverified' if isinstance(exc,CatalogMappingUnavailable) else 'source-missing')
+                                if isinstance(exc,CatalogInventoryUnavailable):
+                                    issue['quantity_unit']='sets';issue['set_num']=row['data']['source_set']
+                                missing.append(issue)
+                            else:
+                                pending_parts.append(dict(issue,job_id=uuid.uuid4().hex,status='FAILED'))
+                            continue
+                        source=os.path.join(work,'original-%04d.json'%position)
+                        atomic(source,raw)
+                        available.append(dict(position=position,part=str(row['id']),color=str(row['color']),quantity=row['quantity']))
+                        for copy_number in range(1,row['quantity']+1):
+                            tick();jid=uuid.uuid4().hex;ids.append(jid)
+                            ref,revision,_=_copy_snapshot(directory,os.path.relpath(source,directory),jid,'source')
+                            part=dict(row);part['quantity']=1
+                            records.append((jid,dict(source='original.json',source_copy=ref,revision=revision,
+                                row=part,settings=settings,number=len(records)+1,copy=copy_number,
+                                plan=os.path.basename(folder),plan_root=os.path.basename(os.path.abspath(directory)),job_id=jid,progress_parent=progress_parent,owned_output=True)))
+                    for _,payload in records:payload['total']=len(records)
+                    empty_job = bool(missing and not records and not deferred and not pending_parts
+                                     and not progress_parent and not feed_chunk)
+                    if empty_job:
+                        from r2_bricks_job import write_empty_gcode
+                        write_empty_gcode(os.path.join(folder,'Bricks-Empty.gcode'), settings)
+                    manifest=dict(schema='r2-strict-source-plates/1',status='PLANNED' if records or deferred else 'NO_PARTS',
+                        empty_job=empty_job, empty_gcode='Bricks-Empty.gcode' if empty_job else None,
+                        enable_empty_if_all_missing=not progress_parent and not feed_chunk,
+                        settings=settings,autostart=False, complete_requested_bom=not missing and not pending_parts,requested_instances=sum(row['quantity'] for row in rows),
+                        requested_count_is_mixed_units=any(x.get('quantity_unit')=='sets' for x in missing),
+                        unknown_inventory_sets=sum(x['quantity'] for x in missing if x.get('quantity_unit')=='sets'),
+                        available=available,missing_parts=missing,pending_parts=pending_parts,
+                        plates=[dict(job_id=jid,number=p['number'],part=p['row']['id'],color=p['row']['color'],copy=p['copy']) for jid,p in records],
+                        notice='Jede Platte wird unabhaengig erzeugt. Nur vorhandene G-Code-Dateien sind fertig.')
+                    atomic(os.path.join(folder,'manifest.json'),(json.dumps(manifest,ensure_ascii=True,indent=2)+'\n').encode())
+                    lines=['# Bricks: einzelne Platten','','%d Plattenjobs gespeichert.'%len(records),
+                           'Jede Platte wird einzeln erzeugt und kann einzeln abgebrochen werden.',
+                           'Die Originalquellen und Einstellungen sind fuer jeden Job kopiert.']
+                    waiting=[item for item in pending_parts if item['status']=='WAITING']
+                    failed=[item for item in pending_parts if item['status']=='FAILED']
+                    if waiting:lines+=['','## Wird automatisch nachgeholt']+['- %(quantity)s x %(part)s, Farbe %(color)s'%item for item in waiting]
+                    if failed:lines+=['','## Nicht verarbeitbare Teile']+['- %(quantity)s x %(part)s, Farbe %(color)s: %(reason)s'%item for item in failed]
+                    if empty_job:lines+=['','Bricks-Empty.gcode: nur Start/Purge/Ende, keine Teile; manuell starten.']
+                    if missing:lines+=['','## Fehlende Teile']+['- %(quantity)s x %(part)s, Farbe %(color)s: %(reason)s'%item for item in missing]
+                    atomic(os.path.join(folder,'README.md'),('\n'.join(lines)+'\n').encode())
+                    tick()
+                    if records or deferred or getattr(_JOB_REPORT_CONTEXT,'durable_id',None):journal.enqueue_plate_batch(records,kind='strictsource',parent_id=getattr(_JOB_REPORT_CONTEXT,'durable_id',None),deferred=deferred,receipt=os.path.join(folder,'manifest.json'),feed_mode=feed_chunk)
+        except BaseException:
+            try:
+                with snapshot_lock(os.path.dirname(os.path.abspath(directory).rstrip('/'))):
+                    with journal._connect() as db:
+                        parent=getattr(_JOB_REPORT_CONTEXT,'durable_id',None)
+                        committed=bool(parent and db.execute('SELECT 1 FROM plate_batches WHERE parent_id=?',(parent,)).fetchone()) or any(db.execute('SELECT 1 FROM jobs WHERE id=?',(jid,)).fetchone() for jid in ids)
+                    if not committed:
+                        for jid in ids:discard_snapshot(os.path.dirname(journal.path),jid)
+                        shutil.rmtree(folder)
+                    elif defer_remote:
+                        _remember_catalog_plan(directory,os.path.join(folder,'manifest.json'))
+            except Exception as exc:print('[strict] snapshot cleanup deferred: %r'%exc,flush=True)
+            raise
+        if defer_remote:
+            try:_remember_catalog_plan(directory,os.path.join(folder,'manifest.json'))
+            except (OSError,ValueError) as error:print('[Bricks] Fortschritt nicht gemerkt: %r'%error,flush=True)
+        _job_report('RESPOND MSG="Bricks: %d Platten geplant, %d Positionen werden nachgeholt, %d fehlen"\nM117 %d Platten %d warten\n%s%s'%(len(records),len(waiting),len(missing),len(records),len(waiting),_catalog_missing_script(missing) if defer_remote else '',_catalog_pending_script(pending_parts,os.path.basename(folder),sum(row['quantity'] for row in rows)) if defer_remote else ''))
+        if empty_job:
+            _job_report('RESPOND MSG="Bricks: Leerdatei mit Start/Purge/Ende bereit, keine Teile, kein Autostart."')
+        return [os.path.join(folder,'manifest.json')]
+
+    def _durable_job(kind, payload):
+        # Journal records are data, not executable Python. Constrain the source
+        # again after reboot and refuse ordinary file replacement/edits.
+        no_source = kind in ('bridge', 'resonance', 'plotcal', 'statusplot', 'giftbox', 'shape', 'seal', 'ties', 'angles', 'moldblank', 'frame', 'framelist', 'bricks', 'figures', 'labels', 'botanicals', 'catalogplan') or (kind == 'stringart' and payload.get('args', {}).get('pattern') == 'SPIRAL')
+        revision = tuple(payload.get('revision') or ())
+        def run():
+            # Final publication receipts belong to the durable id, not the
+            # transient worker thread. Finish them before running a generator
+            # again after power loss.
+            receipt_kinds=('filefix','labels','shape','seal','ties','angles','moldblank','frame','framelist',
+                           'bricks','figures','brickkit','giftbox','stringart','plot','statusplot','plotcal','resonance','bridge','litho',
+                           'colorpic','stencil','toolchain','mold','range','scale','twist','mirror',
+                           'cake','texture','optimized','obj')
+            job_id=getattr(_JOB_REPORT_CONTEXT,'durable_id',None)
+            output_job=job_id if kind in receipt_kinds or (kind=='catalogplan' and payload.get('action')=='empty') else None
+            tree_kind=('blocks' if kind=='blocks' else 'botanicals' if kind=='botanicals' and payload.get('values',{}).get('botanical_export_mode')!='PARTS' else None)
+            tree_job=job_id if tree_kind else None
+            def _register_optimized_profile(output):
+                tuned=_opt_snap_from_file(output)
+                if tuned:
+                    try:
+                        rv_now=_read_vars(VAR_PATH) or {}
+                        profiles=dict(rv_now.get('file_profiles') or {})
+                        epoch=int(rv_now.get('fp_epoch') or 0)+1
+                        profiles[os.path.relpath(output,directory)]={'pre':tuned,'pre_ep':epoch}
+                        _job_report('SAVE_VARIABLE VARIABLE=fp_epoch VALUE=%d\nSAVE_VARIABLE VARIABLE=file_profiles VALUE=%s'%(epoch,repr(profiles)))
+                    except Exception as exc:
+                        print('[opt] pre-profile registration failed: %r'%exc,flush=True)
+            if output_job or tree_job:
+                if tree_job:
+                    from r2_durable_tree import recover as recover_tree
+                    resumed=recover_tree(directory,tree_job,tree_kind,tick=_job_tick)
+                else:
+                    from r2_durable_output import recover as recover_output
+                    resumed=recover_output(directory,output_job,tick=_job_tick)
+                if resumed is not None:
+                    from r2_preview_data import is_preview
+                    resumed = [path for path in resumed if not is_preview(path)]
+                    if kind=='optimized':
+                        _register_optimized_profile(resumed[0])
+                    if kind=='resonance':
+                        _resonance_apply_report(resumed[0],payload['axis'])
+                    for output in resumed[-12:]:
+                        candidate=os.path.relpath(output,directory)
+                        if (candidate.lower().endswith('.gcode') and
+                                not candidate.lower().endswith(('.stl.gcode','.obj.gcode')) and _gen_file_safe_path(candidate)
+                                and not candidate.startswith('/') and all(p not in ('','.','..') for p in candidate.split('/'))):
+                            _job_report('_SELECT_FILE FILE="%s"'%candidate)
+                    _job_report('RESPOND MSG="[queue] Fertige Ausgabe nach Neustart wiedergefunden"')
+                    _JOB_REPORT_CONTEXT.output_finalized=True
+                    return resumed
+            # A practical plate has its own sealed publication receipt, too.
+            # It still runs the progress/report path below after recovery.
+            plate_recovered = None
+            if kind == 'bricksplate' and job_id:
+                from r2_durable_output import recover as recover_plate_output
+                plate_recovered = recover_plate_output(directory, job_id, tick=_job_tick)
+                if plate_recovered is not None:
+                    from r2_preview_data import is_preview
+                    plate_recovered=[p for p in plate_recovered if not is_preview(p)]
+            elif kind == 'strictsource' and payload.get('owned_output'):
+                from r2_strict_plate_recovery import recover as recover_strict_plate
+                if job_id and payload.get('job_id') != job_id:
+                    raise ValueError('strict plate job id mismatch')
+                plate_recovered = recover_strict_plate(directory, payload, tick=_job_tick)
+            elif kind == 'strictplate':
+                # Older precomputed plates have no spool receipt; their frozen
+                # SHA-256 and exact destination are their independent proof.
+                import hashlib
+                from r2_job_service import validate_job_output
+                folder, name = payload.get('folder'), payload.get('plate_name')
+                if (not isinstance(folder, str) or not re.fullmatch(r'OriginalGcode-V[0-9]+', folder) or
+                    not isinstance(name, str) or not re.fullmatch(r'V[0-9]+_Bricks_C[0-9]+_P[0-9]+\.gcode', name)):
+                    raise ValueError('invalid strict plate destination')
+                parent = os.path.join(directory, 'Bricks')
+                output_dir = os.path.join(parent, folder)
+                if os.path.islink(parent) or os.path.islink(output_dir) or not os.path.isdir(output_dir):
+                    raise ValueError('strict plate folder missing')
+                target = os.path.join(output_dir, name)
+                if os.path.lexists(target):
+                    if os.path.islink(target) or not os.path.isfile(target):
+                        raise ValueError('unsafe existing strict plate')
+                    digest = hashlib.sha256()
+                    with open(target, 'rb') as existing:
+                        for chunk in iter(lambda: existing.read(1024*1024), b''):
+                            _job_tick(); digest.update(chunk)
+                    if digest.hexdigest() != payload.get('sha256') or not validate_job_output(target,root_dir=directory)['ok']:
+                        raise ValueError('existing strict plate differs from saved job')
+                    plate_recovered = [target]
+            if plate_recovered is not None:
+                rel, src = '', None
+            elif no_source:
+                if payload.get('source') or revision:
+                    raise ValueError('unexpected source for source-free generator')
+                rel, src = '', None
+            else:
+                if payload.get('source_copy'):
+                    from r2_queue_intake import resolve_snapshot
+                    rel = str(payload.get('source', ''))
+                    if (not rel or rel.startswith('/') or any(p in ('', '.', '..') for p in rel.split('/'))
+                            or any(ord(c) < 32 or c in '\\";' for c in rel)):
+                        raise ValueError('invalid queued source name')
+                    src = resolve_snapshot(directory, payload['source_copy'])
+                else:
+                    rel, src = _file_fix_target(directory, payload.get('source', ''))
+            if not no_source and plate_recovered is None and (not revision or _preview_key('',src)!=revision):
+                raise ValueError('Queued source changed or disappeared; submit again')
+            if kind=='texture' and payload.get('map_revision'):
+                map_path=payload.get('args',{}).get('map_file')
+                if not map_path or _preview_key('',map_path)!=tuple(payload['map_revision']):
+                    raise ValueError('Queued texture image changed or disappeared')
+            def _finalize_publication(staged_paths,tick=None):
+                # Finalize privately so a published, hashed output is immutable
+                # while its queue completion receipt is still pending.
+                for staged in staged_paths:
+                    if tick:tick()
+                    if (_is_flow_sd(staged) or not str(staged).endswith('.gcode') or
+                            str(staged).lower().endswith(('.stl.gcode','.obj.gcode'))):continue
+                    worst,rate=_move_rate_stats(staged)
+                    if worst>1.0:
+                        _patch_info_kv(staged,'MOVERATE','%.0f'%rate)
+                        _patch_info_kv(staged,'MOVERATEMAX','%.0f'%worst)
+                    if rate and rate>400.0:
+                        fixed,before,after,renamed=_segment_fix_auto(staged)
+                        if (fixed or renamed) and after:_patch_info_kv(staged,'MOVERATE','%.0f'%after)
+                        if fixed or renamed:
+                            _job_report('RESPOND MSG="[queue] AUTO segment fix - %d moves merged, %.0f to %.0f/s"'%(fixed,before,after))
+                    # Statistics edits change the body/signature. Regenerate
+                    # metadata before the durable output is sealed and hashed.
+                    meta_status=_meta_finalize(staged,force=True)
+                    if meta_status not in ('meta','same','own','skip'):
+                        raise RuntimeError('Metadata not ready for generated output (%s)' % meta_status)
+            def _announce_preview_notes(notes):
+                for status,filename,reason in notes:
+                    print('[preview] %s: %s (%s)'%(os.path.basename(filename),status,reason),flush=True)
+                if any(status=='partial' for status,_,_ in notes):
+                    _job_report('RESPOND MSG="Vorschau teilweise: orange Leiste bedeutet unbekannte Befehle"')
+                if any(status=='omitted' for status,_,_ in notes):
+                    _job_report('RESPOND MSG="Vorschau nicht erstellt: Details im Log"')
+            def _publish_final(pairs,collision=None,tick=None,coherent=False):
+                if output_job:
+                    pairs=list(pairs);_finalize_publication([p for p,_ in pairs],tick)
+                    from r2_durable_output import publish
+                    # Derive images from completed private output, and seal
+                    # them in the same recovery receipt as their owners.
+                    import tempfile
+                    from r2_preview_publish import prepare as _prepare_previews
+                    from r2_preview_data import is_preview
+                    with tempfile.TemporaryDirectory(prefix='.r2-preview-',dir=directory) as tmp:
+                        pairs,notes=_prepare_previews(pairs,tmp,tick=tick,
+                                                      arc_resolution=(payload.get('machine') or {}).get('arc_resolution'))
+                        _announce_preview_notes(notes)
+                        result=publish(directory,output_job,pairs,tick=tick)
+                    result=[path for path in result if not is_preview(path)]
+                    _JOB_REPORT_CONTEXT.output_finalized=True
+                    return result
+                from r2_output_group import publish_group
+                # Legacy immediate callers do not have a journal, but their
+                # images still follow the same collision generation as owner.
+                from r2_preview_publish import prepare as _prepare_previews
+                from r2_preview_data import is_preview
+                import tempfile
+                with tempfile.TemporaryDirectory(prefix='.r2-preview-',dir=directory) as tmp:
+                    original=list(pairs)
+                    combined,notes=_prepare_previews(original,tmp,tick=tick,
+                                                      arc_resolution=(payload.get('machine') or {}).get('arc_resolution'))
+                    _announce_preview_notes(notes)
+                    owners={os.path.abspath(p) for _,p in original}
+                    def next_name(path):
+                        suffix='.png.gcode'
+                        if path.endswith(suffix) and os.path.abspath(path[:-len(suffix)]) in owners:
+                            owner=path[:-len(suffix)];new=collision(owner)
+                            owners.add(os.path.abspath(new))
+                            return new+suffix
+                        result=collision(path)
+                        if os.path.abspath(path) in owners:owners.add(os.path.abspath(result))
+                        return result
+                    result=publish_group(combined,collision=next_name if collision else None,
+                                         tick=tick,coherent=coherent or len(combined)>len(original))
+                    return [p for p in result if not is_preview(p)]
+            def _publish_tree(builder):
+                if not tree_job:
+                    paths,message=builder(directory)
+                    from r2_preview_publish import ensure_sibling
+                    from r2_preview_data import is_preview
+                    for path in paths:
+                        low=str(path).lower()
+                        if low.endswith(('.gcode','.gco','.g')) and not low.endswith('.stl.gcode') and not is_preview(path):
+                            _announce_preview_notes(ensure_sibling(path,path,tick=_job_tick))
+                    return paths,message
+                from r2_durable_tree import prepare, commit
+                work=prepare(directory,tree_job,tree_kind)
+                paths,message=builder(work)
+                if not no_source and _preview_key('',src)!=revision:
+                    raise ValueError('Source changed during generation; inspect output and retry')
+                _finalize_publication(paths,_job_tick)
+                # The whole work tree is renamed atomically by commit();
+                # previews become sealed assets, not printable job results.
+                import tempfile
+                from r2_preview_publish import prepare as _prepare_previews
+                with tempfile.TemporaryDirectory(prefix='.r2-preview-',dir=directory) as tmp:
+                    paired,notes=_prepare_previews([(p,p) for p in paths],tmp,tick=_job_tick,max_entries=20000,
+                                                   arc_resolution=(payload.get('machine') or {}).get('arc_resolution'))
+                    for staged,target in paired[len(paths):]:
+                        try:os.link(staged,target,follow_symlinks=False)
+                        except FileExistsError:notes.append(('omitted',target,'existing tree asset'))
+                    _announce_preview_notes(notes)
+                result=commit(directory,tree_job,tree_kind,paths,tick=_job_tick)
+                _JOB_REPORT_CONTEXT.output_finalized=True
+                return result,message
+            machine=payload.get('machine') or {}
+            def job_bed():
+                cfg=os.path.join(os.path.dirname(os.path.abspath(directory).rstrip('/')), 'config', 'printer.cfg')
+                return tuple(machine['bed']) if 'bed' in machine else _bed_limits(cfg)
+            def job_nozzle():
+                return machine['nozzle'] if 'nozzle' in machine else _gen_nozzle(directory)
+            if kind == 'framelist':
+                import tempfile
+                from r2_frame_plate import build as build_frame_list
+                from r2_output_names import b_suffix
+                output_dir=_gensub(directory,'frames')
+                with tempfile.TemporaryDirectory(prefix='.r2framelist-',dir=output_dir) as private:
+                    staged=build_frame_list(payload['jobs'],job_bed(),private,tick=_job_tick)
+                    if len(staged)!=1:raise ValueError('invalid frame plate output')
+                    target=os.path.join(output_dir,os.path.basename(staged[0]))
+                    outputs=_publish_final([(staged[0],target)],collision=lambda p:os.path.join(output_dir,b_suffix(os.path.basename(p))),tick=_job_tick)
+            elif kind == 'catalogplan':
+                from r2_practical import build, minifig_rows
+                from r2_catalog import Store, HTTP
+                from r2_bricks_gcode import parse_request
+                action=payload['action']
+                if action in ('strictfeed','practicalfeed'):
+                    return _feed_large_strict(payload,_job_tick)
+                if action == 'empty':
+                    if payload.get('rows') != [] or 'rows_source' in payload:
+                        raise ValueError('invalid explicit empty catalog request')
+                    import tempfile
+                    from r2_bricks_gcode import parse_request
+                    from r2_bricks_job import write_empty_gcode
+                    from r2_output_names import b_suffix
+                    settings=parse_request(repr(payload['settings']))
+                    output_dir=_gensub(directory,'bricks')
+                    with tempfile.TemporaryDirectory(prefix='.r2-empty-',dir=output_dir) as private:
+                        staged=os.path.join(private,'Bricks_Leerauftrag.gcode')
+                        write_empty_gcode(staged,settings,explicit_empty=True)
+                        outputs=_publish_final([(staged,os.path.join(output_dir,'Bricks_Leerauftrag.gcode'))],
+                            collision=lambda p:os.path.join(output_dir,b_suffix(os.path.basename(p))),tick=_job_tick)
+                    _job_report('RESPOND MSG="Bricks Leerauftrag: keine Teile. Kein Autostart. PRINT_START kann heizen, homen, bewegen und purgen."')
+                    for output in outputs:
+                        candidate=os.path.relpath(output,directory)
+                        if (_gen_file_safe_path(candidate) and not candidate.startswith('/') and
+                                all(part not in ('','.','..') for part in candidate.split('/'))):
+                            _job_report('_SELECT_FILE FILE="%s"'%candidate)
+                    return outputs
+                if action == 'minifig':
+                    rows=minifig_rows()
+                    bundle=payload.get('minifig_bundle')
+                    if not bundle:raise ValueError('Minifig preparation has no frozen source; submit again')
+                    from r2_queue_intake import resolve_snapshot
+                    import hashlib
+                    if not isinstance(bundle,dict) or not re.fullmatch(r'[0-9a-f]{64}',str(bundle.get('sha256',''))):
+                        raise ValueError('invalid frozen minifig source')
+                    bundle_path=resolve_snapshot(directory,bundle.get('ref',''))
+                    digest=hashlib.sha256()
+                    with open(bundle_path,'rb') as stream:
+                        for block in iter(lambda:stream.read(1024*1024),b''):
+                            _job_tick();digest.update(block)
+                    if digest.hexdigest()!=bundle['sha256']:
+                        raise ValueError('frozen minifig source changed; submit again')
+                    for row in rows:
+                        row['quantity'] *= int(payload['count'])
+                        row['local_minifig_bundle']=bundle_path
+                elif action in ('practical','gcode'):
+                    if 'rows_source' in payload:
+                        from r2_queue_intake import load_catalog_rows
+                        rows=load_catalog_rows(directory,payload['rows_source'],job_id,_job_tick)
+                    else:
+                        rows=payload['rows']  # compatibility with already accepted small baskets
+                else:raise ValueError('invalid catalog preparation')
+                store=Store()
+                try:
+                    settings=parse_request(repr(payload['settings']))
+                    http=HTTP(store.root,tick=_job_tick,stale_on_error=True)
+                    if action=='gcode':
+                        if sum(int(row['quantity']) for row in rows) >= _JOB_STATE['durable_journal'].MAX_PENDING:
+                            outputs=_submit_large_strict_plan(rows,settings,_job_tick)
+                        else:
+                            outputs=_submit_strict_source_plates(http,rows,settings,_job_tick,
+                                defer_remote=not payload.get('deferred_single',False),
+                                progress_parent=payload.get('progress_parent'),feed_chunk=payload.get('feed_chunk',False))
+                    elif action=='practical' and not payload.get('deferred_single') and sum(int(row['quantity']) for row in rows)>=_JOB_STATE['durable_journal'].MAX_PENDING:
+                        outputs=_submit_large_strict_plan(rows,settings,_job_tick,mode='practical',ram_mb=payload.get('ram_mb',256))
+                    else:
+                        def submit_practical(planned, config, selected, tick, **kwargs):
+                            return _submit_brick_plates(planned,config,selected,tick,
+                                ram_mb=payload.get('ram_mb',256),display_progress=not payload.get('deferred_single',False),progress_parent=payload.get('progress_parent'),feed_chunk=payload.get('feed_chunk',False),**kwargs)
+                        outputs=build(http,rows,directory,tick=_job_tick,
+                                      submit_plates=submit_practical,defer_remote=not payload.get('deferred_single',False),**settings)
+                finally:store.close()
+                progress=payload.get('progress_parent')
+                if progress:
+                    from r2_queue_intake import complete_pending_part
+                    try:
+                        result=complete_pending_part(directory,progress,outputs)
+                        _JOB_STATE['catalog_progress_restored']=False
+                        if result!='FAILED':
+                            _job_report('CATALOG_PENDING_PARTS ACTION=done KEY=%s ID=%s'%(progress['plan'],progress['job_id']))
+                        if result=='MISSING':
+                            item=rows[0]
+                            ident=re.sub(r'[^A-Za-z0-9._-]','',str(item['id']))[:24]
+                            color=re.sub(r'[^0-9]','',str(item['color']))[:6]
+                            _job_report('CATALOG_MISSING ACTION=append KEY=%s ITEM=%dx_%s_C%s'%(progress['plan'],item['quantity'],ident,color))
+                        _job_report('RESPOND MSG="Bricks: Nachholposition %s"' % ('nicht verfuegbar' if result=='MISSING' else 'nicht verarbeitbar' if result=='FAILED' else 'als Platten eingeplant'))
+                    except (OSError,ValueError,KeyError,TypeError) as error:
+                        print('[Bricks] Nachholstatus nicht aktualisiert: %r'%error,flush=True)
+            elif kind == 'strictsource':
+                from r2_frozen_catalog import Replay, MAX_CAPTURE
+                from r2_bricks_gcode import build as strict_build
+                frozen = None
+                if plate_recovered is None:
+                    with open(src,'rb') as stream:raw=stream.read(MAX_CAPTURE+1)
+                    frozen=Replay(raw,tick=_job_tick)
+                from r2_queue_intake import update_strict_report
+                plan=payload['plan']
+                if not re.fullmatch(r'Teileplan-[0-9a-f]{32}',plan):raise ValueError('invalid strict plan')
+                def save_plate(state, result=None, reason=None):
+                    jid=payload.get('job_id')
+                    if not jid:
+                        # Compatibility with already accepted .23 and older jobs.
+                        planpath=os.path.join(_gensub(directory,'bricks'),plan,'manifest.json')
+                        with open(planpath,encoding='utf8') as stream:document=json.load(stream)
+                        jid=document['plates'][payload['number']-1]['job_id']
+                    update_strict_report(directory,payload,jid,state,result=result,reason=reason)
+                recovered = plate_recovered
+                planpath=os.path.join(_gensub(directory,'bricks'),plan,'manifest.json')
+                with open(planpath,encoding='utf8') as stream:document=json.load(stream)
+                entry=document['plates'][payload['number']-1]
+                if entry.get('job_id') != payload.get('job_id',entry.get('job_id')):
+                    raise ValueError('strict plate job does not match plan')
+                if recovered is None and not payload.get('owned_output') and entry.get('status') == 'DONE':
+                    from r2_job_service import validate_job_output
+                    names=entry.get('files') or []
+                    if names and all(isinstance(p,str) and not os.path.isabs(p) and
+                                     all(part not in ('','.','..') for part in p.split('/')) for p in names):
+                        paths=[os.path.join(directory,p) for p in names]
+                        if all(not os.path.islink(p) and validate_job_output(p,root_dir=directory)['ok'] for p in paths):
+                            recovered=paths
+                try:
+                    build_root=directory
+                    if payload.get('owned_output'):
+                        from r2_strict_plate_recovery import owned_root, recover
+                        build_root=owned_root(directory,payload)
+                        if recovered is None:
+                            recovered=recover(directory,payload,tick=_job_tick)
+                    outputs=recovered if recovered is not None else strict_build(frozen,[payload['row']],build_root,tick=_job_tick,**payload['settings'])
+                except Exception as exc:
+                    # A cancellation, disk error or slicing failure is not proof
+                    # that a catalogue part is missing. Keep the actual failure
+                    # on its plate; do not pollute another job's LCD list.
+                    try:
+                        save_plate('CANCELLED' if isinstance(exc,_JobCancelled) else 'FAILED',reason=exc)
+                    except Exception as report_error:
+                        print('[strict] could not update plate report: %r' % report_error,flush=True)
+                    raise
+                # Strict outputs are already published with their own hashes.
+                _JOB_REPORT_CONTEXT.output_finalized=True
+                save_plate('DONE',result=outputs)
+                # Strict images are written before the directory is sealed.
+                # Read only our own receipt and surface partial/missing images.
+                for report in outputs:
+                    if str(report).endswith('/manifest.json'):
+                        try:
+                            with open(report,encoding='utf-8') as stream:details=json.load(stream)
+                            states={p.get('preview_status') for p in details.get('plates',[])}
+                            if 'partial' in states:_job_report('RESPOND MSG="Vorschau teilweise: orange Leiste bedeutet unbekannte Befehle"')
+                            if 'omitted' in states:_job_report('RESPOND MSG="Vorschau nicht erstellt: Details im Log"')
+                        except (OSError,ValueError,TypeError,AttributeError) as exc:
+                            print('[preview] strict receipt read failed: %r'%exc,flush=True)
+                try:
+                    from r2_queue_intake import mark_catalog_plate
+                    progress=payload.get('progress_parent') or dict(folder='Bricks',plan=plan)
+                    ready,total=mark_catalog_plate(directory,progress,payload.get('job_id') or entry['job_id'],1)
+                    _job_report('CATALOG_PROGRESS KEY=%s READY=%d TOTAL=%d'%(progress['plan'],ready,total))
+                except (OSError,ValueError,TypeError,KeyError) as error:
+                    print('[Bricks] Fortschritt nicht gespeichert: %r'%error,flush=True)
+                    _JOB_STATE['catalog_progress_restored']=False
+                _job_report('RESPOND MSG="Bricks Platte %d/%d fertig"' % (payload['number'],payload['total']))
+            elif kind == 'strictplate':
+                if plate_recovered is not None:
+                    outputs = plate_recovered
+                else:
+                    import hashlib, shutil, tempfile
+                    from r2_output_group import publish_group
+                    from r2_job_service import validate_job_output
+                    folder=payload['folder'];name=payload['plate_name']
+                    if (not re.fullmatch(r'OriginalGcode-V[0-9]+',folder) or
+                        not re.fullmatch(r'V[0-9]+_Bricks_C[0-9]+_P[0-9]+\.gcode',name)):
+                        raise ValueError('invalid strict plate destination')
+                    output_dir=os.path.join(directory,'Bricks',folder)
+                    if os.path.islink(output_dir) or not os.path.isdir(output_dir):raise ValueError('strict plate folder missing')
+                    with tempfile.TemporaryDirectory(prefix='.r2strict-',dir=output_dir) as private:
+                        stage=os.path.join(private,name);h=hashlib.sha256()
+                        with open(src,'rb') as inp,open(stage,'xb') as out:
+                            for block in iter(lambda:inp.read(1024*1024),b''):
+                                _job_tick();h.update(block);out.write(block)
+                            out.flush();os.fsync(out.fileno())
+                        if h.hexdigest()!=payload['sha256']:raise ValueError('strict plate checksum changed')
+                        check=validate_job_output(stage,root_dir=directory)
+                        if not check['ok']:raise ValueError('invalid strict plate: '+ '; '.join(check['errors']))
+                        target=os.path.join(output_dir,name)
+                        try:
+                            outputs=publish_group([(stage,target)],tick=_job_tick)
+                        except FileExistsError:
+                            # A previous run may have published just before power
+                            # loss. Accept only the identical validated plate.
+                            if os.path.islink(target) or not os.path.isfile(target):raise
+                            actual=hashlib.sha256()
+                            with open(target,'rb') as stream:
+                                for block in iter(lambda:stream.read(1024*1024),b''):
+                                    _job_tick();actual.update(block)
+                            if actual.hexdigest()!=payload['sha256'] or not validate_job_output(target,root_dir=directory)['ok']:
+                                raise ValueError('existing strict plate differs from saved job')
+                            outputs=[target]
+                # Never mutate a precomputed plate after its SHA has been fixed.
+                # A sibling image may be added without changing the receipt hash.
+                from r2_preview_publish import ensure_sibling
+                for output in outputs:
+                    if str(output).lower().endswith('.gcode'):
+                        _announce_preview_notes(ensure_sibling(output,output,tick=_job_tick))
+                _JOB_REPORT_CONTEXT.output_finalized=True
+            elif kind == 'bricksplate':
+                from r2_practical import build_plate
+                if plate_recovered is not None:
+                    outputs, info = plate_recovered, {'recovered': True}
+                else:
+                    outputs, info = build_plate(src, payload, directory, tick=_job_tick,
+                                                durable_id=job_id, finalize=_finalize_publication,
+                                                preview_report=_announce_preview_notes)
+                if job_id:_JOB_REPORT_CONTEXT.output_finalized=True
+                if payload.get('job_id'):
+                    try:
+                        from r2_queue_intake import mark_catalog_plate
+                        own_plan=dict(folder='BricksPractical',plan='Batch-'+payload['batch'])
+                        progress=payload.get('progress_parent') or own_plan
+                        # Record the actual collision-resolved name before the
+                        # durable output receipt can be cleaned on completion.
+                        own_ready,own_total=mark_catalog_plate(directory,own_plan,payload['job_id'],len(payload['instances']),outputs=outputs)
+                        if progress == own_plan:
+                            ready,total=own_ready,own_total
+                        else:
+                            ready,total=mark_catalog_plate(directory,progress,payload['job_id'],len(payload['instances']),outputs=outputs)
+                        _job_report('CATALOG_PROGRESS KEY=%s READY=%d TOTAL=%d'%(progress['plan'],ready,total))
+                    except (OSError,ValueError,TypeError,KeyError) as error:
+                        _JOB_STATE['catalog_progress_restored']=False
+                        # Keep the receipt and retry the report automatically;
+                        # a successful count must name the real published file.
+                        raise OSError('Bricks plate report could not be saved: %s' % error) from error
+                _job_report('RESPOND MSG="Bricks Platte %d/%d fertig"' % (payload['number'],payload['total']))
+            elif kind == 'optimized':
+                import tempfile
+                from r2_output_group import publish_group
+                from r2_output_names import insert_marker, b_suffix
+                output_dir = _gensub(directory, 'optimized')
+                with tempfile.TemporaryDirectory(prefix='.r2opt-', dir=output_dir) as private:
+                    _job_tick()
+                    relative, baked, nvals = _optimize_copy(directory, rel, payload['snap'],
+                                                            out_dir=private, trusted_source=src, tick=_job_tick)
+                    stage = os.path.join(directory, relative)
+                    if os.path.dirname(os.path.abspath(stage)) != os.path.abspath(private):
+                        raise ValueError('optimized copy returned an unsafe output path')
+                    _finalize_before_ready([stage], src=src)
+                    outputs = _publish_final([(stage, os.path.join(output_dir, insert_marker(rel, 'Opt')+'.gcode'))],
+                         collision=lambda p: os.path.join(output_dir, b_suffix(os.path.basename(p))), tick=_job_tick)
+                _register_optimized_profile(outputs[0])
+                _job_report('RESPOND MSG="Optimized copy ready: %d values"' % nvals)
+            elif kind == 'obj':
+                import tempfile
+                from r2_output_group import publish_group
+                from r2_output_names import insert_marker
+                from r2_job_service import validate_job_output
+                output_dir = os.path.join(directory, 'STL')
+                os.makedirs(output_dir, exist_ok=True)
+                with tempfile.TemporaryDirectory(prefix='.r2obj-', dir=output_dir) as private:
+                    relative, info = _obj_export(directory, rel, out_dir=private,
+                                                 trusted_source=src, tick=_job_tick)
+                    stage = os.path.join(directory, relative)
+                    if os.path.dirname(os.path.abspath(stage)) != os.path.abspath(private):
+                        raise ValueError('OBJ returned an unsafe output path')
+                    check = validate_job_output(stage, root_dir=directory)
+                    if not check['ok']:
+                        raise ValueError('invalid OBJ: ' + '; '.join(check['errors']))
+                    stem = insert_marker(rel, 'Obj')
+                    target = os.path.join(output_dir, stem + '.obj.gcode')
+                    def next_obj(path):
+                        from r2_output_names import b_suffix
+                        stem = os.path.basename(path)[:-len('.obj.gcode')]
+                        return os.path.join(os.path.dirname(path), b_suffix(stem + '.gcode')[:-6] + '.obj.gcode')
+                    outputs = _publish_final([(stage, target)], collision=next_obj, tick=_job_tick)
+                    _job_report('RESPOND MSG="OBJ ready: %d vertices - download and remove .gcode suffix"' % info['obj_vertices'])
+            elif kind == 'filefix':
+                import shutil
+                import tempfile
+                from r2_output_group import publish_group
+                from r2_output_names import insert_marker, b_suffix
+                args = payload['args']; what = args['what']
+                output_dir = _gensub(directory, 'filefix')
+                with tempfile.TemporaryDirectory(prefix='.r2fix-', dir=output_dir) as private:
+                    stage = os.path.join(private, os.path.basename(rel))
+                    _job_tick()
+                    shutil.copyfile(src, stage)
+                    _apply_filefix_stage(stage, args)
+                    _job_tick()
+                    _finalize_before_ready([stage], src=src)
+                    target = os.path.join(output_dir, insert_marker(rel, 'Fix' + what.title()) + '.gcode')
+                    outputs = _publish_final([(stage, target)], collision=lambda p: os.path.join(
+                        output_dir, b_suffix(os.path.basename(p))), tick=_job_tick)
+            elif kind == 'botanicals':
+                values = dict(payload['values'])
+                if values['botanical_export_mode'] == 'PARTS':
+                    frozen=values.get('botanical_bom')
+                    if frozen is not None:
+                        rows=frozen['rows']
+                        origin={k:frozen[k] for k in ('schema','plant','posture','quantity','catalogue_sha256','provenance')}
+                    else:
+                        # Backward compatibility for jobs accepted before the
+                        # inventory snapshot was introduced.
+                        from r2_botanical_reference import reference_audit
+                        audit=reference_audit(values['botanical_plant'],values['botanical_posture'],values['botanical_quantity'])
+                        colors={'Schwarz':0,'Blau':1,'Grün':2,'Rot':4,'Gelb':14,'Weiß':15,
+                                'Beige':19,'Orange':25,'Dunkelbraun':308,'Violett':24,'Rosa':13,'Hellrosa':105}
+                        rows=[]
+                        for part in audit['catalogue_bom']:
+                            label=part['color']
+                            if label not in colors:raise ValueError('Botanicals: unknown catalogue color '+label)
+                            ident=str(part['part_id'])
+                            rows.append(dict(id=ident,color=str(colors[label]),quantity=part['count'],
+                                             data=dict(part_num=ident,catalogue_color_name=label)))
+                        origin=dict(schema='r2-botanical-legacy/1',plant=values['botanical_plant'],
+                                    posture=values['botanical_posture'],quantity=values['botanical_quantity'],
+                                    provenance=audit['source'])
+                    # Isolate every source before doing expensive mesh work.
+                    # A large or defective model cannot reject the rest of a bouquet.
+                    outputs=_submit_large_strict_plan(rows,values['botanical_request'],_job_tick,
+                                  mode='practical',ram_mb=values.get('botanical_ram',256),origin=origin)
+                    _job_report('RESPOND MSG="Botanicals: Teile werden einzeln als Plattenjobs vorbereitet"')
+                else:
+                    from r2_extra_generators import run_export
+                    cfg = os.path.join(os.path.dirname(os.path.abspath(directory).rstrip('/')), 'config', 'printer.cfg')
+                    export_kind = 'botanicals_native' if values['botanical_export_mode'] == 'NATIVE' else 'botanicals'
+                    outputs, message = _publish_tree(lambda root:run_export(export_kind, values, root, job_nozzle(),
+                                                  job_bed(), tick=_job_tick))
+                    _job_report('RESPOND MSG="%s"' % message)
+            elif kind == 'labels':
+                import tempfile
+                from r2_output_group import publish_group
+                from r2_output_names import b_suffix
+                output_dir = _gensub(directory, 'labels')
+                args = dict(payload['label_args']) if 'label_args' in payload else _label_job_kwargs(payload['values'], directory)
+                if machine and 'label_args' not in payload:
+                    args['bed'],args['nozzle']=job_bed(),job_nozzle()
+                with tempfile.TemporaryDirectory(prefix='.r2labels-', dir=output_dir) as private:
+                    args['out_dir'] = private
+                    _job_tick()
+                    if 'plate_index' not in payload:
+                        _, plan=make_labels(payload['texts'],job_cfgs=payload.get('job_cfgs'),tick=_job_tick,plan_only=True,**args)
+                        if len(plan['batches'])>1:return _submit_label_plates(payload,plan,args)
+                    output, info = make_labels(payload['texts'], job_cfgs=payload.get('job_cfgs'), tick=_job_tick, **args)
+                    names = info.get('files') or [os.path.basename(output)]
+                    if info.get('handle_file'):
+                        names = list(names) + [info['handle_file']]
+                    if (not names or len(set(names)) != len(names) or
+                            any(not isinstance(n, str) or os.path.basename(n) != n for n in names)):
+                        raise ValueError('labels returned invalid output names')
+                    staged = [os.path.join(private, n) for n in names]
+                    if 'material_temperatures' in payload:
+                        for generated in staged:
+                            _freeze_generated_temperatures(generated, payload['material_temperatures'])
+                    _finalize_before_ready(staged)
+                    stem = _safe_label_name(payload['texts'][0]) or 'Labels'
+                    stem = re.sub(r'[^A-Za-z0-9-]', '', stem).strip('-') or 'Labels'
+                    marker = 'Stamp' if args['stamp'] else 'Labels'
+                    if info.get('kind') == 'stamp-handle': marker = 'Handle'
+                    targets = []
+                    for i, path in enumerate(staged):
+                        suffix = 'Handle' if info.get('handle_file') == names[i] or payload.get('handle_only') else marker + (str(payload['plate_index']+1) if 'plate_index' in payload and payload.get('plate_total',1)>1 else str(i+1) if len(names)>1 and not info.get('handle_file') else '')
+                        targets.append((path, os.path.join(output_dir, stem + '-' + suffix + '.gcode')))
+                    outputs = _publish_final(targets, collision=lambda p: os.path.join(
+                        output_dir, b_suffix(os.path.basename(p))), tick=_job_tick, coherent=True)
+            elif kind == 'range':
+                import tempfile
+                from r2_output_names import b_suffix
+                output_dir=_gensub(directory,'range')
+                with tempfile.TemporaryDirectory(prefix='.r2range-',dir=output_dir) as private:
+                    args=dict(payload['args']);args['out_dir']=private
+                    coin3d=payload.get('coin3d')
+                    if coin3d:
+                        # Search the uncut top rather than stacking a planar cut
+                        # under the sampled 3D cut. Fail closed if search fails.
+                        args['top_hole_kind']='OFF';args['top_hole']=0
+                        args['coin_body_top']=True
+                    out,_=make_range(src,int(payload['start']),int(payload['end']),**args)
+                    if os.path.dirname(os.path.abspath(out))!=os.path.abspath(private):raise ValueError('invalid range output')
+                    target_name=os.path.basename(out)
+                    if coin3d:
+                        from r2_coin_top_slot import make_searched_top_slot
+                        cut=os.path.join(private,'coin3d-output.gcode')
+                        make_searched_top_slot(out,cut,tick=_job_tick,**coin3d)
+                        out=cut
+                        _job_report('RESPOND MSG="Experimental 3D COIN: inspect preview and G-code notes. Cavity and fit are not verified."')
+                    outputs=_publish_final([(out,os.path.join(output_dir,target_name))],
+                        collision=lambda p:os.path.join(output_dir,b_suffix(os.path.basename(p))),tick=_job_tick)
+            elif kind in ('scale', 'twist', 'mirror'):
+                import tempfile
+                from r2_output_names import b_suffix
+                transform={'scale':apply_scale,'twist':apply_twist,'mirror':apply_mirror}[kind]
+                args=dict(payload['args'])
+                if kind in ('scale','twist'):args['bed']=job_bed()
+                output_dir=_gensub(directory,kind)
+                with tempfile.TemporaryDirectory(prefix='.r2transform-',dir=output_dir) as private:
+                    output,info=transform(src,out_dir=private,**args)
+                    if os.path.dirname(os.path.abspath(output))!=os.path.abspath(private):raise ValueError('invalid transform output')
+                    outputs=_publish_final([(output,os.path.join(output_dir,os.path.basename(output)))],
+                        collision=lambda p:os.path.join(output_dir,b_suffix(os.path.basename(p))),tick=_job_tick)
+                print('[%s] %s: completed'%(kind,os.path.basename(outputs[0])),flush=True)
+            elif kind in ('shape', 'seal', 'ties', 'angles', 'moldblank', 'frame', 'bricks', 'figures'):
+                import tempfile
+                from r2_output_group import publish_group
+                from r2_output_names import b_suffix
+                args = dict(payload['args'])
+                cfg = os.path.join(os.path.dirname(os.path.abspath(directory).rstrip('/')), 'config', 'printer.cfg')
+                folder = {'shape':'shapes','seal':'gaskets','ties':'ties','angles':'angles','moldblank':'mold','frame':'frames','bricks':'bricks','figures':'figures'}[kind]
+                generator = {'shape':make_shape,'seal':make_seal,'ties':make_cable_ties,
+                             'angles':make_angles,'moldblank':make_mold_blank,'frame':make_frame,'bricks':make_bricks,'figures':make_figures}[kind]
+                output_dir = _gensub(directory, folder)
+                with tempfile.TemporaryDirectory(prefix='.r2parts-', dir=output_dir) as private:
+                    bed=tuple(payload.get('plan_bed') or job_bed())
+                    nozzle=payload.get('plan_nozzle') or job_nozzle()
+                    if kind in ('frame','moldblank') and 'plate_index' not in payload:
+                        _, plan = generator(out_dir=private,bed=bed,nozzle=nozzle,tick=_job_tick,plan_only=True,**args)
+                        if plan['plate_count'] > 1:
+                            return _submit_frame_plates(payload,plan,bed,nozzle,kind=kind)
+                    if kind in ('frame','moldblank') and 'plate_index' in payload:
+                        args['plate_index']=payload['plate_index']
+                    output, info = generator(out_dir=private, bed=bed,
+                                             nozzle=nozzle, tick=_job_tick, **args)
+                    if kind in ('moldblank', 'frame', 'bricks', 'figures'):
+                        names = info.get({'frame':'plates','moldblank':'files','bricks':'plate_files','figures':'plate_files'}[kind]) or []
+                        if not names or any(not isinstance(name,str) or os.path.basename(name)!=name for name in names):
+                            raise ValueError('%s returned invalid output names' % kind)
+                        staged = [os.path.join(private,name) for name in names]
+                    else:
+                        staged = [output]
+                    if any(os.path.dirname(os.path.abspath(path)) != os.path.abspath(private) for path in staged):
+                        raise ValueError('generator returned invalid output path')
+                    if 'material_temperatures' in payload:
+                        for generated in staged:
+                            _freeze_generated_temperatures(generated, payload['material_temperatures'])
+                    _finalize_before_ready(staged)
+                    base = {'shape':args.get('shape','Shape').title(), 'seal':args.get('profile','Seal').title(),
+                            'ties':args.get('variant','Ties').title(), 'angles':('Flat' if args.get('flat') else 'Plate'),
+                            'moldblank':args.get('shape','Blank').title(), 'frame':args.get('shape','Frame').title(), 'bricks':'Parts', 'figures':('Figure%d' % round(args.get('scale',100)))}[kind]
+                    marker = {'shape':'Shape','seal':'Seal','ties':'Ties','angles':'Angle','moldblank':'Mold','frame':'Frame','bricks':'Bricks','figures':'Figures'}[kind]
+                    if kind in ('bricks', 'figures'):
+                        if kind == 'bricks':
+                            code, count = args['jobs'][0]
+                            base = '%s%d%s' % (code, count, 'More' if len(args['jobs']) > 1 else '')
+                        detail = ('%s: %d part(s), %d plate(s), %d color(s); fit requires a physical test'
+                                  % (kind.title(), info['count'], len(staged), info['colors']))
+                        _job_report('RESPOND MSG="%s"' % detail)
+                        for item in info.get('notes', [])[:3]:
+                            safe = re.sub(r'[^A-Za-z0-9 .,:()/%+_-]', '', str(item))[:180]
+                            if safe: _job_report('RESPOND MSG="%s: %s"' % (kind.title(), safe))
+                    if kind == 'frame':
+                        base = '%s%dx%d' % (info['shape'].title(), round(info['width']), round(info['height']))
+                        preset_name = re.sub(r'[^A-Za-z0-9]', '', info.get('preset', ''))
+                        if preset_name:
+                            marker += 'P' + preset_name
+                        note = 'Frame: %d plate(s)%s' % (len(staged), ' - assemble strip kit' if info.get('kit') else '')
+                        _job_report('RESPOND MSG="%s"' % note)
+                        for detail in info.get('notes', [])[:3]:
+                            safe = re.sub(r'[^A-Za-z0-9 .,:()/%+_-]', '', str(detail))[:180]
+                            if safe:
+                                _job_report('RESPOND MSG="Frame: %s"' % safe)
+                    if kind in ('shape', 'seal', 'ties', 'angles'):
+                        # These generators already produce canonical, descriptive
+                        # names; keep the same name for direct and queued use.
+                        pairs = [(path,os.path.join(output_dir,os.path.basename(path))) for path in staged]
+                    else:
+                        pairs = [(path,os.path.join(output_dir,base+'-'+marker+
+                                 (str(payload['plate_number']) if 'plate_number' in payload else str(payload['plate_index']+1) if 'plate_index' in payload else str(i) if len(staged)>1 else '')+'.gcode'))
+                                 for i,path in enumerate(staged,1)]
+                    outputs = _publish_final(pairs,collision=lambda p:os.path.join(
+                        output_dir,b_suffix(os.path.basename(p))),tick=_job_tick,coherent=True)
+            elif kind == 'brickkit':
+                import tempfile
+                from r2_output_group import publish_group
+                from r2_output_names import insert_marker, b_suffix
+                args = dict(payload['args'])
+                cfg = os.path.join(os.path.dirname(os.path.abspath(directory).rstrip('/')), 'config', 'printer.cfg')
+                output_dir = _gensub(directory, 'kit')
+                bed = tuple(payload.get('plan_bed') or job_bed())
+                nozzle = payload.get('plan_nozzle') or job_nozzle()
+                with tempfile.TemporaryDirectory(prefix='.r2kit-', dir=output_dir) as private:
+                    if 'plate_index' not in payload:
+                        _, plan = make_brick_kit(src, out_dir=private, bed=bed, nozzle=nozzle,
+                                                 tick=_job_tick, plan_only=True, **args)
+                        count = plan['plate_count']
+                        if count > 1:
+                            outputs = _submit_kit_plates(src, rel, revision, payload, plan, bed, nozzle, private)
+                            return outputs
+                    else:
+                        args['plate_index'] = payload['plate_index']
+                    output, info = make_brick_kit(src, out_dir=private, bed=bed,
+                                                  nozzle=nozzle, tick=_job_tick, **args)
+                    names = info.get('plates') or []
+                    if not names or any(not isinstance(name, str) or os.path.basename(name) != name for name in names):
+                        raise ValueError('kit returned invalid output names')
+                    staged = [os.path.join(private, name) for name in names]
+                    if 'material_temperatures' in payload:
+                        for generated in staged:
+                            _freeze_generated_temperatures(generated, payload['material_temperatures'])
+                    _finalize_before_ready(staged)
+                    if _preview_key('', src) != revision:
+                        raise ValueError('Source changed during kit generation; submit again')
+                    pairs = [(path, os.path.join(output_dir, insert_marker(rel,
+                                'Kit' + (str(payload['plate_index']+1) if 'plate_index' in payload else str(i) if len(staged) > 1 else '')) + '.gcode'))
+                             for i, path in enumerate(staged, 1)]
+                    outputs = _publish_final(pairs, collision=lambda p: os.path.join(
+                        output_dir, b_suffix(os.path.basename(p))), tick=_job_tick, coherent=True)
+                    _job_report('RESPOND MSG=\"Brick kit: %d parts on %d plates; physical fit untested\"' %
+                                (info['parts'], len(outputs)))
+                    for item in info.get('notes', [])[:3]:
+                        safe = re.sub(r'[^A-Za-z0-9 .,:()/%+_-]', '', str(item))[:180]
+                        if safe: _job_report('RESPOND MSG=\"Kit: %s\"' % safe)
+            elif kind == 'giftbox':
+                import tempfile
+                from r2_output_group import publish_group
+                from r2_output_names import b_suffix
+                args=dict(payload['args'])
+                preset=args.pop('preset',0)
+                cfg=os.path.join(os.path.dirname(os.path.abspath(directory).rstrip('/')), 'config', 'printer.cfg')
+                output_dir=_gensub(directory,'giftbox')
+                with tempfile.TemporaryDirectory(prefix='.r2giftbox-',dir=output_dir) as private:
+                    output,info=make_giftbox(out_dir=private,bed=job_bed(),
+                        nozzle=job_nozzle(),tick=_job_tick,**args)
+                    if 'material_temperatures' in payload:
+                        _freeze_generated_temperatures(output, payload['material_temperatures'])
+                    _finalize_before_ready([output])
+                    fit=info['fit']
+                    stem=('%s%dx%dx%d' % (args['variant'].title(), round(fit['width']),
+                            round(fit['depth']),round(fit['height'])))
+                    target=os.path.join(output_dir,stem+'-Giftbox'+('P%d'%preset if preset else '')+'.gcode')
+                    outputs=_publish_final([(output,target)],collision=lambda p:os.path.join(
+                        output_dir,b_suffix(os.path.basename(p))),tick=_job_tick)
+                    _job_report('RESPOND MSG="Giftbox: W%.1f D%.1f H%.1f mm, fold %.2f mm, slot add %.2f mm. Test fit."' %
+                        (fit['width'],fit['depth'],fit['height'],info['fold_width'],info['clearance']))
+                    if fit['adjusted']:
+                        _job_report('RESPOND MSG="Giftbox adjusted to bed: W%.1f D%.1f H%.1f mm"' %
+                            (fit['width'],fit['depth'],fit['height']))
+            elif kind == 'stringart':
+                import tempfile
+                from r2_output_group import publish_group
+                from r2_output_names import b_suffix
+                args = dict(payload['args'])
+                image = (src if payload.get('source_copy') else _root_image_path(directory, rel)) if not no_source else None
+                if image and _image_revision(image) != tuple(args['source_revision']):
+                    raise ValueError('Queued image changed or disappeared; submit again')
+                cfg = os.path.join(os.path.dirname(os.path.abspath(directory).rstrip('/')), 'config', 'printer.cfg')
+                output_dir = _gensub(directory, 'stringart')
+                with tempfile.TemporaryDirectory(prefix='.r2stringart-', dir=output_dir) as private:
+                    output, info = make_string_art(src=image, out_dir=private, bed=job_bed(),
+                                                   nozzle=job_nozzle(), tick=_job_tick, **args)
+                    if os.path.dirname(os.path.abspath(output)) != os.path.abspath(private):
+                        raise ValueError('string art returned invalid output path')
+                    _finalize_before_ready([output])
+                    if image and _image_revision(image) != tuple(args['source_revision']):
+                        raise ValueError('Queued image changed during generation; submit again')
+                    stem = _image_output_stem(os.path.splitext(os.path.basename(image))[0]) if image else 'Spiral'
+                    target = os.path.join(output_dir, stem + '-StringArt.gcode')
+                    outputs = _publish_final([(output, target)], collision=lambda p: os.path.join(
+                        output_dir, b_suffix(os.path.basename(p))), tick=_job_tick)
+            elif kind == 'bridge':
+                import tempfile
+                output_dir = _gensub(directory, 'towers')
+                with tempfile.TemporaryDirectory(prefix='.r2bridge-',dir=output_dir) as private:
+                    staged, info = make_bridge(out_dir=private,bed=job_bed(),nozzle=job_nozzle(),
+                                               preview=False,**payload['args'])
+                    if os.path.dirname(os.path.abspath(staged))!=os.path.abspath(private):
+                        raise ValueError('invalid bridge output')
+                    outputs=_publish_final([(staged,os.path.join(output_dir,info['file']))],
+                                           collision=_preview_group_collision,tick=_job_tick)
+                    _job_report('RESPOND MSG="Bridge: %.0fmm long, %.0fmm short, height gap %.1fmm"' %
+                                (info['length'],info['short_len'],info['h_long']-info['h_short']))
+            elif kind == 'resonance':
+                import tempfile
+                from r2_queue_intake import resolve_snapshot
+                axis=payload['axis']; source=resolve_snapshot(directory,payload['resonance_ref'])
+                expected=tuple(payload['resonance_revision'])
+                if _preview_key('',source)!=expected: raise ValueError('saved resonance CSV changed')
+                output_dir=_gensub(directory,'towers')
+                with tempfile.TemporaryDirectory(prefix='.r2resonance-',dir=output_dir) as private:
+                    files,info=make_resonance(axes=[axis],mode=payload['mode'],out_dir=private,
+                        bed=job_bed(),nozzle=job_nozzle(),material=payload['material'],
+                        source_paths={axis:source},scv=payload['scv'],plot_values=payload['values'],preview=False)
+                    if len(files)!=1 or os.path.dirname(os.path.abspath(files[0]))!=os.path.abspath(private):
+                        raise ValueError('invalid resonance output')
+                    if _preview_key('',source)!=expected:raise ValueError('saved resonance CSV changed during generation')
+                    _resonance_attach_report(files[0],_resonance_report_record(info,axis))
+                    outputs=_publish_final([(files[0],os.path.join(output_dir,os.path.basename(files[0])))],
+                                           collision=_preview_group_collision,tick=_job_tick)
+                    _resonance_apply_report(outputs[0],axis)
+                    _job_report('RESPOND MSG="Resonanz %s: Diagramm und Shaperwerte gespeichert"'%axis.upper())
+            elif kind == 'plotcal':
+                import tempfile
+                output_dir = _gensub(directory, 'plotcal')
+                with tempfile.TemporaryDirectory(prefix='.r2plotcal-', dir=output_dir) as private:
+                    staged, info = make_plot_cal(out_dir=private, values=payload['values'], preview=False)
+                    outputs = _publish_final([(staged, os.path.join(output_dir, info['file']))],
+                                             collision=_preview_group_collision, tick=_job_tick)
+            elif kind == 'statusplot':
+                import tempfile
+                output_dir = _gensub(directory, 'plotcal')
+                with tempfile.TemporaryDirectory(prefix='.r2status-', dir=output_dir) as private:
+                    staged, _, _ = make_status_plot(out=os.path.join(private, 'status.gcode'),
+                                                    snapshot=payload['snapshot'], preview=False)
+                    outputs = _publish_final([(staged, os.path.join(output_dir, 'R2-StatusPlot.gcode'))],
+                                             collision=_preview_group_collision, tick=_job_tick)
+            elif kind == 'plot':
+                import tempfile
+                from r2_output_group import publish_group
+                from r2_output_names import b_suffix
+                output_dir = _gensub(directory, 'plot')
+                with tempfile.TemporaryDirectory(prefix='.r2plot-', dir=output_dir) as private:
+                    tmp = os.path.join(private, 'plot.gcode')
+                    if payload.get('as_text'):
+                        text_convert(src, out=tmp, values=payload['values'], source_revision=revision[2:])
+                    else:
+                        plot_convert(src, out=tmp, values=payload['values'], source_revision=revision[2:])
+                    status = _meta_finalize(tmp, force=True)
+                    if status == 'skip':
+                        # A pen plot has no extrusion segments for thumbnail
+                        # rendering. The worker still validates its artifact.
+                        with open(tmp, 'r', encoding='utf-8', errors='replace') as f:
+                            content = f.read()
+                        if ('; R2-PLOT' not in content or '_PLOT_START EXTRUDE=0' not in content
+                                or '_PLOT_END' not in content or not re.search(r'^G0 X', content, re.M)
+                                or not re.search(r'^G1 Z', content, re.M)):
+                            raise ValueError('plot has no metadata or drawable pen movements')
+                    elif status not in ('meta', 'same', 'own'):
+                        raise RuntimeError('plot metadata not ready (%s)' % status)
+                    if _preview_key('', src) != revision:
+                        raise ValueError('Queued plot source changed during generation; submit again')
+                    stem = _image_output_stem(os.path.splitext(os.path.basename(rel))[0])
+                    target = os.path.join(output_dir, stem + '-Plot.gcode')
+                    outputs = _publish_final([(tmp, target)], collision=lambda p: os.path.join(
+                        output_dir, b_suffix(os.path.basename(p))), tick=_job_tick)
+            elif kind in ('litho', 'colorpic'):
+                args = dict(payload['args'])
+                image = src if payload.get('source_copy') else _root_image_path(directory, rel)
+                if _image_revision(image) != tuple(args['source_revision']):
+                    raise ValueError('Queued image changed or disappeared; submit again')
+                output_dir = _gensub(directory, kind)
+                generator = make_lithophane if kind == 'litho' else make_colorpic
+                import tempfile
+                from r2_output_group import publish_group
+                with tempfile.TemporaryDirectory(prefix='.r2image-', dir=output_dir) as private:
+                    if kind == 'litho' and 'plate_index' not in payload and args.get('orient')=='FLAT' and args.get('handle')==2:
+                        return _submit_stencil_plates(image,rel,revision,payload,{'plate_count':2},private,output_dir,kind='litho')
+                    output, info = generator(image, out_dir=private, **args)
+                    staged = [output]
+                    if kind == 'litho' and info.get('handle_file'):
+                        handle = info['handle_file']
+                        if not isinstance(handle, str) or os.path.basename(handle) != handle:
+                            raise ValueError('lithophane returned invalid handle name')
+                        staged.append(os.path.join(private, handle))
+                    if any(os.path.dirname(os.path.abspath(p)) != os.path.abspath(private) for p in staged):
+                        raise ValueError('image generator returned invalid output path')
+                    if 'material_temperatures' in payload:
+                        for generated in staged:
+                            _freeze_generated_temperatures(generated, payload['material_temperatures'])
+                    _finalize_before_ready(staged)
+                    if _image_revision(image) != tuple(args['source_revision']):
+                        raise ValueError('Queued image changed during generation; submit again')
+                    from r2_output_names import b_suffix
+                    stem = _image_output_stem(os.path.splitext(os.path.basename(image))[0])
+                    marker = ('ColorPic' if kind == 'colorpic' else
+                              ('Handle' if info.get('kind') == 'stamp-handle' else
+                               ('Stamp' if args.get('stamp') else 'Litho')))
+                    names = [stem + '-' + marker + '.gcode']
+                    if len(staged) > 1:
+                        names.append(stem + '-Handle.gcode')
+                    targets = [(p, os.path.join(output_dir, name)) for p, name in zip(staged, names)]
+                    outputs = _publish_final(targets, collision=lambda p: os.path.join(
+                        output_dir, b_suffix(os.path.basename(p))), tick=_job_tick)
+            elif kind == 'stencil':
+                args = dict(payload['args'])
+                image = src if payload.get('source_copy') else _root_image_path(directory, rel)
+                if _image_revision(image) != tuple(args['source_revision']):
+                    raise ValueError('Queued image changed or disappeared; submit again')
+                output_dir = _gensub(directory, 'collage' if args['mode'] == 'COLLAGE' else 'stencil')
+                if 'plate_index' not in payload:
+                    _, plan = make_stencil(image, out_dir=output_dir, plan_only=True, **args)
+                    if plan['plate_count'] > 1:
+                        import tempfile
+                        with tempfile.TemporaryDirectory(prefix='.r2stencil-plan-',dir=output_dir) as private:
+                            return _submit_stencil_plates(image,rel,revision,payload,plan,private,output_dir)
+                else:
+                    args['plate_index']=payload['plate_index']
+                import tempfile
+                from r2_output_group import publish_group
+                from r2_output_names import insert_marker, b_suffix
+                with tempfile.TemporaryDirectory(prefix='.r2stencil-final-',dir=output_dir) as private:
+                    _, info = make_stencil(image, out_dir=private, **args)
+                    names = info.get('files') or []
+                    if not names or any(not isinstance(f,str) or os.path.basename(f)!=f for f in names):
+                        raise ValueError('stencil returned invalid output names')
+                    staged=[os.path.join(private,name) for name in names]
+                    if 'material_temperatures' in payload:
+                        for generated in staged:
+                            _freeze_generated_temperatures(generated, payload['material_temperatures'])
+                    _finalize_before_ready(staged)
+                    if _image_revision(image) != tuple(args['source_revision']):
+                        raise ValueError('Queued image changed during generation; submit again')
+                    base=os.path.splitext(os.path.basename(rel))[0]
+                    targets=[]
+                    for i,path in enumerate(staged):
+                        index=payload.get('plate_index',i)+1
+                        marker=('Collage%d'%index if args['mode']=='COLLAGE' else
+                                ('Stencil%d'%index if payload.get('plate_total',len(staged))>1 else 'Stencil'))
+                        targets.append((path,os.path.join(output_dir,insert_marker(base,marker)+'.gcode')))
+                    outputs=_publish_final(targets,collision=lambda p:os.path.join(output_dir,b_suffix(os.path.basename(p))),
+                                          tick=_job_tick,coherent=True)
+                print('[stencil] %s: %d plates completed' % (args['mode'], len(outputs)), flush=True)
+            elif kind == 'toolchain':
+                import tempfile, shutil, uuid
+                import toolchain
+                import toolchain_steps
+                from r2_output_group import publish_group
+                from r2_output_names import insert_marker, b_suffix
+                from r2_nozzle import configured_nozzle
+                output_dir = _gensub(directory, 'toolchain')
+                preset = payload['preset']
+                chain_map=None;chain_map_revision=tuple(payload.get('chain_map_revision') or ())
+                if payload.get('chain_map_copy'):
+                    from r2_queue_intake import resolve_snapshot
+                    chain_map=resolve_snapshot(directory,payload['chain_map_copy'])
+                    if not chain_map_revision or _preview_key('',chain_map)!=chain_map_revision:
+                        raise ValueError('Queued toolchain MAP changed or disappeared')
+                final_branch = bool(payload.get('chain_final'))
+                if final_branch:
+                    plan = None
+                else:
+                    plan, errors = toolchain.plan_chain(preset, rel, first_version=1)
+                    if plan is None:
+                        raise ValueError(' | '.join(errors))
+                cfg = os.path.join(os.path.dirname(os.path.abspath(directory).rstrip('/')), 'config', 'printer.cfg')
+                current_bed = _bed_limits(cfg)
+                bed = tuple(payload.get('chain_bed') or job_bed())
+                if len(bed)!=4 or any(not math.isfinite(float(v)) for v in bed):
+                    raise ValueError('invalid frozen chain bed')
+                if (bed[0]<current_bed[0] or bed[1]<current_bed[1] or
+                        bed[2]>current_bed[2] or bed[3]>current_bed[3]):
+                    raise ValueError('configured bed is smaller than frozen chain bed; submit again')
+                nozzle = float(payload.get('chain_nozzle') or (
+                    (job_nozzle() if machine else configured_nozzle(directory)) if plan and any(
+                    step['tool'] in ('blocks','mold','mold_blank') for step in plan['steps']) else .4))
+                with tempfile.TemporaryDirectory(prefix='.r2chain-', dir=output_dir) as workspace:
+                    selected_first=payload.get('chain_plate_index')
+                    if selected_first is not None and (type(selected_first) is not int or selected_first<0 or
+                            not plan or plan['steps'][0]['tool'] not in ('mold','mold_blank')):
+                        raise ValueError('invalid saved chain plate selection')
+                    branch_index = next((i for i, step in enumerate(plan['steps'])
+                        if not (i==0 and selected_first is not None) and toolchain.effective_outputs(step['tool'], step['params']) > 1), None) if plan else None
+                    if branch_index is not None:
+                        # Execute the common prefix once in private storage. The
+                        # branching outputs are immutable inputs for separately
+                        # cancellable, durable jobs for all remaining steps.
+                        split_step = plan['steps'][branch_index]
+                        params = split_step['params']
+                        split_tool = split_step['tool']
+                        simple_split = (split_tool=='cake' and str(params.get('part','')).upper()=='BOTH')
+                        mold_split = split_tool in ('mold','mold_blank')
+                        if simple_split or mold_split:
+                            # Do not generate the halves in the planner. Copy
+                            # the shared prefix to independently queued jobs;
+                            # each job executes its own half and all later steps.
+                            if branch_index:
+                                partial = dict(plan, steps=plan['steps'][:branch_index])
+                                options={'selected_first':selected_first} if selected_first is not None else {}
+                                if chain_map:options['texture_map']=chain_map
+                                common = toolchain_steps.run_branching_chain(
+                                    partial, workspace, src, bed=bed, nozzle=nozzle,
+                                    tick=lambda: _job_tick(step=25), **options)
+                                if len(common)!=1:raise ValueError('unexpected chain prefix branches')
+                                stage=common[0]
+                            else:
+                                stage=os.path.join(workspace,'common.gcode')
+                                shutil.copyfile(src,stage)
+                                if _preview_key('',src)!=revision:
+                                    raise ValueError('chain source changed during branch planning')
+                            selectors=None
+                            if mold_split:
+                                probe=toolchain_steps.system_step_runner(split_tool,params,bed=bed,nozzle=nozzle,plan_only=True)
+                                info=probe(split_step,stage,os.path.join(workspace,'sector-plan.gcode'))
+                                count=info.get('plate_count')
+                                if type(count) is not int or not 1<=count<=16:raise ValueError('invalid mold sector plate count')
+                                branches=[stage]*count;selectors=list(range(count))
+                                variants=[preset['steps'][branch_index:] for _ in branches]
+                            else:
+                                branches=[stage,stage]
+                                parts=('UPPER','LOWER') if split_tool=='cake' else ('TOP','BOTTOM')
+                                variants=[]
+                                for part in parts:
+                                    original=preset['steps'][branch_index]
+                                    variants.append([dict(original,params=dict(original.get('params') or {},part=part))]
+                                                    + preset['steps'][branch_index+1:])
+                        else:
+                            partial = dict(plan, steps=plan['steps'][:branch_index+1])
+                            options={'selected_first':selected_first} if selected_first is not None else {}
+                            if chain_map:options['texture_map']=chain_map
+                            branches = toolchain_steps.run_branching_chain(
+                                partial, workspace, src, bed=bed, nozzle=nozzle,
+                                tick=lambda: _job_tick(step=25), **options)
+                            variants=[preset['steps'][branch_index+1:] for _ in branches]
+                            selectors=None
+                        from r2_queue_intake import snapshot_lock, _copy_snapshot, discard_snapshot
+                        from r2_catalog import atomic
+                        journal = _JOB_STATE.get('durable_journal')
+                        if journal is None or not _JOB_STATE.get('durable_ready'):
+                            raise RuntimeError('persistent queue unavailable; chain branches not accepted')
+                        batch = uuid.uuid4().hex
+                        manifest = os.path.join(output_dir, 'ChainPlan-'+batch+'.json')
+                        records=[]; ids=[]
+                        data_dir=os.path.dirname(os.path.abspath(directory).rstrip('/'))
+                        try:
+                            with snapshot_lock(data_dir):
+                                map_stage=None
+                                if chain_map:
+                                    map_stage=os.path.join(workspace,'chain-map'+os.path.splitext(chain_map)[1])
+                                    shutil.copyfile(chain_map,map_stage)
+                                    if _preview_key('',chain_map)!=chain_map_revision:
+                                        raise ValueError('toolchain MAP changed during planning')
+                                for index, branch in enumerate(branches,1):
+                                    remainder = variants[index-1]
+                                    _job_tick(step=25)
+                                    jid=uuid.uuid4().hex;ids.append(jid)
+                                    ref,rev,_=_copy_snapshot(directory,os.path.relpath(branch,directory),jid,'source')
+                                    suffix=str(payload.get('chain_branch','')) + ('-' if payload.get('chain_branch') else '') + str(index)
+                                    # The frozen branch source already contains the prefix.
+                                    # Keep its logical name separately from the private path,
+                                    # so later steps and restarts retain the whole history.
+                                    completed = plan['steps'][:branch_index if (simple_split or mold_split) else branch_index+1]
+                                    chain_stem = toolchain.output_stem(payload.get('chain_stem') or rel,
+                                                completed, selected_first=selected_first)
+                                    if not (simple_split or mold_split):
+                                        chain_stem = insert_marker(chain_stem, 'Chain%d' % index)
+                                    child=dict(payload,source=rel,source_copy=ref,revision=rev,
+                                               chain_branch=suffix,chain_total=len(branches),chain_stem=chain_stem,
+                                               chain_bed=bed,chain_nozzle=nozzle,
+                                               chain_final=not remainder,
+                                               preset=dict(preset,steps=remainder))
+                                    child.pop('chain_plate_index',None)
+                                    if selectors is not None:child['chain_plate_index']=selectors[index-1]
+                                    if map_stage:
+                                        map_ref,map_rev,_=_copy_snapshot(directory,os.path.relpath(map_stage,directory),jid,'map')
+                                        child['chain_map_copy']=map_ref;child['chain_map_revision']=map_rev
+                                    records.append((jid,child))
+                                if chain_map and _preview_key('',chain_map)!=chain_map_revision:
+                                    raise ValueError('toolchain MAP changed during planning')
+                                if _preview_key('',src)!=revision:
+                                    raise ValueError('chain source changed during branch planning')
+                                atomic(manifest,(json.dumps({'schema':'r2-chain-branches/1','batch':batch,
+                                    'branches':[{'number':i+1,'job_id':jid} for i,(jid,_) in enumerate(records)]},indent=2)+'\n').encode())
+                                _job_tick(step=25);journal.enqueue_plate_batch(records,kind='toolchain',parent_id=getattr(_JOB_REPORT_CONTEXT,'durable_id',None))
+                        except BaseException:
+                            try:
+                                with snapshot_lock(data_dir):
+                                    with journal._connect() as db:
+                                        committed=any(db.execute('SELECT 1 FROM jobs WHERE id=?',(jid,)).fetchone() for jid in ids)
+                                    if not committed:
+                                        for jid in ids:discard_snapshot(data_dir,jid)
+                                        if os.path.exists(manifest):os.unlink(manifest)
+                            except Exception as exc:print('[toolchain] cleanup deferred: %r' % exc,flush=True)
+                            raise
+                        _job_report('RESPOND MSG="Toolchain: %d Zweige einzeln gespeichert"' % len(records))
+                        return [manifest]
+                    if final_branch:
+                        staged=os.path.join(workspace,'result.gcode')
+                        shutil.copyfile(src,staged);finals=[staged]
+                    else:
+                        options={'selected_first':selected_first} if selected_first is not None else {}
+                        if chain_map:options['texture_map']=chain_map
+                        runner = toolchain_steps.plan_step_runner(plan, bed=bed, nozzle=nozzle, **options)
+                        def checkpoint(_index):
+                            _job_tick(step=25)
+                            return False
+                        report = toolchain.run_chain(plan, workspace, src, runner, cancel_check=checkpoint)
+                        if _JOB_STATE.get('kill'):
+                            raise _JobCancelled(_JOB_STATE['kill'])
+                        if not report['ok']:
+                            raise ValueError(report['error'])
+                        finals = [report['final_output']]
+                    if chain_map and _preview_key('',chain_map)!=chain_map_revision:
+                        raise ValueError('toolchain MAP changed during generation')
+                    _finalize_before_ready(finals, src=src)
+                    _job_tick(step=25)
+                    stem = payload.get('chain_stem') or rel
+                    # Existing queued branch records predate chain_stem. Keep
+                    # their branch identity rather than guessing lost history.
+                    if payload.get('chain_branch') and not payload.get('chain_stem'):
+                        stem = insert_marker(stem, 'Chain' + str(payload['chain_branch']).replace('-', ''))
+                    stem = toolchain.output_stem(stem, plan['steps'] if plan else [],
+                                                 selected_first=selected_first)
+                    pairs = [(final, os.path.join(output_dir, stem + '.gcode')) for final in finals]
+                    outputs = _publish_final(pairs, collision=lambda p: os.path.join(
+                        os.path.dirname(p), b_suffix(os.path.basename(p))), tick=lambda: _job_tick(step=25))
+                print('[toolchain] completed: %s' % outputs[0], flush=True)
+            elif kind == 'mold':
+                import tempfile
+                mold_dir = _gensub(directory, 'mold')
+                args=dict(payload['args'])
+                if 'plate_index' not in payload:
+                    _, plan=make_mold(src,out_dir=mold_dir,plan_only=True,**args)
+                    if plan['plate_count']>1:
+                        with tempfile.TemporaryDirectory(prefix='.r2mold-plan-',dir=mold_dir) as private:
+                            return _submit_stencil_plates(src,rel,revision,payload,plan,private,mold_dir,kind='mold')
+                else:args['plate_index']=payload['plate_index']
+                from r2_output_group import publish_group
+                from r2_output_names import insert_marker, b_suffix
+                with tempfile.TemporaryDirectory(prefix='.r2mold-final-',dir=mold_dir) as private:
+                    _, info = make_mold(src, out_dir=private, **args)
+                    files = info['files']
+                    if not files or any(not isinstance(f, str) or os.path.basename(f) != f for f in files):
+                        raise ValueError('mold returned invalid output names')
+                    staged=[os.path.join(private,name) for name in files]
+                    if 'material_temperatures' in payload:
+                        for generated in staged:
+                            _freeze_generated_temperatures(generated, payload['material_temperatures'])
+                    _finalize_before_ready(staged,src=src)
+                    if _preview_key('',src)!=revision:raise ValueError('Queued mold source changed during generation')
+                    targets=[]
+                    for i,path in enumerate(staged):
+                        number=(i if len(staged)>1 else payload.get('plate_index',0))+1
+                        marker='Mold'+(str(number) if len(staged)>1 or payload.get('plate_total',1)>1 else '')
+                        targets.append((path,os.path.join(mold_dir,insert_marker(rel,marker)+'.gcode')))
+                    outputs=_publish_final(targets,collision=lambda p:os.path.join(mold_dir,b_suffix(os.path.basename(p))),
+                                          tick=_job_tick,coherent=True)
+                print('[mold] %d file(s) generated' % len(outputs), flush=True)
+            elif kind == 'cake':
+                import tempfile
+                from r2_cake import cut_cake
+                from r2_output_names import b_suffix
+                output_dir=_gensub(directory,'cake')
+                with tempfile.TemporaryDirectory(prefix='.r2cake-',dir=output_dir) as private:
+                    staged,info=cut_cake(src,out_dir=private,bed=job_bed(),
+                                         tick=lambda:_job_tick(step=25),**dict(payload['args']))
+                    if not staged or any(os.path.dirname(os.path.abspath(p))!=os.path.abspath(private) for p in staged):
+                        raise ValueError('invalid cake output')
+                    outputs=_publish_final([(p,os.path.join(output_dir,os.path.basename(p))) for p in staged],
+                        collision=lambda p:os.path.join(output_dir,b_suffix(os.path.basename(p))),
+                        tick=lambda:_job_tick(step=25),coherent=True)
+                print('[cake] %s: completed'%(', '.join(os.path.basename(p) for p in outputs)),flush=True)
+            elif kind == 'texture':
+                import tempfile
+                from r2_texture import apply_texture
+                from r2_output_names import b_suffix
+                args=dict(payload['args']);map_revision=tuple(payload.get('map_revision') or ())
+                map_path=args.get('map_file')
+                if map_revision and (not map_path or _preview_key('',map_path)!=map_revision):
+                    raise ValueError('Queued texture image changed or disappeared; submit again')
+                output_dir=_gensub(directory,'texture')
+                with tempfile.TemporaryDirectory(prefix='.r2texture-',dir=output_dir) as private:
+                    output,info=apply_texture(src,out_dir=private,progress=_job_led,
+                                              tick=lambda:_job_tick(step=25),**args)
+                    if os.path.dirname(os.path.abspath(output))!=os.path.abspath(private):raise ValueError('invalid texture output')
+                    if map_revision and _preview_key('',map_path)!=map_revision:
+                        raise ValueError('Texture image changed during generation; inspect output and retry')
+                    _meta_finalize(output,src=src)
+                    outputs=_publish_final([(output,os.path.join(output_dir,os.path.basename(output)))],
+                        collision=lambda p:os.path.join(output_dir,b_suffix(os.path.basename(p))),tick=_job_tick)
+                print('[texture] %s: %d shifted, %d ambiguous contours'%(os.path.basename(outputs[0]),info['shifted'],info.get('normal_ambiguous',0)),flush=True)
+                if info.get('normal_ambiguous'):
+                    _moonraker_gcode('RESPOND MSG="Texture: %d open or ambiguous contours use path-side fallback - inspect preview"'%info['normal_ambiguous'],retries=1)
+            elif kind == 'blocks':
+                from r2_extra_generators import run_export
+                from r2_nozzle import configured_nozzle
+                values = dict(payload['values'])
+                values['blocks_src'] = os.path.relpath(src, os.path.realpath(directory))
+                cfg = os.path.join(os.path.dirname(os.path.abspath(directory).rstrip('/')),
+                                   'config', 'printer.cfg')
+                outputs, _ = _publish_tree(lambda root:run_export('blocks', values, root,
+                                        (job_nozzle() if machine else configured_nozzle(directory)), job_bed(), tick=_job_tick,
+                                        trusted_source=src))
+            else:
+                raise ValueError('unknown durable generator')
+            if not no_source and plate_recovered is None and _preview_key('', src) != revision:
+                raise ValueError('Source changed during generation; inspect output and retry')
+            if kind in ('range', 'stencil', 'litho', 'colorpic', 'plot', 'stringart', 'giftbox', 'shape', 'seal', 'ties', 'angles', 'moldblank', 'frame', 'framelist', 'bricks', 'figures', 'brickkit'):
+                label = {'range': 'Range', 'stencil': 'Stencil', 'litho': 'Litho', 'colorpic': 'ColorPic', 'plot': 'Plot', 'stringart': 'StringArt', 'giftbox': 'Giftbox', 'shape': 'Shape', 'seal': 'Seal', 'ties': 'Ties', 'angles': 'Angles', 'moldblank': 'Blank mold', 'frame': 'Frame', 'framelist': 'Frame plate', 'bricks': 'Bricks', 'figures': 'Figures', 'brickkit': 'Brick kit'}[kind]
+                _job_report('RESPOND MSG="%s: %d file(s) ready - select in file list"\n'
+                            'M117 %s ready\n_SOUND_LIB NAME=r2_done' % (label, len(outputs), label))
+            # Durable modifiers can rely solely on the broad
+            # file browser refresh, which is deliberately paused in a held
+            # print dialog. The SD Generated list holds twelve entries; offer
+            # each of the last twelve exact paths after worker validation.
+            # The separate recent shortcuts continue to show only three.
+            for output in list(outputs or [])[-12:]:
+                candidate = os.path.relpath(output, directory)
+                if (candidate.lower().endswith('.gcode') and
+                        not candidate.lower().endswith(('.stl.gcode', '.obj.gcode')) and
+                        _gen_file_safe_path(candidate) and
+                        not candidate.startswith('/') and
+                        all(part not in ('', '.', '..') for part in candidate.split('/'))):
+                    _job_report('_SELECT_FILE FILE="%s"' % candidate)
+            return outputs
+        return run
+
+    def _spawn_job(name, key, fn, outs=None, ram_min=60, durable=None, replay_id=None):
         # R223: ram_min - image jobs (string art, litho, color picture)
         # pass 110: their decode + build needs real headroom. The old flat
         # 60MB gate waved a photo build through that then collapsed the
@@ -30522,8 +37070,16 @@ def watch(directory, interval=5.0, once=False):
                 except Exception:                               # noqa: BLE001
                     pass
                 return False
+            if durable is not None or replay_id is not None:
+                if _JOB_STATE.get('cancel_unclaimed_pending'):
+                    raise RuntimeError('persistent cancellation not yet saved')
+                journal = _JOB_STATE.get('durable_journal')
+                if journal is None or (replay_id is None and not _JOB_STATE.get('durable_ready')):
+                    raise RuntimeError('persistent generator queue unavailable or restoring; request not accepted')
+                jid = replay_id or journal.enqueue(durable[0], durable[1])
+                _JOB_STATE['durable_jobs'][key] = {'id': jid, 'state': 'queued'}
             _JOB_STATE['keys'].add(key)
-            _reg_s = _get_job_registry()
+            _reg_s = _get_job_registry(directory)
             if _reg_s is not None:
                 try:
                     _jid_s, _ = _reg_s.enqueue(name, key, ram_min_mb=ram_min)
@@ -30533,6 +37089,8 @@ def watch(directory, interval=5.0, once=False):
             _JOB_STATE['queue'].append(
                 (name, key, fn, outs, time.monotonic(), None, 0.0, ram_min))
         _genq_push()              # R236: the waiting count went up
+        if durable is not None:
+            _moonraker_gcode('RESPOND MSG="[queue] %s saved - waits for a safe idle window"' % name, retries=1)
         return True
     last_figures_nonce = None        # R126: stylized system figures
     last_plotstatus_nonce = None
@@ -30554,8 +37112,7 @@ def watch(directory, interval=5.0, once=False):
     _spin148 = {'t': time.monotonic(), 'cpu': _self_cpu(), 'loud': 0.0,
                  'win': False}   # R236: job/print activity in the window
     _ram148 = {'loud': 0.0}
-    # R133b: the single generator worker (daemon - dies with the watcher)
-    threading.Thread(target=_job_worker, daemon=True).start()
+    # The worker starts only after boot nonce priming/stale-hold cleanup.
 
     # R166: stale-daemon siren. If the macros on disk are NEWER than this
     # running process, an update restart failed silently and every
@@ -30573,6 +37130,10 @@ def watch(directory, interval=5.0, once=False):
                             # ends the race.
     _pb_hint202 = {'t': 0.0}   # R202: klippy-down advice rate limiter
     _idle_since167 = None          # R167: busy->idle grace timer
+    _durable_try = [-1e9]          # retry journal ownership without polling
+    _catalog_history = [0, False, 0.0]  # bounded repeated receipt repair during idle
+    _durable_seen = set()          # already restored ids, including finished jobs
+    _durable_notice = [-1e9]       # visible errors, rate limited
     try:
         _mcfg166 = open(os.path.join(
             os.path.dirname(os.path.abspath(__file__)),
@@ -30598,6 +37159,12 @@ def watch(directory, interval=5.0, once=False):
     # the SD browser pick loads it back into the list.
     _gensub(directory, 'toolchain')
 
+    def _durable_warn():
+        now = time.monotonic()
+        if now - _durable_notice[0] >= 30.0:
+            _durable_notice[0] = now
+            _moonraker_gcode('RESPOND MSG="[queue] Queue operation not saved - check source and watcher log"\nM117 Queue error', retries=1)
+
     while True:
         stats['files'] = 0
         del NEW_PREVIEW[:]
@@ -30606,7 +37173,7 @@ def watch(directory, interval=5.0, once=False):
         # generator jobs, longer sleep. The cheap channels (selection
         # preview, label fit, file fixes, fix_reselect bookkeeping) stay
         # live; file_fix blocks itself while printing anyway.
-        busy = _printer_busy()
+        busy = _printer_busy(allow_offline=once)
         # R244: the MCU-shutdown watchdog - one cheap /printer/info per
         # cycle. While klippy is DOWN the probe still answers (it is what
         # the UI's red banner reads); the ladder (FIRMWARE_RESTART ->
@@ -30634,14 +37201,107 @@ def watch(directory, interval=5.0, once=False):
             time.sleep(1.0)
             stats['files'] = 0
             continue
-        # R246d: motion-deferred preview pushes go out once the printer
-        # is idle (the 8 s grace above already let the end choreography
-        # finish) - late, but never inside a move window.
-        if not busy and PENDING_PREVIEW:
-            _pend246d = PENDING_PREVIEW[:]
+        # Do not open/replay the persistent journal during motion or print.
+        # A held position-zero source is permitted after homing has settled.
+        if ((not busy or not _printer_busy(allow_waiting=True)) and
+                time.monotonic() - _durable_try[0] >=
+                (5.0 if _JOB_STATE.get('durable_ready') else 30.0)):
+            _durable_try[0] = time.monotonic()
+            try:
+                journal = _JOB_STATE.get('durable_journal')
+                if journal is None:
+                    from r2_durable_queue import DurableQueue
+                    journal = DurableQueue(os.path.dirname(os.path.abspath(directory).rstrip('/')), output_root=directory)
+                    _JOB_STATE['durable_journal'] = journal
+                    atexit.register(journal.close)
+                with _JOB_STATE['lock']:
+                    if _JOB_STATE.get('cancel_unclaimed_pending'):
+                        cutoff = _JOB_STATE.get('pending_cancel_cutoff')
+                        removed = _job_drop_pending_locked(_JOB_STATE, cutoff)
+                        if _JOB_STATE.get('cancel_unclaimed_pending'):
+                            raise RuntimeError('persistent cancellation still pending')
+                        print('[queue] deferred cancellation saved (%d removed)' % removed, flush=True)
+                if _retry_durable_finalizations(_JOB_STATE):
+                    _genq_push()
+                if not busy and not _JOB_STATE.get('busy'):
+                    try:
+                        _catalog_history_tick(journal,_JOB_STATE,_catalog_history)
+                    except Exception as exc:
+                        # Optional historical projection must never stop real jobs.
+                        print('[queue] older receipt repair deferred: %r' % exc, flush=True)
+                if not _JOB_STATE.get('catalog_progress_restored'):
+                    _JOB_STATE['catalog_progress_restored']=_restore_catalog_progress(directory)
+                records = journal.queued()
+                restored = 0
+                with _JOB_STATE['lock']:
+                    _durable_seen.difference_update(_JOB_STATE.pop('durable_retry_forget',set()))
+                    old_retry_waiting=_JOB_STATE.get('durable_retry_waiting',0)
+                    old_unfed=_JOB_STATE.get('durable_unfed_parts',(0,0))
+                    _JOB_STATE['durable_retry_waiting']=journal.retry_waiting()
+                    _JOB_STATE['durable_unfed_parts']=journal.unfed_parts()
+                    retry_count_changed=(old_retry_waiting != _JOB_STATE['durable_retry_waiting'] or old_unfed != _JOB_STATE['durable_unfed_parts'])
+                if retry_count_changed:_genq_push()
+                _durable_seen.intersection_update(row[0] for row in records)
+                for jid, kind, payload in records:
+                    if jid in _durable_seen:
+                        continue
+                    try:
+                        if kind.startswith('intake:'):
+                            kind = kind.split(':', 1)[1]
+                            payload = _intake_payload(kind, payload, directory)
+                            journal.upgrade_intake(jid, kind, payload)
+                        fn = _durable_job(kind, payload)
+                    except (ValueError, KeyError, TypeError, OSError) as exc:
+                        if _job_retryable(exc):
+                            outcome,delay=journal.defer(jid,str(exc),source='queued')
+                            _durable_seen.discard(jid)
+                            with _JOB_STATE['lock']:
+                                _JOB_STATE['durable_retry_waiting']=journal.retry_waiting()
+                            _genq_push()
+                            print('[queue] saved request %s waiting for retry in %ds: %r' % (jid,delay,exc),flush=True)
+                            continue
+                        journal.transition(jid, 'queued', 'failed', str(exc))
+                        _JOB_STATE['catalog_progress_restored']=False
+                        _durable_seen.add(jid)
+                        print('[queue] invalid saved request %s: %r' % (jid, exc), flush=True)
+                        try:
+                            _moonraker_gcode(
+                                'RESPOND MSG="[queue] %s %s failed: %s"\n'
+                                'M117 Queue error\n_SOUND_LIB NAME=r2_error'
+                                % (_queue_error_message(kind, 24), jid[:8],
+                                   _queue_error_message(exc)), retries=1)
+                        except Exception as _notice_error:
+                            print('[queue] failed to notify invalid request: %r' % _notice_error, flush=True)
+                        continue
+                    job_label = (('Bricks plate %d/%d' % (payload['number'], payload['total']))
+                                 if kind in ('bricksplate','strictplate','strictsource') else
+                                 'Bricks Vorbereitung' if kind == 'catalogplan' else
+                                 ('Toolchain Zweig ' + str(payload['chain_branch'])) if kind == 'toolchain' and payload.get('chain_branch') else
+                                 ('Cake ' + str(payload.get('args', {}).get('part', ''))) if kind == 'cake' else
+                                 ('%s %d/%d' % (kind.title(),payload['plate_index']+1,payload['plate_total'])) if kind in ('brickkit','frame','stencil','labels','litho','mold','moldblank') and 'plate_index' in payload else
+                                 ('%s %d/%d' % (kind.title(),payload['plate_number'],payload['plate_total'])) if payload.get('plate_total')
+                                 else kind.title())
+                    if _spawn_job(job_label, 'persist:' + jid, fn,
+                                  ram_min=max(160,min(1000,int(payload.get('ram_min_mb',256)))) if kind=='bricksplate' else (160 if kind=='catalogplan' or (kind=='botanicals' and payload.get('values',{}).get('botanical_export_mode')=='PARTS') else (110 if kind in ('blocks', 'texture', 'mold', 'toolchain', 'stencil', 'litho', 'colorpic', 'plot', 'stringart', 'giftbox', 'moldblank', 'framelist', 'bricks', 'figures', 'brickkit', 'botanicals', 'filefix', 'obj', 'optimized', 'strictsource') else 60)),
+                                  replay_id=jid):
+                        _durable_seen.add(jid)
+                        restored += 1
+                    else:
+                        raise RuntimeError('could not restore persistent job %s' % jid)
+                _JOB_STATE['durable_ready'] = True
+                if restored:
+                    print('[queue] restored %d saved jobs' % restored, flush=True)
+                    _moonraker_gcode('RESPOND MSG="[queue] %d saved jobs resumed"' % restored, retries=1)
+            except Exception as exc:
+                print('[queue] persistent journal unavailable: %r' % exc, flush=True)
+        # A held start dialog counts as busy, even after homing stops. Let its
+        # deferred selection retry while busy; push_preview still requires the
+        # motion and exact-reader gates. Upload previews wait for idle.
+        if PENDING_PREVIEW and (not busy or PENDING_PREVIEW[0]['label'] == 'select'):
+            _pending_preview = PENDING_PREVIEW[:]
             del PENDING_PREVIEW[:]
-            for _pp246d, _pl246d in _pend246d:
-                push_preview(_pp246d, _pl246d)
+            for _preview_req in _pending_preview:
+                push_preview(_preview_req)
         if busy:
             _freeze133 = (
                 'label_gen_nonce', 'cable_tie_nonce', 'angle_nonce',
@@ -30658,6 +37318,9 @@ def watch(directory, interval=5.0, once=False):
                 # missing entirely. The r143 audit parses this tuple
                 # comment-safe since R186, parentheses are fine.
                 'range_nonce',
+                'retract_fix_nonce', 'vol_fix_nonce', 'flowcap_fix_nonce',
+                'travelacc_fix_nonce', 'segments_fix_nonce',
+                'quality_fix_nonce', 'speed_fix_nonce',
                 # R169: optimized-copy jobs wait for idle too (disk I/O
                 # during a print is the .125 shutdown lesson)
                 'opt_nonce', 'opt_load_nonce',
@@ -30666,7 +37329,7 @@ def watch(directory, interval=5.0, once=False):
                 # X/Y, cake cut, string art. All write files or mutate
                 # the browser: disk I/O during a print waits for idle,
                 # same lesson as .125 above.
-                'del_nonce', 'img_pick_nonce', 'scale_nonce',
+                'del_nonce', 'img_pick_nonce', 'img_pick_request', 'scale_nonce',
                 'cake_nonce', 'stringart_nonce',
                 # R214: the STL export reads the whole source and writes a
                 # mesh - that is disk I/O, it waits for idle like the rest
@@ -30727,54 +37390,32 @@ def watch(directory, interval=5.0, once=False):
             # the flag healthy (or a real job owns it).
             _gb227 = str(rv.get('gen_busy', '0')).strip().strip('\'"') \
                 .lower() in ('1', 'true', 'on', 'yes')
-            if _gb227 \
-                    and not _JOB_STATE.get('busy') \
-                    and (_JOB_STATE.get('thread') is None
-                         or not _JOB_STATE['thread'].is_alive()):
-                # R228 (.136y field log): rate-limit EVERYTHING to one
-                # attempt per 10 s (the announce as well as the silent
-                # retries - the print-start backlog scan runs tight passes
-                # and amplified the pushes 8x in 8 s), and GATE on klippy
-                # being ready: every push into a shutdown klippy re-printed
-                # the whole 'MCU shutdown: Timer too close' banner to every
-                # client (the field log stormed it 2x per 6 s after the
-                # crash). Klippy down/error -> silent skip, retry later.
-                if time.monotonic() - _JOB_STATE.get('gb227_t', 0.0) >= 10.0:
-                    _JOB_STATE['gb227_t'] = time.monotonic()
-                    _inf228 = _moonraker_json('/server/info')
-                    if _inf228 \
-                            and str(_inf228.get('klippy_state', '')) == 'ready':
-                        if not _JOB_STATE.get('stale_gb227'):
-                            _JOB_STATE['stale_gb227'] = True
-                            _moonraker_gcode(
-                                'SAVE_VARIABLE VARIABLE=gen_busy VALUE=0\n'
-                                'RESPOND MSG="[queue] stale gen_busy cleared (no '
-                                'generator is running - the flag survived a '
-                                'restart/error) - print starts are free"\n'
-                                'M117 Queue free')
-                            print('[queue] stale gen_busy cleared (reconciled)',
-                                  flush=True)
-                        else:
-                            # announced already - silent retry
-                            _moonraker_gcode(
-                                'SAVE_VARIABLE VARIABLE=gen_busy VALUE=0')
-            else:
-                # flag healthy (or a real job owns it) - rearm the latch
+            if _gb227 and _take_aux():
+                try:
+                    if time.monotonic() - _JOB_STATE.get('gb227_t', 0.0) >= 10.0:
+                        _JOB_STATE['gb227_t'] = time.monotonic()
+                        _inf228 = _moonraker_json('/server/info')
+                        if _inf228 and str(_inf228.get('klippy_state', '')) == 'ready':
+                            ok = _moonraker_gcode('SAVE_VARIABLE VARIABLE=gen_busy VALUE=0', retries=1)
+                            if ok and not _JOB_STATE.get('stale_gb227'):
+                                _JOB_STATE['stale_gb227'] = True
+                                _moonraker_gcode('RESPOND MSG="[queue] stale generator hold cleared"', retries=1)
+                                print('[queue] stale gen_busy cleared (reconciled)', flush=True)
+                finally:
+                    _release_aux()
+            elif not _gb227:
                 _JOB_STATE['stale_gb227'] = False
             # R166: publish which core is running (postproc_build). The
             # update script queries it to PROVE the restart took effect;
             # rate-limited to 10s so a down klippy cannot stall the loop
             # (the push is retried on a later pass until it sticks).
-            # R252: publish WHICH engine runs (stable / experimental copy)
-            # so the LCD row and the update script can prove it.
-            if str(rv.get('postproc_engine', '')) != os.environ.get(
-                    'R2_PP_ENGINE_ACTIVE', 'stable'):
+            # Keep the existing stable status value for compatibility. Ignore
+            # the old environment switch; this process always runs one engine.
+            if str(rv.get('postproc_engine', '')) != 'stable':
                 if time.monotonic() - _pe252_t['t'] >= 10.0:
                     _pe252_t['t'] = time.monotonic()
                     _moonraker_gcode(
-                        'SAVE_VARIABLE VARIABLE=postproc_engine VALUE="\\"%s\\""'
-                        % ('next' if os.environ.get('R2_PP_ENGINE_ACTIVE') == 'next'
-                           else 'stable'))
+                        'SAVE_VARIABLE VARIABLE=postproc_engine VALUE="\\"stable\\""')
             if not _pb216_done[0] \
                     and str(rv.get('postproc_build', '')) != _pb166 \
                     and time.monotonic() - _pb166_t['t'] >= 10.0:
@@ -30817,6 +37458,12 @@ def watch(directory, interval=5.0, once=False):
                 # subset, or a restart mid-print re-fires everything.
                 _np = _prime_nonces(rv)
                 last_preview_nonce = _np['preview_nonce']
+                # Priming still prevents all old jobs from replaying. The
+                # held selection is read-only and may need its card restored
+                # after a watcher restart; confirm reader/epoch/nonce first.
+                _held_preview = _preview_held_after_restart(directory, rv)
+                if _held_preview is not None:
+                    push_preview(_held_preview)
                 last_nonce = _np['range_nonce']
                 last_label_nonce = _np['label_gen_nonce']
                 last_cable_tie_nonce = _np.get('cable_tie_nonce')
@@ -30895,6 +37542,7 @@ def watch(directory, interval=5.0, once=False):
                 # file re-created under the same name since.
                 last_del_nonce = _np.get('del_nonce')        # R175
                 last_img_pick_nonce = _np.get('img_pick_nonce')  # R174
+                last_img_pick_request = _np.get('img_pick_request')
                 last_scale_nonce = _np.get('scale_nonce')    # R176
                 last_cake_nonce = _np.get('cake_nonce')      # R177
                 last_stringart_nonce = _np.get('stringart_nonce')  # R178
@@ -30918,7 +37566,7 @@ def watch(directory, interval=5.0, once=False):
                 # (the wedged photo build took the thread down with the
                 # service). Left up, every print start shows 'Wait:
                 # generating' forever. Drop it once at boot, loudly.
-                if rv.get('gen_busy'):
+                if str(rv.get('gen_busy', '0')).strip().lower() in ('1', 'true', 'on', 'yes'):
                     try:
                         _moonraker_gcode(
                             'SAVE_VARIABLE VARIABLE=gen_busy VALUE=0')
@@ -30928,67 +37576,45 @@ def watch(directory, interval=5.0, once=False):
                     except Exception:                           # noqa: BLE001
                         pass
                 first_prime = False
+                threading.Thread(target=_job_worker, daemon=True, name='r2-generator-worker').start()
             if busy:
                 # generator nonces stay at their last value -> the jobs run
                 # on the first IDLE pass, nothing is lost, nothing races
-                rv = {k: v for k, v in rv.items() if k not in _freeze133}
+                # A fully held, motionless source is usable by explicit
+                # pre-print modifiers; other jobs remain frozen during print.
+                _dialog_ready = not _printer_busy(allow_waiting=True)
+                _dialog_jobs = ('range_nonce', 'blocks_nonce', 'texture_nonce',
+                                'mold_nonce', 'scale_nonce', 'twist_nonce', 'mirror_nonce',
+                                'cake_nonce', 'stringart_nonce', 'toolchain_nonce',
+                                'toolchain_add_nonce', 'toolchain_load_nonce',
+                                'toolchain_op_nonce', 'toolchain_save_nonce')
+                rv = {k: v for k, v in rv.items()
+                      if k not in _freeze133 or (_dialog_ready and k in _dialog_jobs)}
             rrw = str(rv.get('retract_rewrite', '')).strip().lower() in ('true', '1', 'on', 'yes')
             # R62: file preview request - SDCARD_PRINT_FILE stored the selected
             # name; we read the file's parameters NOW and push them to Klipper
             # via moonraker so Pre-Print > File shows them BEFORE the print.
             pn = rv.get('preview_nonce', '')
             if pn and pn != last_preview_nonce:
-                last_preview_nonce = pn
-                pfn = rv.get('preview_file', '')
-                ppath = os.path.join(directory, pfn.strip())
-                if pfn and os.path.isfile(ppath):
-                    # R242: the R195 dialog re-peek must not re-ship the
-                    # ~20 KB script when the R62 selection push just landed
-                    # and klippy still holds the values (Timer-too-close
-                    # field log .137 - the double push hit the homing
-                    # window twice per selection).
-                    if _preview_dup_skip(pfn, ppath):
-                        print('[preview] %s: identical re-peek within %.0fs - '
-                              'heavy push skipped (R242: the selection push just '
-                              'landed, klippy still holds the values)'
-                              % (pfn, _PREVIEW_DEDUP_WIN), flush=True)
-                    elif _printer_moving():
-                        # R255 (.142k, 12.11. FIELD LOG): THIS branch had no
-                        # motion gate at all - the selection script (4 KB with
-                        # the EXCLUDE_OBJECT polygon) went out while the start
-                        # macro was already homing, twice per selection. The
-                        # log shows exactly that: two identical giant scripts
-                        # at 597.375 s, then 'Timer too close' at the end of
-                        # the Z lift (toolhead 115,115,10). The push is not
-                        # dropped - it waits for the printer to stand still.
-                        PENDING_PREVIEW.append((ppath, 'select'))
-                        print('[preview] %s: printer moving (homing/probing) - '
-                              'the push waits for idle' % pfn, flush=True)
-                    else:
-                        try:
-                            script_lines, nvals = _preview_script(ppath)
-                            # R109: file profiles - the moment THIS file is selected,
-                            # its stored settings (pre/post, whichever is newer)
-                            # apply to Pre-Print. The macro no-ops without a
-                            # profile or when auto-load is off.
-                            # R132 field log .92: the macro is FILE_PROFILE_AUTO
-                            # (05_materials.cfg) - the underscore variant spams
-                            # 'Unknown command' on every file selection.
-                            script_lines.append(
-                                'FILE_PROFILE_AUTO FILE="%s"'
-                                % str(pfn).replace('"', '').replace(';', '')
-                                         .replace("'", ''))
-                            try:
-                                ok = _moonraker_gcode('\n'.join(script_lines))
-                                _preview_remember(pfn, ppath, ok)
-                                print(f'[preview] {pfn}: {nvals} values pushed to Klipper'
-                                      + ('' if ok else ' (moonraker unreachable - values not visible in the LCD)'), flush=True)
-                            except Exception as pe:            # noqa: BLE001
-                                _preview_remember(pfn, ppath, False)
-                                print(f'[preview] {pfn}: {nvals} values read, but moonraker is unreachable '
-                                      f'({pe.__class__.__name__}) - the LCD shows them from the print start instead', flush=True)
-                        except Exception as e:              # noqa: BLE001
-                            print(f'[preview] {pfn}: {e!r}', flush=True)
+                pfn = str(rv.get('preview_file', '')).strip()
+                # Capture the actual target/revision and nonce now. A later
+                # A->B->A selection is a different request even for same path.
+                ppath = os.path.join(directory, pfn.lstrip('/'))
+                if _preview_capture_retry['nonce'] != pn:
+                    _preview_capture_retry.update(nonce=pn, count=0)
+                request = _preview_request(directory, ppath, 'select', pn, pfn)
+                if request is not None:
+                    last_preview_nonce = pn
+                    # A new selection supersedes older deferred requests.
+                    PENDING_PREVIEW[:] = []
+                    push_preview(request)
+                else:
+                    _preview_capture_retry['count'] += 1
+                    if _preview_capture_retry['count'] >= 5:
+                        last_preview_nonce = pn
+                        print('[preview:select] %s: could not capture context after 5 attempts' % pfn, flush=True)
+                # Do not consume a briefly unavailable context; after five
+                # failed captures stop retrying until a new selection nonce.
 
             # ---- R169: optimized copy request (the rate-print YES answer) --------
             try:
@@ -31025,7 +37651,7 @@ def watch(directory, interval=5.0, once=False):
                                                  or 0) + 1
                                     _fp240[_dest169] = {
                                         'pre': _snap240, 'pre_ep': _ep240}
-                                    _moonraker_gcode(
+                                    _job_report(
                                         'SAVE_VARIABLE VARIABLE=fp_epoch '
                                         'VALUE=%d\n'
                                         'SAVE_VARIABLE VARIABLE=file_profiles '
@@ -31044,11 +37670,14 @@ def watch(directory, interval=5.0, once=False):
                                           ', '.join(_baked169) or '-'))
                             print(_msg169, flush=True)
                             try:
-                                _moonraker_gcode(
+                                _job_report(
                                     'RESPOND MSG="%s"\nM117 Optimized: saved'
                                     % _msg169.replace('"', ''))
                             except Exception:                   # noqa: BLE001
                                 pass
+                            return [os.path.join(directory, _dest169)]
+                        except _JobCancelled:
+                            raise
                         except Exception as _e169:             # noqa: BLE001
                             print('[opt] copy FAILED: %r' % _e169, flush=True)
                             try:
@@ -31059,6 +37688,7 @@ def watch(directory, interval=5.0, once=False):
                                                  .replace(';', '')[:120])
                             except Exception:                   # noqa: BLE001
                                 pass
+                            raise
                     # R186 audit round: through _spawn_job like every
                     # generator - the bare thread bypassed the one-job-
                     # at-a-time queue and the duplicate-press guard.
@@ -31089,12 +37719,15 @@ def watch(directory, interval=5.0, once=False):
                                         'ending, every 3D program opens it')
                             print(_msg286, flush=True)
                             try:
-                                _moonraker_gcode(
+                                _job_report(
                                     'RESPOND MSG="%s"\nM117 OBJ saved\n'
                                     '_SOUND_LIB NAME=r2_done'
                                     % _msg286.replace('"', ''))
                             except Exception:                   # noqa: BLE001
                                 pass
+                            return [os.path.join(directory, _relout286)]
+                        except _JobCancelled:
+                            raise
                         except Exception as _e286:             # noqa: BLE001
                             print('[obj] export FAILED: %r' % _e286, flush=True)
                             try:
@@ -31106,6 +37739,7 @@ def watch(directory, interval=5.0, once=False):
                                      .replace(';', '')[:120])
                             except Exception:                   # noqa: BLE001
                                 pass
+                            raise
                     _spawn_job('OBJ export', 'obj_export286', _job286)
             except Exception as _e286o:                          # noqa: BLE001
                 print('[obj] dispatch error: %r' % _e286o, flush=True)
@@ -31288,11 +37922,11 @@ def watch(directory, interval=5.0, once=False):
             # ---- R170: MCU-shutdown watchdog --------------------------------------
             # (field report .128: the bed seemed to stay ON until a manual
             # FIRMWARE_RESTART). Klipper turns heaters OFF by design on an
-            # MCU shutdown (3s-confirm watchdog in the firmware) - so this
-            # PROVES the real behavior with a 10-minute temperature curve
-            # and recovers the printer after 5 minutes (user choice).
-            # If the bed temp HOLDS at target -> power is flowing (danger,
-            # wiring/SSR fault). If it decays -> it was off all along.
+            # MCU shutdown (3s-confirm watchdog in the firmware). Record a
+            # 10-minute temperature curve without triggering any restart.
+            # Recovery decisions belong exclusively to _recovery_tick, which
+            # checks the shutdown class and the explicit recovery setting.
+            # Temperature is not proof of power state or wiring safety.
             try:
                 if time.monotonic() - _sd170['last_poll'] >= 2.0:
                     _sd170['last_poll'] = time.monotonic()
@@ -31308,8 +37942,8 @@ def watch(directory, interval=5.0, once=False):
                     with open(_wdlog170, 'a') as _f170:
                         _f170.write(
                             '[%s] SHUTDOWN no.%d detected - 10min evidence '
-                            'window (bed/hotend curve every 5s), auto '
-                            'FIRMWARE_RESTART after 5min\n'
+                            'window (bed/hotend curve every 5s), '
+                            'no restart from evidence watchdog\n'
                             % (time.strftime('%Y-%m-%d %H:%M:%S'),
                                _sd170['events']))
                     print('[watchdog] MCU shutdown detected - evidence '
@@ -31339,20 +37973,6 @@ def watch(directory, interval=5.0, once=False):
                                    _hb170.get('target', -1.0),
                                    _he170.get('temperature', -1.0),
                                    _he170.get('target', -1.0)))
-                    if (not _sd170['restarted'] and _ks170 == 'shutdown'
-                            and _now170 - _sd170['t0'] >= 300.0
-                            and _sd170['events'] <= 2
-                            and _now170 - _sd170['last_auto'] > 3600.0):
-                        _sd170['restarted'] = True
-                        _sd170['last_auto'] = _now170
-                        with open(_wdlog170, 'a') as _f170:
-                            _f170.write('[%s] auto FIRMWARE_RESTART after '
-                                        '5min in shutdown (user choice '
-                                        'R170)\n'
-                                        % time.strftime('%Y-%m-%d %H:%M:%S'))
-                        _moonraker_json('/printer/firmware_restart', body={})
-                        print('[watchdog] auto FIRMWARE_RESTART sent',
-                              flush=True)
                     if _now170 - _sd170['t0'] >= 600.0:
                         _sd170['active'] = False
                         with open(_wdlog170, 'a') as _f170:
@@ -31363,7 +37983,6 @@ def watch(directory, interval=5.0, once=False):
 
             nonce = rv.get('range_nonce', '')
             if nonce and nonce != last_nonce:
-                last_nonce = nonce
                 rsrc, rs, re_ = rv.get('range_src', ''), rv.get('range_start', ''), rv.get('range_end', '')
                 rflo = rv.get('range_floor', '0') or '0'
                 rtop = rv.get('range_top', '0') or '0'
@@ -31387,92 +38006,30 @@ def watch(directory, interval=5.0, once=False):
                     rth = float(rv.get('range_top_hole', 0) or 0)
                 except (TypeError, ValueError):
                     rth = 0.0
-                src_path = os.path.join(directory, rsrc.strip())
-                if rsrc and os.path.isfile(src_path):
-                    try:
-                        # R186: the 'already up to date - skipped' check is
-                        # GONE. It matched only source+range in the file
-                        # name, NOT the parameters: cutting layers 5..10
-                        # once without a top and then adding top=2 (or a
-                        # hole, or brim, or switching outline/footprint)
-                        # was answered with 'already up to date' and the
-                        # user's new top never printed (field report
-                        # .133). A nonce fire is an EXPLICIT user press
-                        # since R186 primes every stored nonce at start -
-                        # the boot re-fire this check once guarded can no
-                        # longer happen. Always rebuild; the R160b naming
-                        # gives the new settings their own file.
-                        if True:
-                            # R160b (.120 field): the build runs as a QUEUED JOB
-                            # (it froze the whole poller on big files) - one
-                            # worker, per-job sounds, and the selection swap
-                            # fires from the job when the file exists.
-                            _rargs62 = dict(
-                                floor=int(float(rflo)), top=int(float(rtop)),
+                try:
+                    rel, src_path = _file_fix_target(directory, rsrc.strip())
+                    revision = _preview_key('', src_path)
+                    if revision is None:
+                        raise ValueError('Range source does not exist')
+                    args = dict(floor=int(float(rflo)), top=int(float(rtop)),
                                 brim=int(float(rbrim)), floor_shape=rfs,
                                 floor_fill=rff, top_shape=rts, top_fill=rtf,
-                                floor_hole=rfh, top_hole=rth, version=1,
-                                out_dir=_gensub(directory, 'range'))
-                            _rs62, _re62 = int(float(rs)), int(float(re_))
-                            # R283 range-guard: read the file's real layer
-                            # count FIRST and clamp the window before the
-                            # job starts - make_range's late ValueError
-                            # ('range 6..750 invalid, file has 100 layers')
-                            # only ever reached the poll log, never the LCD.
-                            try:
-                                _nl62 = 0
-                                with open(src_path, errors='replace') as _fh62:
-                                    for _ln62 in _fh62:
-                                        if _ln62.startswith(';LAYER_CHANGE'):
-                                            _nl62 += 1
-                                if _nl62 > 0:
-                                    if _re62 > _nl62:
-                                        _moonraker_gcode(
-                                            'RESPOND MSG="[range] end %d clamped to %d (file has %d layers)"'
-                                            % (_re62, _nl62, _nl62)
-                                            + '\nM117 Range: end %d -> %d'
-                                            % (_re62, _nl62))
-                                        _re62 = _nl62
-                                    if _rs62 > _re62:
-                                        _moonraker_gcode(
-                                            'RESPOND MSG="[range] start %d beyond end %d - nothing to cut"'
-                                            % (_rs62, _re62)
-                                            + '\nM117 Range: bad window'
-                                            + '\n_SOUND_LIB NAME=r2_error')
-                                        continue
-                            except Exception as _e62g:              # noqa: BLE001
-                                print(f'[range] layer pre-scan failed: '
-                                      f'{_e62g!r}', flush=True)
-
-                            def _range_job62(sp=src_path, a=_rargs62,
-                                             s=_rs62, e=_re62, rvq=rv):
-                                out, nl = make_range(sp, s, e, **a)
-                                print(f'[range] {os.path.basename(out)}: '
-                                      f'layers {s}..{e} ({nl} layers)', flush=True)
-                                # R79: the generated excerpt REPLACES the pending
-                                # selection (field log .62: confirming the dialog
-                                # after generating printed the SOURCE file).
-                                try:
-                                    _rel = os.path.relpath(out, directory)
-                                    _moonraker_gcode(
-                                        'RESPOND MSG="[OK] Range ready: %s%s"'
-                                        % (os.path.basename(out),
-                                           _sel_note(rvq, ' - selected for printing '
-                                                       '(the source selection is released)'))
-                                        + '\nM117 Range ready'
-                                        + '\n_SOUND_LIB NAME=r2_done'
-                                        + _sel_line(rvq, _rel))
-                                except Exception as se:              # noqa: BLE001
-                                    print(f'[range] select-swap unreachable: '
-                                          f'{se.__class__.__name__}', flush=True)
-                                return [out]
-
-                            _spawn_job('Range', 'range:%s:%s-%s' % (rsrc, rs, re_),
-                                       _range_job62)
-                    except Exception as e:              # noqa: BLE001
-                        print(f'[range] {rsrc}: {e!r}', flush=True)
-                else:
-                    print(f'[range] source file not found: {rsrc!r}', flush=True)
+                                floor_hole=rfh, top_hole=rth,
+                                floor_hole_kind=str(rv.get('range_floor_hole_kind','ROUND') or 'ROUND').upper(),
+                                top_hole_kind=str(rv.get('range_top_hole_kind','ROUND') or 'ROUND').upper(),
+                                floor_hole_sides=int(float(rv.get('range_floor_hole_sides',6) or 6)),
+                                top_hole_sides=int(float(rv.get('range_top_hole_sides',6) or 6)), version=1)
+                    payload = {'source': rel, 'revision': list(revision),
+                               'start': int(float(rs)), 'end': int(float(re_)), 'args': args}
+                    fn = _durable_job('range', payload)
+                    if _spawn_job('Range', 'range-request:%s' % nonce, fn,
+                                  durable=('range', payload)):
+                        last_nonce = nonce
+                except Exception as e:
+                    # Do not consume the nonce if the journal is unavailable;
+                    # it can be captured on a later poll while this process lives.
+                    print('[range] request not journalled: %r' % e, flush=True)
+                    _durable_warn()
         except Exception as e:                          # noqa: BLE001
             print(f'[range] poll error: {e!r}', flush=True)
 
@@ -31595,15 +38152,15 @@ def watch(directory, interval=5.0, once=False):
         try:
             rfn85 = rv.get('retract_fix_nonce', '')
             if rfn85 and rfn85 != last_retract_fix_nonce:
-                last_retract_fix_nonce = rfn85
-                file_fix('retract', str(rv.get('retract_fix_file', '')).strip())
+                if file_fix('retract', str(rv.get('retract_fix_file', '')).strip()):
+                    last_retract_fix_nonce = rfn85
         except Exception as e:                              # noqa: BLE001
             print(f'[retractfix] poll error: {e!r}', flush=True)
         try:
             vfn85 = rv.get('vol_fix_nonce', '')
             if vfn85 and vfn85 != last_vol_fix_nonce:
-                last_vol_fix_nonce = vfn85
-                file_fix('vol', str(rv.get('vol_fix_file', '')).strip())
+                if file_fix('vol', str(rv.get('vol_fix_file', '')).strip()):
+                    last_vol_fix_nonce = vfn85
         except Exception as e:                              # noqa: BLE001
             print(f'[volfix] poll error: {e!r}', flush=True)
         # R133 (field log .93): these two blocks were MISSING - the macros
@@ -31614,41 +38171,38 @@ def watch(directory, interval=5.0, once=False):
         try:
             fcn85 = rv.get('flowcap_fix_nonce', '')
             if fcn85 and fcn85 != last_flowcap_nonce:
-                last_flowcap_nonce = fcn85
-                file_fix('flowcap', str(rv.get('flowcap_fix_file', '')).strip())
+                if file_fix('flowcap', str(rv.get('flowcap_fix_file', '')).strip()):
+                    last_flowcap_nonce = fcn85
         except Exception as e:                              # noqa: BLE001
             print(f'[flowcap] poll error: {e!r}', flush=True)
         try:
             tan85 = rv.get('travelacc_fix_nonce', '')
             if tan85 and tan85 != last_travelacc_nonce:
-                last_travelacc_nonce = tan85
-                file_fix('travelacc', str(rv.get('travelacc_fix_file', '')).strip())
+                if file_fix('travelacc', str(rv.get('travelacc_fix_file', '')).strip()):
+                    last_travelacc_nonce = tan85
         except Exception as e:                              # noqa: BLE001
             print(f'[travelacc] poll error: {e!r}', flush=True)
         try:
             sgn85 = rv.get('segments_fix_nonce', '')
             if sgn85 and sgn85 != last_segments_nonce:
-                last_segments_nonce = sgn85
-                file_fix('segments',
-                         str(rv.get('segments_fix_file', '')).strip())
+                if file_fix('segments', str(rv.get('segments_fix_file', '')).strip()):
+                    last_segments_nonce = sgn85
         except Exception as e:                              # noqa: BLE001
             print(f'[segfix] poll error: {e!r}', flush=True)
         # R216 (.136n): QUALITY fix - the golden rule on a sliced file
         try:
             qfn216 = rv.get('quality_fix_nonce', '')
             if qfn216 and qfn216 != last_quality_nonce:
-                last_quality_nonce = qfn216
-                file_fix('quality',
-                         str(rv.get('quality_fix_file', '')).strip())
+                if file_fix('quality', str(rv.get('quality_fix_file', '')).strip()):
+                    last_quality_nonce = qfn216
         except Exception as e:                              # noqa: BLE001
             print(f'[qualfix] poll error: {e!r}', flush=True)
         # R216 (.136n): SPEED fix - direct ways + ironing skipped
         try:
             sfn216 = rv.get('speed_fix_nonce', '')
             if sfn216 and sfn216 != last_speed_nonce:
-                last_speed_nonce = sfn216
-                file_fix('speed',
-                         str(rv.get('speed_fix_file', '')).strip())
+                if file_fix('speed', str(rv.get('speed_fix_file', '')).strip()):
+                    last_speed_nonce = sfn216
         except Exception as e:                              # noqa: BLE001
             print(f'[spdfix] poll error: {e!r}', flush=True)
         # R133c: GEN_QUEUE_CANCEL - drop everything still waiting (the
@@ -31659,8 +38213,11 @@ def watch(directory, interval=5.0, once=False):
                 last_qcancel_nonce = qcn
                 with _JOB_STATE['lock']:
                     nq = _job_drop_pending_locked(_JOB_STATE)
+                    _remain_qcancel = len(_JOB_STATE['queue'])
+                if _remain_qcancel:
+                    _durable_warn()
                 _moonraker_gcode(
-                    'RESPOND MSG="Job queue cleared - %d pending job(s)'
+                    'RESPOND MSG="Queue clear requested - %d pending job(s)'
                     ' dropped. A running job finishes (it is mid-file) -'
                     ' delete its file afterwards if you do not want it"'
                     '\nM117 Queue clear\n_SOUND_LIB NAME=r2_done' % nq)
@@ -31676,25 +38233,15 @@ def watch(directory, interval=5.0, once=False):
                 # R146 (.107): entries can carry a subfolder (Labels/x.gcode)
                 _grel146 = str(rv.get('gen_del_file', '') or '').strip().lstrip('/')
                 _gfn = os.path.basename(_grel146)
-                if (not _is_gen_name(_gfn)
-                        or not _grel146 or '..' in _grel146.split('/')):
-                    _moonraker_gcode(
-                        'RESPOND MSG=\"File delete refused: %s is not a '
-                        'generator output (Vnn_/00_ names only)\"'
-                        '\nM117 Delete refused\n'
-                        '_SOUND_LIB NAME=r2_error' % _gfn)
-                else:
-                    _gp = os.path.join(directory, _grel146)
-                    if os.path.isfile(_gp):
-                        os.remove(_gp)
-                        gen_files_pushed[0] = ''      # refresh the LCD list
-                        _msg, _snd = ('Generated file deleted: %s' % _gfn,
-                                      'r2_done')
-                    else:
-                        _msg, _snd = ('File not found: %s' % _gfn, 'r2_notice')
-                    _moonraker_gcode(
-                        'RESPOND MSG=\"%s\"\nM117 File deleted\n'
-                        '_SOUND_LIB NAME=%s' % (_msg, _snd))
+                try:
+                    _gp = _generated_delete_path(directory, _grel146)
+                    os.unlink(_gp)
+                    gen_files_pushed[0] = ''
+                    _msg, _snd = ('Generated file deleted: %s' % _gfn, 'r2_done')
+                except (OSError, ValueError):
+                    _msg, _snd = ('File delete refused or not found: %s' % _gfn, 'r2_error')
+                _moonraker_gcode(
+                    'RESPOND MSG="%s"\nM117 File delete\n_SOUND_LIB NAME=%s' % (_msg, _snd))
         except Exception as e:                              # noqa: BLE001
             print(f'[gendl] error: {e!r}', flush=True)
 
@@ -31724,6 +38271,19 @@ def watch(directory, interval=5.0, once=False):
                     print('[imgpick] %r -> %s' % (_irel174, _iname174), flush=True)
         except Exception as e:                              # noqa: BLE001
             print(f'[imgpick] error: {e!r}', flush=True)
+
+        # Browser image requests are a single sequence+path snapshot. The
+        # completion macro checks the current sequence after the copy, so an
+        # older in-flight selection cannot publish over a newer one.
+        try:
+            _pick_request = rv.get('img_pick_request', '')
+            if _pick_request and _pick_request != last_img_pick_request:
+                last_img_pick_request = _pick_request
+                _completion = _image_pick_request_command(directory, _pick_request)
+                if not _moonraker_gcode(_completion, retries=1):
+                    print('[imgpick] completion could not be delivered; select again', flush=True)
+        except (ValueError, OSError) as exc:
+            print('[imgpick] invalid request: %r' % exc, flush=True)
 
         # R175d (.130 field wish list): universal delete from the SD browser
         # (generators folder, optimized/, anything on the card). The LCD
@@ -31782,29 +38342,28 @@ def watch(directory, interval=5.0, once=False):
         except Exception as e:                              # noqa: BLE001
             print(f'[del] error: {e!r}', flush=True)
 
-        # R132 field log .92: a fix during the start dialog released the
-        # dialog (the file changes on disk) - after fixing, the file comes
-        # BACK ON ITS OWN: re-select it so only the confirmation is left.
+        # A completed fix is not a new print-start authorization. In
+        # particular, start_confirm may be OFF or the user may have selected
+        # another file while the fix ran. Report readiness without reselecting.
         try:
             frs = str(rv.get('fix_reselect', '') or '').strip()
             if frs:
                 if frs in FIX_DONE:
                     _moonraker_gcode(
                         'SAVE_VARIABLE VARIABLE=fix_reselect VALUE=\'""\'\n'
-                        'RESPOND MSG="[OK] {0} fixed - re-loaded, just '
-                        'confirm the start"\n'
-                        'M117 Fixed - confirm?\n'
-                        '_SOUND_LIB NAME=r2_done\n'
-                        'SDCARD_PRINT_FILE FILENAME="{1}"'.format(frs, frs))
-                    print(f'[fixreselect] {frs} re-selected after fix',
+                        'RESPOND MSG="[OK] File fix finished - select the file '
+                        'explicitly from the file list when ready"\n'
+                        'M117 Fix done: select file\n'
+                        '_SOUND_LIB NAME=r2_done')
+                    print(f'[fixreselect] {frs} fixed; explicit selection required',
                           flush=True)
                     reselect_wait.pop(frs, None)
                 else:
                     # R133: BE PATIENT - the fix may still be queued or
                     # running (the macro writes the nonce after the file
                     # vars, paced). Clearing on the first glance killed
-                    # every auto-reload in the field. 12 passes (~1 min)
-                    # without completion = genuinely stale.
+                    # the completion notice. After 12 passes the pending
+                    # notification is dropped as stale; no print is started.
                     reselect_wait[frs] = reselect_wait.get(frs, 0) + 1
                     if reselect_wait[frs] >= 12:
                         _moonraker_gcode(
@@ -31834,33 +38393,29 @@ def watch(directory, interval=5.0, once=False):
             if _gc223 and _gc223 != last_gclear_nonce:
                 last_gclear_nonce = _gc223
                 with _JOB_STATE['lock']:
-                    _dropped223 = _job_drop_pending_locked(_JOB_STATE)
-                _th224c = _JOB_STATE.get('thread')
-                if _th224c is not None and _th224c.is_alive():
-                    # a build is STILL running (or stuck): hold the flags
-                    _JOB_STATE['busy'] = True
-                    try:
+                    _dropped223 = _job_drop_pending_locked(_JOB_STATE, _queue_barrier_cutoff(rv, 'gen_clear', _gc223))
+                    _running223 = bool(_JOB_STATE.get('busy'))
+                    _remaining223 = len(_JOB_STATE['queue'])
+                _genq_push()
+                if _remaining223 or _JOB_STATE.get('cancel_unclaimed_pending'):
+                    _durable_warn()
+                try:
+                    if _JOB_STATE.get('cancel_unclaimed_pending'):
+                        _moonraker_gcode('RESPOND MSG="[queue] Clear not fully saved - waiting for journal storage"', retries=1)
+                    elif _running223:
                         _moonraker_gcode(
-                            'SAVE_VARIABLE VARIABLE=gen_busy VALUE=1\n'
-                            'RESPOND MSG="[OK] generator queue cleared '
+                            'RESPOND MSG="[queue] clear requested '
                             '(%d queued dropped) - the RUNNING build keeps '
-                            'Wait: generating up until it ends, its result '
-                            'still lands (a stuck one: Pi restart)"\n'
-                            'M117 Gen queue clear\n'
-                            '_SOUND_LIB NAME=r2_notice')
-                    except Exception:                           # noqa: BLE001
-                        pass
-                else:
-                    _JOB_STATE['busy'] = False
-                    try:
+                            'Wait: generating up until it ends"\n'
+                            'M117 Gen queue clear\n_SOUND_LIB NAME=r2_notice'
+                            % _dropped223)
+                    else:
                         _moonraker_gcode(
-                            'SAVE_VARIABLE VARIABLE=gen_busy VALUE=0\n'
-                            'RESPOND MSG="[OK] generator queue cleared '
-                            '(%d queued dropped, flags reset - nothing is '
-                            'running)"\nM117 Gen queue clear\n'
-                            '_SOUND_LIB NAME=r2_done')
-                    except Exception:                           # noqa: BLE001
-                        pass
+                            'RESPOND MSG="[queue] clear requested '
+                            '(%d queued dropped)"\nM117 Gen queue clear\n'
+                            '_SOUND_LIB NAME=r2_done' % _dropped223)
+                except Exception:                           # noqa: BLE001
+                    pass
                 print('[queue] cleared on request (%d queued dropped)'
                       % _dropped223, flush=True)
         except Exception as e:                              # noqa: BLE001
@@ -31868,8 +38423,8 @@ def watch(directory, interval=5.0, once=False):
         # R238 (.136ai field wish): the queue KILL channel - Skip cancels
         # the RUNNING job (the next one starts), Stop cancels + clears the
         # waiting line. The kill flag is consumed by _job_tick inside the
-        # generator hot loops (cooperative - partial output is deleted by
-        # the worker), a job parked in the busy/RAM wait is dropped at its
+        # generator hot loops (cooperative; partial files may remain), a
+        # job parked in the busy/RAM wait is dropped at its
         # next dispatch attempt.
         try:
             _kn238 = rv.get('genq_kill_nonce', '')
@@ -31879,36 +38434,39 @@ def watch(directory, interval=5.0, once=False):
                              or 'SKIP').strip().strip('\'"').upper()
                 if _km238 not in ('SKIP', 'STOP'):
                     _km238 = 'SKIP'
-                _th238 = _JOB_STATE.get('thread')
-                _run238 = (_JOB_STATE.get('busy')
-                           or (_th238 is not None and _th238.is_alive()))
-                if not _run238:
-                    try:
-                        _moonraker_gcode(
-                            'RESPOND MSG="[queue] nothing is building - '
-                            'skip/stop needs a RUNNING job (Clear queue '
-                            'drops the waiting ones)"\nM117 Queue idle')
-                    except Exception:                       # noqa: BLE001
-                        pass
-                else:
-                    _JOB_STATE['kill'] = _km238
-                    _drop238 = 0
-                    if _km238 == 'STOP':
-                        with _JOB_STATE['lock']:
-                            _drop238 = _job_drop_pending_locked(_JOB_STATE)
-                        _genq_push()
-                    try:
+                with _JOB_STATE['lock']:
+                    _run238 = bool(_JOB_STATE.get('busy'))
+                    _cutoff238 = _queue_barrier_cutoff(rv, 'genq_kill', _kn238)
+                    _drop238 = (_job_drop_pending_locked(_JOB_STATE, _cutoff238)
+                                if _km238 == 'STOP' else 0)
+                    if _run238:
+                        # STOP dominates a later SKIP during the same job.
+                        if _JOB_STATE.get('kill') != 'STOP':
+                            _JOB_STATE['kill'] = _km238
+                            _JOB_STATE['kill_cutoff'] = _cutoff238
+                if _km238 == 'STOP':
+                    _genq_push()
+                try:
+                    if _km238 == 'STOP' and _JOB_STATE.get('cancel_unclaimed_pending'):
+                        _moonraker_gcode('RESPOND MSG="[queue] STOP not fully saved - waiting for journal storage"', retries=1)
+                    elif _run238:
                         _moonraker_gcode(
                             'RESPOND MSG="[queue] cancelling the current '
                             'job (%s)%s - it stops at the next safe point, '
-                            'the partial output is deleted"\n'
-                            'M117 Cancelling job'
-                            % (_km238,
-                               ' + %d queued dropped' % _drop238
+                            'check for partial output"\nM117 Cancelling job'
+                            % (_km238, ' + %d queued dropped' % _drop238
                                if _drop238 else ''))
-                    except Exception:                       # noqa: BLE001
-                        pass
-                    print('[queue] kill requested (%s)' % _km238, flush=True)
+                    elif _km238 == 'STOP':
+                        _moonraker_gcode(
+                            'RESPOND MSG="[queue] STOP removed %d waiting '
+                            'job(s)"\nM117 Queue stop' % _drop238)
+                    else:
+                        _moonraker_gcode(
+                            'RESPOND MSG="[queue] nothing is building - '
+                            'skip needs a RUNNING job (Clear queue '
+                            'drops the waiting ones)"\nM117 Queue idle')
+                except Exception:                           # noqa: BLE001
+                    pass
         except Exception as e:                              # noqa: BLE001
             print(f'[queue] kill error: {e!r}', flush=True)
         # R63: label generator request from the LCD (label_gen_nonce bumps per job)
@@ -31948,8 +38506,7 @@ def watch(directory, interval=5.0, once=False):
                     if info_l.get('kind') == 'stamp-handle':
                         fitmsg = 'handle file only'
                     try:
-                        _lab_rel79 = os.path.relpath(
-                            os.path.join(directory, info_l['file']), directory)
+                        _lab_rel79 = os.path.relpath(out_l, directory)
                         # R80: report the FINAL size (auto-grown?) + font -
                         # everything the user needs, no console digging
                         _sz79 = '%.0fx%.0fmm%s' % (
@@ -31975,7 +38532,7 @@ def watch(directory, interval=5.0, once=False):
                                ' (capped)' if info_l.get('stroke_capped') else '',
                                info_l['layers'], 'on' if info_l['tower'] else 'off',
                                _msg168l,
-                               _sel_note(rv, ' - selected for printing'))
+                               _sel_note(rv, ' - available in file list'))
                             + _sel_line(rv, _lab_rel79))
                     except Exception as me:                  # noqa: BLE001
                         print(f'[labels] moonraker unreachable ({me.__class__.__name__})',
@@ -32031,8 +38588,7 @@ def watch(directory, interval=5.0, once=False):
                         material=str(rv.get('material', 'PLA') or 'PLA'),
                         bed=cfg_bed, nozzle=_gen_nozzle(directory), out_dir=_gensub(directory, 'ties'),
                         version=max(1, min(int(_vft('gen_version', 1)), 99)))
-                    _rel86t = os.path.relpath(
-                        os.path.join(directory, info_t['file']), directory)
+                    _rel86t = os.path.relpath(out_t, directory)
                     _msg86t = ('Ties: %s - %d tie(s), %s, strap %.0fx%.0fmm, '
                                '%d layers, head %s (auto), %s%s'
                                % (info_t['file'], info_t['count'], info_t['variant'],
@@ -32040,7 +38596,7 @@ def watch(directory, interval=5.0, once=False):
                                   info_t['head'],
                                   'reusable ball-loop (beads)' if info_t['variant'] == 'LOOP'
                                   else 'classic one-way pawl',
-                                  _sel_note(rv, ' - selected for printing')))
+                                  _sel_note(rv, ' - available in file list')))
                     for _note86t in info_t.get('notes', []):
                         _msg86t += ' | ' + _note86t
                     try:
@@ -32106,10 +38662,9 @@ def watch(directory, interval=5.0, once=False):
                         material=str(rv.get('material', 'PLA') or 'PLA'),
                         bed=cfg_bed, nozzle=_gen_nozzle(directory), out_dir=_gensub(directory, 'angles'),
                         version=max(1, min(int(_vfa('gen_version', 1)), 99)))
-                    _rel86a = os.path.relpath(
-                        os.path.join(directory, info_a['file']), directory)
+                    _rel86a = os.path.relpath(out_a, directory)
                     _msg86a = ('%s: %s - %d plate(s), legs %.0f/%.0fmm, width %.0fmm, '
-                               'holes %s x %.1fmm%s%s, %d layers - selected for printing'
+                               'holes %s x %.1fmm%s%s, %d layers - available in file list'
                                % (info_a['kind'], info_a['file'], info_a['count'],
                                   info_a['legs'][0], info_a['legs'][1], info_a['width'],
                                   info_a['holes'], info_a['hole_d'],
@@ -32141,12 +38696,12 @@ def watch(directory, interval=5.0, once=False):
                         pass
         except Exception as e:                              # noqa: BLE001
             print(f'[angles] poll error: {e!r}', flush=True)
-        # R216: simple geometry generator (shape_nonce bumps per job)
+        # Geometry is queued with a snapshot of its settings; the watcher
+        # must not spend seconds generating while handling status channels.
         try:
             sn = rv.get('shape_nonce', '')
             if sn and sn != last_shape_nonce:
-                last_shape_nonce = sn
-                try:
+                def _shape_job(rv=dict(rv)):
                     def _vsf(key, dflt):
                         try:
                             return float(rv.get(key, dflt) or dflt)
@@ -32180,11 +38735,10 @@ def watch(directory, interval=5.0, once=False):
                         bed=cfg_bed, nozzle=_gen_nozzle(directory),
                         out_dir=_gensub(directory, 'shapes'),
                         version=max(1, min(_vsi('gen_version', 1), 99)))
-                    _rels216 = os.path.relpath(
-                        os.path.join(directory, info_s['file']), directory)
+                    _rels216 = os.path.relpath(out_s, directory)
                     _msgs216 = ('%s: %s - %.0fx%.0fmm, %.0fmm tall, %d wall(s)'
                                 ' (%.2fmm), infill %g%%, %d layers%s - '
-                                'selected for printing'
+                                'available in file list'
                                 % (info_s['kind'], info_s['file'], info_s['w'],
                                    info_s['h'], info_s['height'], info_s['walls'],
                                    info_s['wall_thick'], info_s['infill'],
@@ -32194,7 +38748,7 @@ def watch(directory, interval=5.0, once=False):
                         _msgs216 += ' | ' + _notes216
                     _meta_finalize(out_s)              # R212: thumbnail+meta
                     try:
-                        _moonraker_gcode(
+                        _job_report(
                             'RESPOND MSG="%s"\n'
                             'M117 %s ready\n'
                             '_SOUND_LIB NAME=r2_done'
@@ -32205,17 +38759,9 @@ def watch(directory, interval=5.0, once=False):
                         print(f'[shape] moonraker unreachable '
                               f'({me.__class__.__name__})', flush=True)
                     print('[shape] %s' % _msgs216, flush=True)
-                except Exception as es:                    # noqa: BLE001
-                    print('[shape] FAILED: %r' % es, flush=True)
-                    try:
-                        _moonraker_gcode(
-                            'RESPOND MSG="[shape] failed: %s"\n'
-                            'M117 Shape failed\n'
-                            '_SOUND_LIB NAME=r2_error'
-                            % str(es).replace('"', '')
-                                         .replace(';', '')[:120])
-                    except Exception:                       # noqa: BLE001
-                        pass
+                    return [out_s]
+                if _spawn_job('Shape', 'shape:%s' % sn, _shape_job):
+                    last_shape_nonce = sn
         except Exception as e:                              # noqa: BLE001
             print(f'[shape] channel error: {e!r}', flush=True)
 
@@ -32226,17 +38772,11 @@ def watch(directory, interval=5.0, once=False):
         class _SkipImg89(Exception):    # R246c: busy -> skip this pass
             pass
         try:
-            _imgs89 = []
-            for _fn89 in os.listdir(directory):
-                if not _fn89.lower().endswith(('.png', '.jpg', '.jpeg')):
-                    continue
-                _p89 = os.path.join(directory, _fn89)
-                try:
-                    if os.path.isfile(_p89) and '"' not in _fn89 and "'" not in _fn89:
-                        _imgs89.append((os.path.getmtime(_p89), _fn89))
-                except OSError:
-                    pass
-            _imgs89.sort(reverse=True)
+            # No root walk/header work during a print: perform the existing
+            # idle check before touching the directory, not after the walk.
+            if busy:
+                raise _SkipImg89()
+            _imgs89 = _root_image_entries(directory)
             # R216 (.136n field wish: 'the image list shows only 10 - I
             # want ALL of them'): the list carries up to 60 images now and
             # the LCD pickers (Lithophane / ColorPicture / ArtisticStrings)
@@ -32258,21 +38798,31 @@ def watch(directory, interval=5.0, once=False):
             # a print runs waits for the next idle pass - nothing lost.
             if not _printer_idle_strict():
                 raise _SkipImg89()
+            _revisions89 = [_image_stat_identity(os.lstat(os.path.join(directory, fn)))
+                            for fn in _names89]
             if (_names89 != pushed_images
+                    or _revisions89 != pushed_image_revisions
                     or _pg89 != pushed_img_page
                     or _total89 != pushed_img_total):
                 _val89 = '[' + ','.join("'%s'" % fn for fn in _names89) + ']'
                 # R232: per-image WxH from the HEADER only - the string-art
                 # aspect lock reads it at PICK time, no decode involved
+                # A38-05: the arm/confirm flow binds to CONTENT, not just
+                # the name - push a compact stat identity per visible slot.
+                _revs89 = '[' + ','.join(
+                    "'%d:%d:%d:%d:%d'" % tuple(ident)
+                    for ident in _revisions89) + ']'
                 _dims89 = '[' + ','.join(
                     "'%s'" % _img_header_dims(os.path.join(directory, fn))
                     for fn in _names89) + ']'
                 if _moonraker_gcode(
                         'SET_GCODE_VARIABLE MACRO=_SDM VARIABLE=litho_files VALUE="%s"\n'
                         'SET_GCODE_VARIABLE MACRO=_SDM VARIABLE=litho_dims VALUE="%s"\n'
+                        'SET_GCODE_VARIABLE MACRO=_SDM VARIABLE=litho_revs VALUE="%s"\n'
                         'SET_GCODE_VARIABLE MACRO=_SDM VARIABLE=litho_total VALUE=%d'
-                        % (_val89, _dims89, _total89)):
+                        % (_val89, _dims89, _revs89, _total89)):
                     pushed_images = _names89
+                    pushed_image_revisions = _revisions89
                     pushed_img_page = _pg89
                     pushed_img_total = _total89
                     _moonraker_gcode(
@@ -32304,12 +38854,12 @@ def watch(directory, interval=5.0, once=False):
                     except (TypeError, ValueError):
                         return float(dflt)
 
-                _src89 = os.path.basename(str(rv.get('litho_file', '') or ''))
-                if not _src89.lower().endswith(('.png', '.jpg', '.jpeg')):
-                    raise ValueError('not an image: %r' % _src89)
-                _p89 = os.path.join(directory, _src89)
-                if not os.path.isfile(_p89):
-                    raise ValueError('image not found: %s' % _src89)
+                _src89 = str(rv.get('litho_file', '') or '')
+                _p89 = _root_image_path(directory, _src89)
+                _rev89 = _image_revision(_p89)
+                _armrev89 = str(rv.get('litho_file_rev', '') or '')
+                if _armrev89 and _armrev89 != '%d:%d:%d:%d:%d' % _rev89:
+                    raise ValueError('image changed since it was armed - select it again')
                 _bed89 = _bed_limits(os.path.join(
                     os.path.dirname(os.path.abspath(directory).rstrip('/')),
                     'config', 'printer.cfg'))
@@ -32317,6 +38867,8 @@ def watch(directory, interval=5.0, once=False):
                 if _or106 not in ('STANDING', 'FLAT'):
                     _or106 = 'STANDING'
                 _params89 = dict(
+                    source_revision=_rev89,
+                    mapping=str(rv.get('litho_mapping', 'LINEAR') or 'LINEAR').upper(),
                     height_mm=_vfl89('litho_height', 100.0),
                     layer_h=_vfl89('litho_layer_h', 0.12),
                     levels=max(0, min(int(_vfl89('litho_levels', 0)), 16)),
@@ -32332,11 +38884,15 @@ def watch(directory, interval=5.0, once=False):
                     if str(rv.get('litho_colmode', 'OFF') or 'OFF').upper()
                     in ('OFF', 'LAST', 'EACH') else 'OFF',
                     contrast=_vbl89('litho_contrast', True),
+                    invert=_vbl89('litho_invert', False),
                     # R168: mirror / contour / stamp / handle
                     mirror_x=_vbl89('litho_mirror_x', False),
                     mirror_y=_vbl89('litho_mirror_y', False),
                     contour=max(0, min(int(_vfl89('litho_contour', 0)), 3)),
                     stamp=_vbl89('litho_stamp', False),
+                    stamp_algorithm=str(rv.get('stamp_algorithm', 'LINEAR') or 'LINEAR').upper(),
+                    stamp_speckle_area=float(rv.get('stamp_speckle_area', 0) or 0),
+                    stamp_grow_mm=float(rv.get('stamp_grow_mm', 0) or 0),
                     stamp_base=max(3.5, min(
                         _vfl89('litho_stamp_base', 5.0), 15.0)),
                     stamp_tol=max(0.10, min(
@@ -32350,11 +38906,10 @@ def watch(directory, interval=5.0, once=False):
                     bed=_bed89, nozzle=_gen_nozzle(directory), out_dir=_gensub(directory, 'litho'),
                     version=max(1, min(int(_vfl89('gen_version', 1)), 99)))
 
-                def _litho_job89(p=_p89, params=_params89, src=_src89):
+                def _litho_job89(p=_p89, params=_params89, src=_src89, rvq=dict(rv)):
                     try:
                         out_l, info_l = make_lithophane(p, **params)
-                        _rel89 = os.path.relpath(
-                            os.path.join(directory, info_l['file']), directory)
+                        _rel89 = os.path.relpath(out_l, directory)
                         # R106 (user semantics): FLAT names the picture size
                         # in XY + the Z relief as layers; STANDING names the
                         # classic plate (width x Z print height)
@@ -32382,22 +38937,24 @@ def watch(directory, interval=5.0, once=False):
                             _geo89 += (' | handle: %s (own file, print it'
                                        ' when wanted)' % info_l['handle_file'])
                         _msg89 = ('Litho: %s - from %s, %s, thickness %smm%s'
-                                  ' - selected for printing'
+                                  ' - available in file list'
                                   % (info_l['file'], src, _geo89,
                                      info_l['thickness'],
                                      ', %d levels' % info_l['levels'] if info_l['levels'] else ''))
                         _msg89 += ' | core %s' % POSTPROC_BUILD
                         for _n89 in info_l.get('notes', [])[:2]:
                             _msg89 += ' | ' + _n89
-                        _moonraker_gcode(
+                        _job_report(
                             'RESPOND MSG="%s"\nM117 Litho ready\n'
                             '_SOUND_LIB NAME=r2_done' % _msg89
-                            + _sel_line(rv, _rel89))
-                        _outs89 = [os.path.join(directory, info_l['file'])]
+                            + _sel_line(rvq, _rel89))
+                        _outs89 = [out_l]
                         if info_l.get('handle_file'):
                             _outs89.append(os.path.join(
-                                directory, info_l['handle_file']))
+                                os.path.dirname(out_l), info_l['handle_file']))
                         return _outs89
+                    except _JobCancelled:
+                        raise
                     except Exception as e:                      # noqa: BLE001
                         print(f'[litho] error: {e!r}', flush=True)
                         try:
@@ -32406,6 +38963,7 @@ def watch(directory, interval=5.0, once=False):
                                 '_SOUND_LIB NAME=r2_error' % e)
                         except Exception:                       # noqa: BLE001
                             pass
+                        raise
 
                 import threading
                 _spawn_job('Litho',
@@ -32413,6 +38971,10 @@ def watch(directory, interval=5.0, once=False):
                            _litho_job89, ram_min=110)   # R223: photo
         except Exception as e:                              # noqa: BLE001
             print(f'[litho] poll error: {e!r}', flush=True)
+            try:
+                _moonraker_gcode('RESPOND MSG="litho: image request failed - see host log"\nM117 Image error')
+            except Exception:  # Notification failure must not become success.
+                pass
 
         # R267 (J9): stencil generator request (stencil_nonce) - runs
         # THREADED like the lithophane (quantization + bridges + gcode).
@@ -32433,54 +38995,60 @@ def watch(directory, interval=5.0, once=False):
                     except (TypeError, ValueError):
                         return float(dflt)
 
-                _st_src267 = os.path.basename(
-                    str(rv.get('stencil_file', '') or ''))
-                if not _st_src267.lower().endswith(('.png', '.jpg', '.jpeg')):
-                    raise ValueError('not an image: %r' % _st_src267)
-                _st_p267 = os.path.join(directory, _st_src267)
-                if not os.path.isfile(_st_p267):
-                    raise ValueError('image not found: %s' % _st_p267)
+                _st_src267 = str(rv.get('stencil_file', '') or '')
+                _st_p267 = _root_image_path(directory, _st_src267)
+                _st_rev267 = _image_revision(_st_p267)
+                _armrev267 = str(rv.get('stencil_file_rev', '') or '')
+                if _armrev267 and _armrev267 != '%d:%d:%d:%d:%d' % _st_rev267:
+                    raise ValueError('image changed since it was armed - select it again')
                 _st_bed267 = _bed_limits(os.path.join(
                     os.path.dirname(os.path.abspath(directory).rstrip('/')),
                     'config', 'printer.cfg'))
                 _st_par267 = dict(
-                    steps=max(2, min(int(_vfl267('stencil_steps', 3)), 4)),
+                    source_revision=_st_rev267,
+                    mode=str(rv.get('stencil_mode', 'SPRAY') or 'SPRAY').upper(),
+                    algorithm=str(rv.get('stencil_algorithm', 'LINEAR') or 'LINEAR').upper(),
+                    steps=max(1, min(int(_vfl267('stencil_steps', 3)), 4)),
                     size_mm=_vfl267('stencil_size', 100.0),
                     layer_h=_vfl267('stencil_layer_h', 0.2),
                     thick=_vfl267('stencil_thick', 0.8),
                     frame_w=_vfl267('stencil_frame', 8.0),
                     hole_d=_vfl267('stencil_hole', 4.2),
+                    speckle_area_mm2=_vfl267('stencil_speckle_area', 0.0),
                     negative=_vbl267('stencil_negative', False),
                     material=str(rv.get('material', 'PLA') or 'PLA'),
                     bed=_st_bed267, nozzle=_gen_nozzle(directory),
-                    out_dir=_gensub(directory, 'stencil'),
+                    out_dir=_gensub(directory, 'collage' if str(rv.get('stencil_mode', 'SPRAY') or 'SPRAY').upper() == 'COLLAGE' else 'stencil'),
                     version=max(1, min(int(_vfl267('gen_version', 1)), 99)))
 
                 def _stl_job267(p=_st_p267, params=_st_par267,
-                                src=_st_src267):
+                                src=_st_src267, rvq=dict(rv)):
                     try:
                         _first, _si = make_stencil(p, **params)
-                        _files267 = [os.path.join(directory, fn)
+                        _files267 = [os.path.join(params['out_dir'], fn)
                                      for fn in _si['files']]
-                        _finalize_before_ready(_files267)
+                        if _si['mode'] != 'COLLAGE':
+                            _finalize_before_ready(_files267)
                         _rel267 = os.path.relpath(_files267[0], directory)
-                        _msg267 = ('Stencil: %d plate(s) from %s - %.0fx%.0fmm,'
+                        _msg267 = ('%s: %d plate(s) from %s - %.0fx%.0fmm,'
                                    ' %.1fmm thick, %d tone band(s), bridges %s,'
                                    ' 4 registration holes D%.1fmm - lightest'
                                    ' first, darkest last, stack on pins'
-                                   ' - selected for printing'
-                                   % (len(_files267), src, _si['width'],
+                                   % (_si['mode'], len(_files267), src, _si['width'],
                                       _si['height'], _si['thickness'],
                                       _si['steps'], _si['bridges'],
                                       _si['hole_d']))
+                        _msg267 += _sel_note(rvq, ' - available in file list')
                         _msg267 += ' | core %s' % POSTPROC_BUILD
                         for _n267 in _si.get('notes', [])[:2]:
                             _msg267 += ' | ' + _n267
-                        _moonraker_gcode(
+                        _job_report(
                             'RESPOND MSG="%s"\nM117 Stencil ready\n'
                             '_SOUND_LIB NAME=r2_done' % _msg267
-                            + _sel_line(rv, _rel267))
+                            + _sel_line(rvq, _rel267))
                         return _files267
+                    except _JobCancelled:
+                        raise
                     except Exception as e:                      # noqa: BLE001
                         print(f'[stencil] error: {e!r}', flush=True)
                         try:
@@ -32490,6 +39058,7 @@ def watch(directory, interval=5.0, once=False):
                                 '_SOUND_LIB NAME=r2_error' % e)
                         except Exception:                       # noqa: BLE001
                             pass
+                        raise
 
                 import threading
                 _spawn_job('Stencil',
@@ -32498,6 +39067,10 @@ def watch(directory, interval=5.0, once=False):
                            _stl_job267, ram_min=110)
         except Exception as e:                              # noqa: BLE001
             print(f'[stencil] poll error: {e!r}', flush=True)
+            try:
+                _moonraker_gcode('RESPOND MSG="stencil: image request failed - see host log"\nM117 Image error')
+            except Exception:  # Notification failure must not become success.
+                pass
 
         # R270 (J2): casting mold request (mold_nonce) - runs THREADED like
         # the stencil (two halves + funnel + vents is a lot of gcode). The
@@ -32522,9 +39095,12 @@ def watch(directory, interval=5.0, once=False):
                         return dflt
                     return v in ('true', '1', 'on', 'yes')
 
-                _m_src270 = os.path.basename(
-                    str(rv.get('mold_file', '') or ''))
-                _m_p270 = os.path.join(directory, _m_src270)
+                _m_src270 = str(rv.get('mold_file', '') or '').strip()
+                _m_p270 = ''
+                if _m_src270:
+                    if _m_src270.startswith('/'):
+                        raise ValueError('source must be relative to SD root')
+                    _m_src270, _m_p270 = _file_fix_target(directory, _m_src270)
                 if not _m_src270:
                     _moonraker_gcode(
                         'RESPOND MSG="Mold: no file selected - pick one '
@@ -32598,7 +39174,7 @@ def watch(directory, interval=5.0, once=False):
                                      src=_m_src270):
                         try:
                             _first270, _mi270 = make_mold(p, **params)
-                            _mfiles270 = [os.path.join(directory, fn)
+                            _mfiles270 = [os.path.join(params['out_dir'], fn)
                                           for fn in _mi270['files']]
                             _mrel270 = os.path.relpath(
                                 _mfiles270[0], directory)
@@ -32611,7 +39187,7 @@ def watch(directory, interval=5.0, once=False):
                                     'figure STANDS: %s, %d+%d layers, '
                                     'pour at the TOP edge, %d vent '
                                     'channel(s), dowels D%.1fmm - '
-                                    'selected for printing'
+                                    'available in file list'
                                     % (len(_mfiles270), src,
                                        _mi270['split'],
                                        _mi270['layers_left'],
@@ -32622,8 +39198,8 @@ def watch(directory, interval=5.0, once=False):
                                 _mmsg270 = ('Mold: %d file(s) from %s - '
                                             'split %s at z %.2f, %d+%d '
                                             'layers, %d vent bore(s), '
-                                            'dowels D%.1fmm - selected '
-                                            'for printing'
+                                            'dowels D%.1fmm - available '
+                                            'in file list'
                                             % (len(_mfiles270), src,
                                                _mi270['split'],
                                                _mi270['z_p'],
@@ -32645,7 +39221,7 @@ def watch(directory, interval=5.0, once=False):
                                        if _mi270['sectors'] == 2 else ''))
                             for _n270 in _mi270.get('notes', [])[:3]:
                                 _mmsg270 += ' | ' + _n270
-                            _moonraker_gcode(
+                            _job_report(
                                 'RESPOND MSG="%s"\nM117 Mold ready\n'
                                 '_SOUND_LIB NAME=r2_done' % _mmsg270
                                 + _sel_line(rv, _mrel270))
@@ -32663,6 +39239,9 @@ def watch(directory, interval=5.0, once=False):
                                     '_SOUND_LIB NAME=r2_error' % ve270)
                             except Exception:               # noqa: BLE001
                                 pass
+                            raise
+                        except _JobCancelled:
+                            raise
                         except Exception as e:              # noqa: BLE001
                             print(f'[mold] error: {e!r}', flush=True)
                             try:
@@ -32672,6 +39251,7 @@ def watch(directory, interval=5.0, once=False):
                                     '_SOUND_LIB NAME=r2_error' % e)
                             except Exception:               # noqa: BLE001
                                 pass
+                            raise
 
                     import threading
                     _spawn_job('Mold',
@@ -32780,7 +39360,7 @@ def watch(directory, interval=5.0, once=False):
                 def _mold_blank_job273(params=_m_par273):
                     try:
                         _first273, _mi273 = make_mold_blank(**params)
-                        _mbfiles273 = [os.path.join(directory, fn)
+                        _mbfiles273 = [os.path.join(params['out_dir'], fn)
                                        for fn in _mi273['files']]
                         _mbrel273 = os.path.relpath(
                             _mbfiles273[0], directory)
@@ -32807,7 +39387,7 @@ def watch(directory, interval=5.0, once=False):
                         _mbmsg273 += ' | core %s' % POSTPROC_BUILD
                         for _nb273 in _mi273.get('notes', [])[:3]:
                             _mbmsg273 += ' | ' + _nb273
-                        _moonraker_gcode(
+                        _job_report(
                             'RESPOND MSG="%s"\nM117 Blank mold ready\n'
                             '_SOUND_LIB NAME=r2_done' % _mbmsg273
                             + _sel_line(rv, _mbrel273))
@@ -32825,6 +39405,9 @@ def watch(directory, interval=5.0, once=False):
                                 '_SOUND_LIB NAME=r2_error' % ve273)
                         except Exception:               # noqa: BLE001
                             pass
+                        raise
+                    except _JobCancelled:
+                        raise
                     except Exception as e:              # noqa: BLE001
                         print(f'[mold_blank] error: {e!r}', flush=True)
                         try:
@@ -32834,6 +39417,7 @@ def watch(directory, interval=5.0, once=False):
                                 '_SOUND_LIB NAME=r2_error' % e)
                         except Exception:               # noqa: BLE001
                             pass
+                        raise
 
                 import threading
                 _spawn_job('Blank mold',
@@ -32869,12 +39453,12 @@ def watch(directory, interval=5.0, once=False):
                     except (TypeError, ValueError):
                         return float(dflt)
 
-                _csrc120 = os.path.basename(str(rv.get('litho_file', '') or ''))
-                if not _csrc120.lower().endswith(('.png', '.jpg', '.jpeg')):
-                    raise ValueError('not an image: %r' % _csrc120)
-                _cp120 = os.path.join(directory, _csrc120)
-                if not os.path.isfile(_cp120):
-                    raise ValueError('image not found: %s' % _csrc120)
+                _csrc120 = str(rv.get('litho_file', '') or '')
+                _cp120 = _root_image_path(directory, _csrc120)
+                _cp_rev120 = _image_revision(_cp120)
+                _armrev120 = str(rv.get('litho_file_rev', '') or '')
+                if _armrev120 and _armrev120 != '%d:%d:%d:%d:%d' % _cp_rev120:
+                    raise ValueError('image changed since it was armed - select it again')
                 _cbed120 = _bed_limits(os.path.join(
                     os.path.dirname(os.path.abspath(directory).rstrip('/')),
                     'config', 'printer.cfg'))
@@ -32882,6 +39466,8 @@ def watch(directory, interval=5.0, once=False):
                 if any(c in _ccols120 for c in '"\\'):
                     _ccols120 = ''
                 _cparams120 = dict(
+                    source_revision=_cp_rev120,
+                    algorithm=str(rv.get('colorpic_algorithm', 'LINEAR') or 'LINEAR').upper(),
                     width_mm=_vfc120('colorpic_width', 120.0),
                     layer_h=_vfc120('colorpic_layer_h', 0.2),
                     bands=max(2, min(int(_vfc120('colorpic_bands', 4)), 8)),
@@ -32891,18 +39477,18 @@ def watch(directory, interval=5.0, once=False):
                     brim_loops=max(0, min(int(_vfc120('colorpic_brim', 3)), 8)),
                     swap=_vbc120('colorpic_swap', True),
                     contrast=_vbc120('colorpic_contrast', True),
+                    invert=_vbc120('colorpic_invert', False),
                     material=str(rv.get('material', 'PLA') or 'PLA'),
                     bed=_cbed120, nozzle=_gen_nozzle(directory), out_dir=_gensub(directory, 'colorpic'),
                     version=max(1, min(int(_vfc120('gen_version', 1)), 99)))
 
-                def _colorpic_job120(p=_cp120, params=_cparams120, src=_csrc120):
+                def _colorpic_job120(p=_cp120, params=_cparams120, src=_csrc120, rvq=dict(rv)):
                     try:
                         out_c, info_c = make_colorpic(p, **params)
-                        _crel120 = os.path.relpath(
-                            os.path.join(directory, info_c['file']), directory)
+                        _crel120 = os.path.relpath(out_c, directory)
                         _cmsg120 = ('ColorPic: %s - from %s, %.0fx%.0fmm, %d '
                                     'color(s) x %.1fmm = %.1fmm thick, %d layers'
-                                    ' - selected for printing'
+                                    ' - available in file list'
                                     % (info_c['file'], src, info_c['width'],
                                        info_c['height'], info_c['bands'],
                                        info_c['band_mm'], info_c['thickness'],
@@ -32911,11 +39497,13 @@ def watch(directory, interval=5.0, once=False):
                             info_c.get('color_names', info_c['colors']))
                         _cmsg120 += (' | M600 at every color change - the nozzle '
                                      'the next color is announced while you swap')
-                        _moonraker_gcode(
+                        _job_report(
                             'RESPOND MSG="%s"\nM117 ColorPic ready\n'
                             '_SOUND_LIB NAME=r2_done' % _cmsg120
-                            + _sel_line(rv, _crel120))
-                        return [os.path.join(directory, info_c['file'])]
+                            + _sel_line(rvq, _crel120))
+                        return [out_c]
+                    except _JobCancelled:
+                        raise
                     except Exception as e:                      # noqa: BLE001
                         print(f'[colorpic] error: {e!r}', flush=True)
                         try:
@@ -32925,6 +39513,7 @@ def watch(directory, interval=5.0, once=False):
                                 '_SOUND_LIB NAME=r2_error' % e)
                         except Exception:                       # noqa: BLE001
                             pass
+                        raise
 
                 import threading
                 _spawn_job('ColorPic',
@@ -32932,6 +39521,10 @@ def watch(directory, interval=5.0, once=False):
                            _colorpic_job120, ram_min=110)   # R223: photo
         except Exception as e:                              # noqa: BLE001
             print(f'[colorpic] poll error: {e!r}', flush=True)
+            try:
+                _moonraker_gcode('RESPOND MSG="colorpic: image request failed - see host log"\nM117 Image error')
+            except Exception:  # Notification failure must not become success.
+                pass
 
         # .42/.43 FLOW: same FIFO/idle/RAM/STOP; explicit SD file or preflight, never autostart.
         if not busy:
@@ -32949,7 +39542,8 @@ def watch(directory, interval=5.0, once=False):
                 from r2_catalog_service import poll as _catalog_poll
                 _catalog_poll(catalog_state, rv, directory, _spawn_job,
                               _moonraker_gcode, _job_tick,
-                              bed=_bed_limits(os.path.join(os.path.dirname(os.path.abspath(directory).rstrip('/')),'config','printer.cfg')))
+                              bed=_bed_limits(os.path.join(os.path.dirname(os.path.abspath(directory).rstrip('/')),'config','printer.cfg')),
+                              non_artifact=_QUEUE_NON_ARTIFACT, submit_plates=_submit_brick_plates)
             except Exception:
                 # Never interpolate remote exception text into G-code.
                 print('[catalog] request failed; old local data retained', flush=True)
@@ -32969,27 +39563,37 @@ def watch(directory, interval=5.0, once=False):
                 _extra_key = _extra_kind + '_nonce'
                 _extra_nonce = rv.get(_extra_key)
                 if _extra_nonce and _extra_nonce != last_extra_nonces.get(_extra_key):
-                    last_extra_nonces[_extra_key] = _extra_nonce
                     _extra_vars = dict(rv)
-                    _extra_bed = _bed_limits(os.path.join(
-                        os.path.dirname(os.path.abspath(directory).rstrip('/')), 'config', 'printer.cfg'))
-                    _extra_nozzle = _gen_nozzle(directory)
-                    def _extra_job(kind=_extra_kind, values=_extra_vars,
-                                   bed=_extra_bed, nozzle=_extra_nozzle):
-                        try:
+                    if _extra_kind == 'blocks':
+                        rel, source = _file_fix_target(directory, str(rv.get('blocks_src', '')).strip())
+                        revision = _preview_key('', source)
+                        if revision is None:
+                            raise ValueError('Blocks source does not exist')
+                        values = {k: rv.get(k) for k in ('blocks_x', 'blocks_y', 'blocks_z',
+                                                         'blocks_include_all', 'material') if k in rv}
+                        payload = {'source': rel, 'revision': list(revision), 'values': values}
+                        accepted = _spawn_job('Blocks', 'blocks-request:%s' % _extra_nonce,
+                                              _durable_job('blocks', payload), ram_min=110,
+                                              durable=('blocks', payload))
+                    else:
+                        _extra_bed = _bed_limits(os.path.join(
+                            os.path.dirname(os.path.abspath(directory).rstrip('/')), 'config', 'printer.cfg'))
+                        _extra_nozzle = _gen_nozzle(directory)
+                        def _extra_job(values=_extra_vars, bed=_extra_bed, nozzle=_extra_nozzle):
                             from r2_extra_generators import run_export
-                            paths, message = run_export(kind, values, directory, nozzle, bed, tick=_job_tick)
-                            _moonraker_gcode('RESPOND MSG="%s"' % message)
+                            _mode = str(values.get('botanical_export_mode', 'AUDIT') or 'AUDIT').upper()
+                            _kind = 'botanicals_native' if _mode == 'NATIVE' else 'botanicals'
+                            paths, message = run_export(_kind, values, directory, nozzle, bed, tick=_job_tick)
+                            _job_report('RESPOND MSG="%s"' % message)
                             return paths
-                        except Exception as exc:
-                            print('[%s] export error: %r' % (kind, exc), flush=True)
-                            # Fixed message: user-controlled exception text never becomes G-code.
-                            _moonraker_gcode('RESPOND MSG="Export failed - see watcher log. No print selected."')
-                            raise
-                    _spawn_job(_extra_kind.title(), '%s:%s' % (_extra_kind, _extra_nonce),
-                               _extra_job, ram_min=110)
+                        accepted = _spawn_job('Botanicals', 'botanicals:%s' % _extra_nonce,
+                                              _extra_job, ram_min=110)
+                    if accepted:
+                        last_extra_nonces[_extra_key] = _extra_nonce
             except Exception as exc:
-                print('[extra-export] poll error: %r' % exc, flush=True)
+                print('[extra-export] request not queued: %r' % exc, flush=True)
+                if _extra_kind == 'blocks':
+                    _durable_warn()
 
         # R121: building bricks request (bricks_nonce) - runs THREADED like
         # the lithophane (a full plate of bricks is a lot of gcode).
@@ -33035,14 +39639,13 @@ def watch(directory, interval=5.0, once=False):
                 def _bricks_job121(params=_bparams121):
                     try:
                         out_b, info_b = make_bricks(**params)
-                        _brel121 = os.path.relpath(
-                            os.path.join(directory, info_b['file']), directory)
+                        _brel121 = os.path.relpath(out_b, directory)
                         _kinds132 = ', '.join(
                             '%d %s(s)' % (n, k)
                             for k, n in (info_b.get('kinds') or {}).items())
                         _plates132 = info_b.get('plate_files') or []
                         _bmsg121 = ('Bricks: %s - %d part(s) (%s), %d layers,'
-                                    ' %.1fmm tall%s - selected for printing'
+                                    ' %.1fmm tall%s - available in file list'
                                     % (info_b['file'], info_b['count'],
                                        _kinds132 or 'none', info_b['layers'],
                                        info_b['thickness'],
@@ -33053,14 +39656,16 @@ def watch(directory, interval=5.0, once=False):
                             _bmsg121 += ' | ' + _n121
                         _bmsg121 += (' | every part its own object - a failed '
                                      'brick can be excluded and reprinted')
-                        _moonraker_gcode(
+                        _job_report(
                             'RESPOND MSG="%s"\nM117 Bricks ready\n'
                             '_SOUND_LIB NAME=r2_done' % _bmsg121
                             + _sel_line(rv, _brel121))
-                        _ret133 = [os.path.join(directory, f)
+                        _ret133 = [os.path.join(os.path.dirname(out_b), f)
                                    for f in (info_b.get('plate_files')
                                              or [info_b['file']])]
                         return _ret133
+                    except _JobCancelled:
+                        raise
                     except Exception as e:                      # noqa: BLE001
                         print(f'[bricks] error: {e!r}', flush=True)
                         try:
@@ -33070,6 +39675,7 @@ def watch(directory, interval=5.0, once=False):
                                 '_SOUND_LIB NAME=r2_error' % e)
                         except Exception:                       # noqa: BLE001
                             pass
+                        raise
 
                 import threading
                 _spawn_job('Bricks', 'bricks:%r' % (sorted(_bparams121.items()),),
@@ -33163,7 +39769,7 @@ def watch(directory, interval=5.0, once=False):
                         _kmsg125 = ('Brick kit: %s - %d plate(s), %d parts '
                                     '(~%d per plate), %d band(s) of %.1fmm, '
                                     '%d color(s), %d layers - plate A '
-                                    'selected (%s)'
+                                    'available (%s)'
                                     % (_ik125['file'],
                                        len(_ik125['plates']),
                                        _ik125['parts'],
@@ -33186,7 +39792,7 @@ def watch(directory, interval=5.0, once=False):
                         # notify failure logs and retries next cycle, it
                         # never fakes a generation error.
                         try:
-                            _moonraker_gcode(
+                            _job_report(
                                 'RESPOND MSG="%s"\nM117 Kit ready\n'
                                 '_SOUND_LIB NAME=r2_done' % _kmsg125
                                 + _sel_line(rv, _krel125))
@@ -33194,7 +39800,10 @@ def watch(directory, interval=5.0, once=False):
                             print(f'[brickkit] built {_krel125} but notify '
                                   f'failed ({ne125!r}) - not an error, the '
                                   'kit exists', flush=True)
-                        return [_ok125]
+                        return [os.path.join(os.path.dirname(_ok125), f)
+                                for f in (_ik125.get('plates') or [_ik125['file']])]
+                    except _JobCancelled:
+                        raise
                     except Exception as e:                      # noqa: BLE001
                         print(f'[brickkit] error: {e!r}', flush=True)
                         try:
@@ -33204,6 +39813,7 @@ def watch(directory, interval=5.0, once=False):
                                 '_SOUND_LIB NAME=r2_error' % e)
                         except Exception:                       # noqa: BLE001
                             pass
+                        raise
 
                 import threading
                 _spawn_job('Kit', 'kit:%s:%r' % (_kf125, sorted(_kp125.items())),
@@ -33218,7 +39828,7 @@ def watch(directory, interval=5.0, once=False):
             print(f'[brickkit] poll error: {e!r}', flush=True)
 
         # R126: figures request (figures_nonce) - stylized system figures,
-        # original size or % scaled. THREADED like bricks.
+        # nominal or % scaled generic design. THREADED like bricks.
         try:
             _gn126 = rv.get('figures_nonce', '')
             if _gn126 and _gn126 != last_figures_nonce:
@@ -33256,8 +39866,8 @@ def watch(directory, interval=5.0, once=False):
                         _sing132 = _if126.get('mode') == 'SINGLE'
                         _pfiles132 = _if126.get('plate_files') or []
                         _fmsg126 = ('Figure%s: %s - %d figure(s) at %g%%, %s, '
-                                    '%d layers, %.1fmm tall%s - selected for'
-                                    ' printing'
+                                    '%d layers, %.1fmm tall%s - available in'
+                                    ' file list'
                                     % ('' if _if126['count'] == 1 else 's',
                                        _if126['file'], _if126['count'],
                                        _if126['scale'],
@@ -33268,31 +39878,23 @@ def watch(directory, interval=5.0, once=False):
                                        ' - %d plate(s), one color each'
                                        % len(_pfiles132)
                                        if len(_pfiles132) > 1 else ''))
-                        if not _sing132 and abs(_if126['scale'] - 100.0) < 0.5:
-                            _fmsg126 += (' | 100%: hands grip studs and axes,'
-                                         ' hats sit on heads, feet click onto'
-                                         ' studs')
-                        else:
-                            _fmsg126 += ' | scaled - mates only at 100%'
+                        _fmsg126 += (' | generic design, not a verified original.'
+                                     ' Assembly, movement and fit require testing')
                         if _sing132:
-                            _fmsg126 += (' | fused single piece - no assembly,'
-                                         ' no clutch elements (feet still'
-                                         ' click onto studs, hats still fit'
-                                         ' at 100%)')
+                            _fmsg126 += ' | fused single piece'
                         else:
-                            _fmsg126 += (' | assembly without glue: arms'
-                                         ' swing, the head turns - the arm'
-                                         ' prints lying, both holes are real'
-                                         ' through-tubes (R132)')
+                            _fmsg126 += ' | separate pieces; arm prints lying'
                         for _n126 in _if126.get('notes', [])[:3]:
                             _fmsg126 += ' | ' + _n126
-                        _moonraker_gcode(
+                        _job_report(
                             'RESPOND MSG="%s"\nM117 Figures ready\n'
                             '_SOUND_LIB NAME=r2_done' % _fmsg126
                             + _sel_line(rv, _frel126))
-                        return [os.path.join(directory, f)
+                        return [os.path.join(os.path.dirname(_of126), f)
                                 for f in (_if126.get('plate_files')
                                           or [_if126['file']])]
+                    except _JobCancelled:
+                        raise
                     except Exception as e:                      # noqa: BLE001
                         print(f'[figures] error: {e!r}', flush=True)
                         try:
@@ -33302,6 +39904,7 @@ def watch(directory, interval=5.0, once=False):
                                 '_SOUND_LIB NAME=r2_error' % e)
                         except Exception:                       # noqa: BLE001
                             pass
+                        raise
 
                 import threading
                 _spawn_job('Figures', 'figures:%r' % (sorted(_fparams126.items()),),
@@ -33343,10 +39946,9 @@ def watch(directory, interval=5.0, once=False):
                     material=str(rv.get('material', 'PLA') or 'PLA'),
                     bed=_bed89s, nozzle=_gen_nozzle(directory), out_dir=_gensub(directory, 'gaskets'),
                     version=max(1, min(int(_vfs89('gen_version', 1)), 99)))
-                _rel89s = os.path.relpath(
-                    os.path.join(directory, info_s['file']), directory)
+                _rel89s = os.path.relpath(out_s, directory)
                 _msg89s = ('Seal: %s - OD %.0f / ID %.0fmm, height %.2gmm, '
-                           '%s face - selected for printing'
+                           '%s face - available in file list'
                            % (info_s['file'], info_s['od'], info_s['id'],
                               info_s['height'], info_s['profile']))
                 for _n89 in info_s.get('notes', [])[:2]:
@@ -33363,136 +39965,40 @@ def watch(directory, interval=5.0, once=False):
         except Exception as e:                              # noqa: BLE001
             print(f'[seal] poll error: {e!r}', flush=True)
 
-        # R91: TEXTURE tool (texture_nonce) - fuzzy skin / bumps on an EXISTING
-        # file. Separate script, lazy import; writes a NEW _TX file - never an
-        # overwrite, never auto-started (the user checks it in the 3D viewer).
-        # R160b (.120 field log): (1) the source keeps its SUBFOLDER path -
-        # the old basename strip broke every texture on a file from Texture/,
-        # Labels/ ... (the TX output auto-selects itself, so a follow-up
-        # texture always hit 'source file not found' = one error beep, no
-        # file). (2) The build runs as a QUEUED JOB (it used to freeze the
-        # whole poller) with the per-job start/done/abort sounds.
+        # Texture requests use the same durable, revision-checked queue as
+        # Range/Blocks. A request is consumed only after journal acceptance.
         try:
             _tx91 = rv.get('texture_nonce', '')
             if _tx91 and _tx91 != last_texture_nonce:
-                last_texture_nonce = _tx91
-                from r2_texture import apply_texture          # lazy (R91 rule)
-                _rel91 = str(rv.get('texture_file', '') or '').strip().lstrip('/')
-                if '..' in _rel91 or _rel91.startswith('/'):
-                    _rel91 = os.path.basename(_rel91)
+                _rel91, _src91 = _file_fix_target(directory, str(rv.get('texture_file', '') or '').strip())
+                _rev91 = _preview_key('', _src91)
+                if _rev91 is None:
+                    raise ValueError('Texture source does not exist')
                 _bed91 = _bed_limits(os.path.join(
-                    os.path.dirname(os.path.abspath(directory.rstrip('/'))),
-                    'config', 'printer.cfg'))
-                # R237 (.136ah field report 'cannot load images as MAP'):
-                # texture_map is a RELATIVE name (bare root copy or subfolder
-                # pick) - the texture script resolves relatives against the
-                # SOURCE file's folder, which breaks for sources from
-                # Texture/, Labels/ ... Resolve to an ABSOLUTE path here:
-                # the subfolder pick first, then its root copy.
+                    os.path.dirname(os.path.abspath(directory.rstrip('/'))), 'config', 'printer.cfg'))
                 _map91 = str(rv.get('texture_map', '') or '').strip().lstrip('/')
-                if _map91 and '..' not in _map91.split('/'):
-                    _mapc91 = [os.path.join(directory, _map91),
-                               os.path.join(directory, os.path.basename(_map91))]
-                    _map91 = next((c for c in _mapc91 if os.path.isfile(c)),
-                                  _mapc91[0])
-                elif _map91:
-                    _map91 = os.path.basename(_map91)
-                # NOTE: fuzzy/bump values are ABSOLUTE mm - no hidden scaling
-                # (blind-safe parameter rule)
-                _tpar91 = dict(
-                    mode=str(rv.get('texture_mode', 'FUZZY') or 'FUZZY'),
-                    fuzzy_thick=float(rv.get('texture_fuzzy_thick', 0.3)
-                                      or 0.3),
-                    fuzzy_density=float(rv.get('texture_fuzzy_density', 100)
-                                        or 100),
-                    bump_pattern=str(rv.get('texture_pattern', 'GRID')
-                                     or 'GRID'),
-                    bump_scale=float(rv.get('texture_scale', 10.0) or 10.0),
-                    bump_amp=float(rv.get('texture_amp', 0.35) or 0.35),
-                    direction=str(rv.get('texture_dir', 'OUT') or 'OUT'),
-                    seed=int(float(rv.get('texture_seed', 91) or 91)),
-                    zsize=float(rv.get('texture_zsize', 0) or 0) or None,
-                    map_file=(_map91 or None),
-                    map_mode=str(rv.get('texture_map_mode', 'TILE')
-                                 or 'TILE').strip().strip('\'"').upper()
-                    or 'TILE',
-                    map_pos=str(rv.get('texture_map_pos', 'CENTER')
-                                or 'CENTER').strip().strip('\'"').upper()
-                    or 'CENTER',
-                    tilt=str(rv.get('texture_tilt', 'OFF') or 'OFF').upper()
-                         in ('1', 'ON', 'TRUE', 'YES'),
-                    # R286 BLUR: softening radius in mm (0 = sharp) - saved
-                    # by the TEXTURE_APPLY BLUR param and the LCD __blur row,
-                    # passed through to apply_texture(blur=...).
-                    blur=float(rv.get('texture_blur', 0.0) or 0.0),
-                    bed=_bed91,
-                    version=max(1, min(int(float(
-                        rv.get('gen_version', 1) or 1)), 99)))
-
-                def _texture_job91(rel=_rel91, par=_tpar91, rvq=rv):
-                    out_t, info_t = apply_texture(
-                        os.path.join(directory, rel),
-                        out_dir=_gensub(directory, 'texture'), progress=_job_led,
-                        **par)
-                    _meta_finalize(out_t,
-                                   src=os.path.join(directory, rel))  # R212
-                    _snap175 = ''
-                    if info_t.get('mode') == 'BUMPS':
-                        _snap175 = (' [seamless: %d ridges x %d Z-repeats '
-                                    '(eff. %.1f / %.1f mm)]'
-                                    % (info_t.get('ridges', 0),
-                                       info_t.get('z_repeats', 0),
-                                       info_t.get('eff_size', 0.0),
-                                       info_t.get('eff_zsize', 0.0)))
-                        if info_t.get('tilt'):
-                            _snap175 += (' [optional tilt %.1f deg]'
-                                         % info_t['tilt'])
-                        if info_t.get('map_mode') == 'ONCE':
-                            _snap175 += (' [MAP once around, %s]'
-                                         % info_t.get('map_pos', 'CENTER'))
-                        if info_t.get('subdivisions'):
-                            _snap175 += (' [resampled %d segments at <=%.1fmm]'
-                                         % (info_t['subdivisions'],
-                                            info_t.get('sample_step_mm', 1.5)))
-                    _snap237 = ''
-                    if info_t.get('m204_scrub'):
-                        _snap237 = (' [legacy _M204 renamed: %d]'
-                                    % info_t['m204_scrub'])
-                    _msg = ('Texture: %s -> %s (%s%s, %d outer-wall points '
-                            'shifted, %d layers)%s%s'
-                            % (info_t['src'], info_t['file'],
-                               info_t['mode'], _snap175,
-                               info_t['shifted'],
-                               info_t['layers'],
-                               _snap237,
-                               _sel_note(rvq, ' - selected for printing '
-                                             '(replaces the source selection)',
-                                         ' - check it in the 3D viewer, '
-                                         'nothing auto-starts')))
-                    try:
-                        _moonraker_gcode(
-                            'RESPOND MSG="%s"\nM117 Texture ready\n'
-                            '_SOUND_LIB NAME=r2_done' % _msg
-                            + _sel_line(rvq, os.path.relpath(out_t,
-                                                             directory)))
-                    except Exception as me:                   # noqa: BLE001
-                        print(f'[texture] moonraker unreachable '
-                              f'({me.__class__.__name__})', flush=True)
-                    print(f'[texture] {info_t["file"]}: OK '
-                          f'({info_t["shifted"]} pts, {info_t["secs"]}s)',
-                          flush=True)
-                    return [out_t]
-
-                _spawn_job('Texture', 'texture:%s:%s' % (
-                    _rel91, sorted(_tpar91.items())), _texture_job91)
-        except ValueError as ve91:
-            try:
-                _moonraker_gcode(
-                    'RESPOND MSG="Texture: %s"\nM117 Texture error\n'
-                    '_SOUND_LIB NAME=r2_error' % ve91)
-            except Exception:                               # noqa: BLE001
-                pass
-            print(f'[texture] guard: {ve91}', flush=True)
+                if _map91:
+                    _map_rel, _map91 = _file_fix_target(directory, _map91)
+                    if not os.path.isfile(_map91):
+                        _, _map91 = _file_fix_target(directory, os.path.basename(_map_rel))
+                _tpar91 = _texture_watch_params(rv, _map91, _bed91)
+                _map_revision = None
+                if str(_tpar91['mode']).upper() == 'BUMPS' and str(_tpar91['bump_pattern']).upper() == 'MAP':
+                    _map_revision = _preview_key('', _map91) if _map91 else None
+                    if _map_revision is None:
+                        raise ValueError('Texture map image does not exist')
+                else:
+                    _tpar91['map_file'] = None
+                _payload91 = {'source': _rel91, 'revision': list(_rev91),
+                              'args': _tpar91,
+                              'map_revision': list(_map_revision) if _map_revision else None}
+                if _spawn_job('Texture', 'texture-request:%s' % _tx91,
+                              _durable_job('texture', _payload91), ram_min=110,
+                              durable=('texture', _payload91)):
+                    last_texture_nonce = _tx91
+        except Exception as exc:
+            print('[texture] request not queued: %r' % exc, flush=True)
+            _durable_warn()
 
         # R176 (.130 wish list): SCALE X/Y - the wish list wanted the flow
         # recomputed with it. The engine rescales E per move (the 100%
@@ -33502,9 +40008,11 @@ def watch(directory, interval=5.0, once=False):
             _scn176 = rv.get('scale_nonce', '')
             if _scn176 and _scn176 != last_scale_nonce:
                 last_scale_nonce = _scn176
-                _srel176 = str(rv.get('scale_file', '') or '').strip().lstrip('/')
-                if '..' in _srel176 or _srel176.startswith('/'):
-                    _srel176 = os.path.basename(_srel176)
+                _srel176 = str(rv.get('scale_file', '') or '').strip()
+                if _srel176:
+                    if _srel176.startswith('/'):
+                        raise ValueError('source must be relative to SD root')
+                    _srel176, _ = _file_fix_target(directory, _srel176)
                 _sx176 = float(rv.get('scale_x', 100) or 100) / 100.0
                 _sy176 = float(rv.get('scale_y', 100) or 100) / 100.0
                 # R216 taper: top factors (0 = off -> same as the bottom)
@@ -33517,7 +40025,7 @@ def watch(directory, interval=5.0, once=False):
                 # R285: MIDDLE factors (0 = off, percent -> factor)
                 _smx176 = float(rv.get('scale_xy_mid_x', 0) or 0) / 100.0
                 _smy176 = float(rv.get('scale_xy_mid_y', 0) or 0) / 100.0
-                _smpos176 = float(rv.get('scale_xy_mid_pos', 50) or 50)
+                _smpos176 = float(rv.get('scale_xy_mid_pos', 50))
                 _smcurve176 = str(rv.get('scale_xy_mid_curve', 'bezier')
                                   or 'bezier')
                 if not (0.25 <= _smx176 <= 3.0):
@@ -33532,18 +40040,16 @@ def watch(directory, interval=5.0, once=False):
                         'first (Pre-Print > File)\"\nM117 Scale: no file'
                         '\n_SOUND_LIB NAME=r2_notice')
                 else:
+                    _profile176 = _legacy_scale_profile(rv,_sx176,_sy176,
+                        _sxt176 or None,_syt176 or None,_smx176,_smy176,
+                        _smpos176,_smcurve176)
                     def _scale_job176(rel=_srel176, sx=_sx176, sy=_sy176,
-                                      sxt=_sxt176 or None,
-                                      syt=_syt176 or None,
-                                      mx=_smx176, my=_smy176,
-                                      mpos=_smpos176, mcurve=_smcurve176,
-                                      bed=_sbed176, rvq=rv):
+                                      sxt=_sxt176 or None, syt=_syt176 or None,
+                                      profile=_profile176, bed=_sbed176, rvq=rv):
                         out_s, info_s = apply_scale(
                             os.path.join(directory, rel),
                             sx=sx, sy=sy, sxt=sxt, syt=syt,
-                            scale_xy_mid_x=mx, scale_xy_mid_y=my,
-                            scale_xy_mid_pos=mpos, scale_xy_curve=mcurve,
-                            out_dir=_gensub(directory, 'scale'), bed=bed)
+                            out_dir=_gensub(directory, 'scale'), bed=bed, **profile)
                         _tap216 = ('' if not info_s.get('taper') else
                                    ', TAPER to %.0f%%/%.0f%% at the top'
                                    % (info_s['sxt'] * 100, info_s['syt'] * 100))
@@ -33563,7 +40069,7 @@ def watch(directory, interval=5.0, once=False):
                                    info_s['old_size'][0], info_s['old_size'][1],
                                    info_s['new_size'][0], info_s['new_size'][1]))
                         try:
-                            _moonraker_gcode(
+                            _job_report(
                                 'RESPOND MSG=\"%s\"\nM117 Scale ready\n'
                                 '_SOUND_LIB NAME=r2_done' % _msg
                                 + _sel_line(rvq, os.path.relpath(out_s,
@@ -33594,10 +40100,12 @@ def watch(directory, interval=5.0, once=False):
             _twn216 = rv.get('twist_nonce', '')
             if _twn216 and _twn216 != last_twist_nonce:
                 last_twist_nonce = _twn216
-                _twrel216 = str(rv.get('twist_file', '') or '').strip().lstrip('/')
-                if '..' in _twrel216 or _twrel216.startswith('/'):
-                    _twrel216 = os.path.basename(_twrel216)
-                _twdeg216 = float(rv.get('twist_deg', 30) or 30)
+                _twrel216 = str(rv.get('twist_file', '') or '').strip()
+                if _twrel216:
+                    if _twrel216.startswith('/'):
+                        raise ValueError('source must be relative to SD root')
+                    _twrel216, _ = _file_fix_target(directory, _twrel216)
+                _twdeg216 = float(rv.get('twist_deg', 30))
                 _twbed216 = _bed_limits(os.path.join(
                     directory, _twrel216) if _twrel216 else directory)
                 if not _twrel216:
@@ -33613,12 +40121,12 @@ def watch(directory, interval=5.0, once=False):
                             out_dir=_gensub(directory, 'twist'), bed=bed)
                         _msg216t = ('Twist: %s -> %s (%.1f deg around the Z '
                                     'axis, 0 at the bottom -> %.1f at the '
-                                    'top, E verbatim - rotation is '
-                                    'isometric)'
+                                    'top, same-height E preserved; changing-Z flow follows '
+                                    'XY path length)'
                                     % (info_t['src'], info_t['file'],
                                        info_t['deg'], info_t['deg']))
                         try:
-                            _moonraker_gcode(
+                            _job_report(
                                 'RESPOND MSG=\"%s\"\nM117 Twist ready\n'
                                 '_SOUND_LIB NAME=r2_done' % _msg216t
                                 + _sel_line(rvq, os.path.relpath(out_t,
@@ -33649,9 +40157,11 @@ def watch(directory, interval=5.0, once=False):
             _mn224 = rv.get('mirror_nonce', '')
             if _mn224 and _mn224 != last_mirror_nonce:
                 last_mirror_nonce = _mn224
-                _mrel224 = str(rv.get('mirror_file', '') or '').strip().lstrip('/')
-                if '..' in _mrel224 or _mrel224.startswith('/'):
-                    _mrel224 = os.path.basename(_mrel224)
+                _mrel224 = str(rv.get('mirror_file', '') or '').strip()
+                if _mrel224:
+                    if _mrel224.startswith('/'):
+                        raise ValueError('source must be relative to SD root')
+                    _mrel224, _ = _file_fix_target(directory, _mrel224)
                 _maxis224 = str(rv.get('mirror_axis', 'x') or 'x').strip().lower()[:1]
                 _mobj224 = str(rv.get('mirror_obj', '') or '').strip()
                 if not _mrel224:
@@ -33686,7 +40196,7 @@ def watch(directory, interval=5.0, once=False):
                                     % (info_m['src'], info_m['file'],
                                        _what224, info_m['axis']))
                         try:
-                            _moonraker_gcode(
+                            _job_report(
                                 'RESPOND MSG=\"%s\"\nM117 Mirror ready\n'
                                 '_SOUND_LIB NAME=r2_done' % _msg224m
                                 + _sel_line(rvq, os.path.relpath(out_m,
@@ -33982,8 +40492,10 @@ def watch(directory, interval=5.0, once=False):
                 if '..' in _tcp259.split('/'):
                     raise ValueError('preset paths may not climb up (..)')
                 _tcr259 = str(rv.get('toolchain_file', '') or '').strip()
-                if '..' in _tcr259 or _tcr259.startswith('/'):
-                    _tcr259 = os.path.basename(_tcr259)
+                if _tcr259:
+                    if _tcr259.startswith('/'):
+                        raise ValueError('source must be relative to SD root')
+                    _tcr259, _ = _file_fix_target(directory, _tcr259)
                 _tcpre259 = None          # Datei-Modus: das Preset
                 _tcjobs259 = None         # Listen-Modus: die Jobs
                 _tcl259 = None
@@ -34071,6 +40583,12 @@ def watch(directory, interval=5.0, once=False):
                             jobs, 'LCD chain',
                             description='Am LCD gebaute Kette (%d Jobs)'
                                         % len(jobs))
+                    # Older nonce senders also use the branch-capable path.
+                    if any(_tcl.effective_outputs(step['tool'], step.get('params')) > 1
+                           for step in pre['steps']):
+                        return _durable_job('toolchain', {'source': rel,
+                            'revision': list(_preview_key('', os.path.join(directory, rel))),
+                            'preset': pre})()
                     # R259: lift the V-number to the next free one - a
                     # second run of the same preset must never collide with
                     # the first run's final output (S22: never overwrite).
@@ -34080,9 +40598,13 @@ def watch(directory, interval=5.0, once=False):
                     if _plan259 is None:
                         raise ValueError(' | '.join(_perr259))
                     _mode259 = 'queue' if _gen_out(rvq) else 'preview'
-                    _bed259 = _bed_limits(os.path.join(directory, rel))
+                    _bed259 = _bed_limits(os.path.join(os.path.dirname(os.path.abspath(directory).rstrip('/')), 'config', 'printer.cfg'))
+                    _chain_nozzle259 = .4
+                    if any(s['tool'] == 'blocks' for s in _plan259['steps']):
+                        from r2_nozzle import configured_nozzle
+                        _chain_nozzle259 = configured_nozzle(directory)
                     _runner259 = _tcst.plan_step_runner(_plan259,
-                                                        bed=_bed259)
+                                                        bed=_bed259, nozzle=_chain_nozzle259)
 
                     def _tc_step259(idx, total, tool):
                         # R261: Fortschritt JE SCHRITT aufs LCD - der Job
@@ -34106,7 +40628,7 @@ def watch(directory, interval=5.0, once=False):
                         _finalize_before_ready([path], src=os.path.join(directory, rel))
                         _rel259 = os.path.relpath(path, directory)
                         try:
-                            _moonraker_gcode(
+                            _job_report(
                                 'RESPOND MSG="Toolchain done: %s through '
                                 '%s (%d steps: %s) -> %s - only the last '
                                 'output stays"\nM117 Chain ready\n'
@@ -34168,15 +40690,17 @@ def watch(directory, interval=5.0, once=False):
             _ccn177 = rv.get('cake_nonce', '')
             if _ccn177 and _ccn177 != last_cake_nonce:
                 last_cake_nonce = _ccn177
-                _crel177 = str(rv.get('cake_file', '') or '').strip().lstrip('/')
-                if '..' in _crel177 or _crel177.startswith('/'):
-                    _crel177 = os.path.basename(_crel177)
+                _crel177 = str(rv.get('cake_file', '') or '').strip()
+                if _crel177:
+                    if _crel177.startswith('/'):
+                        raise ValueError('source must be relative to SD root')
+                    _crel177, _ = _file_fix_target(directory, _crel177)
                 # R224 (.136s field log): yaw is GONE from the tool
                 # (it pointed the tilt - pitch/roll alone say it all)
                 _cyaw177 = 0.0
                 _cpit177 = float(rv.get('cake_pitch', 0) or 0)
                 _croll177 = float(rv.get('cake_roll', 0) or 0)
-                _czoff177 = float(rv.get('cake_zoff', 5) or 5)
+                _czoff177 = float(rv.get('cake_zoff', 5))
                 _cpart177 = str(rv.get('cake_part', 'BOTH')
                                 or 'BOTH').upper()
                 _creo177 = str(rv.get('cake_reorient', 1)) in ('1', 'True', 'true', 'on')
@@ -34197,7 +40721,8 @@ def watch(directory, interval=5.0, once=False):
                             os.path.join(directory, rel),
                             yaw=yaw, pitch=pitch, roll=roll,
                             z_offset=zoff, part=part, reorient=reo,
-                            out_dir=_gensub(directory, 'cake'), bed=bed)
+                            out_dir=_gensub(directory, 'cake'), bed=bed,
+                            tick=lambda: _job_tick(step=25))
                         _msg = ('Cake cut: %s -> %s (plane yaw %.1f / '
                                 'pitch %.1f / roll %.1f at z %.1f, %s'
                                 '%d segments above / %d below - E splits '
@@ -34210,7 +40735,7 @@ def watch(directory, interval=5.0, once=False):
                                    info_c['segments_upper'],
                                    info_c['segments_lower']))
                         try:
-                            _moonraker_gcode(
+                            _job_report(
                                 'RESPOND MSG=\"%s\"\nM117 Cake ready\n'
                                 '_SOUND_LIB NAME=r2_done' % _msg
                                 + _sel_line(rvq, os.path.relpath(
@@ -34273,10 +40798,15 @@ def watch(directory, interval=5.0, once=False):
                     _sarc178 = float(rv.get('stringart_arc', 2.0))
                 except (TypeError, ValueError):
                     _sarc178 = 2.0
-                _ssrc178 = str(rv.get('stringart_src', '') or '').strip().lstrip('/')
-                if '..' in _ssrc178 or _ssrc178.startswith('/'):
-                    _ssrc178 = os.path.basename(_ssrc178)
-                _sbed178 = _bed_limits(directory)
+                _ssrc178 = str(rv.get('stringart_src', '') or '')
+                _srev178 = None
+                if _spat178 == 'PHOTO' and _ssrc178:
+                    _srev178 = _image_revision(_root_image_path(directory, _ssrc178))
+                _armrev178 = str(rv.get('stringart_src_rev', '') or '')
+                if _spat178 == 'PHOTO' and _srev178 is not None and _armrev178 and _armrev178 != '%d:%d:%d:%d:%d' % _srev178:
+                    raise ValueError('image changed since it was armed - select it again')
+                _sbed178 = _bed_limits(os.path.join(
+                    os.path.dirname(os.path.abspath(directory).rstrip('/')), 'config', 'printer.cfg'))
                 if _spat178 == 'PHOTO' and not _ssrc178:
                     _moonraker_gcode(
                         'RESPOND MSG=\"ArtisticStrings: PHOTO needs an image '
@@ -34289,13 +40819,13 @@ def watch(directory, interval=5.0, once=False):
                                           src=_ssrc178, bed=_sbed178,
                                           shp=_ssh178, sw=_sw178,
                                           sh=_sh178, srh=_srh178,
-                                          sarc=_sarc178, rvq=rv):
+                                          sarc=_sarc178, rev=_srev178, rvq=dict(rv)):
                         out_sa, info_sa = make_string_art(
                             src=(os.path.join(directory, src)
                                  if pat == 'PHOTO' else None),
                             pattern=pat, diameter=dia, anchors=anc,
                             lines=lin, shape=shp, size_w=sw, size_h=sh,
-                            ring_h=srh, arc=sarc,
+                            ring_h=srh, arc=sarc, source_revision=rev,
                             out_dir=_gensub(directory, 'stringart'),
                             bed=bed)
                         _msg = ('String art: %s (%s, %.0fmm ring, %d '
@@ -34306,7 +40836,7 @@ def watch(directory, interval=5.0, once=False):
                                    info_sa['diameter'], info_sa['anchors'],
                                    info_sa['lines'], info_sa['bands']))
                         try:
-                            _moonraker_gcode(
+                            _job_report(
                                 'RESPOND MSG=\"%s\"\n'
                                 'M117 ArtisticStrings ready\n'
                                 '_SOUND_LIB NAME=r2_done' % _msg
@@ -34319,9 +40849,10 @@ def watch(directory, interval=5.0, once=False):
                               flush=True)
                         return [out_sa]
 
-                    _spawn_job('StringArt', 'stringart:%s:%s/%s/%s' % (
-                        _spat178, _sdia178, _sanc178, _slin178),
-                        _stringart_job178, ram_min=64)
+                    _spawn_job('StringArt', 'stringart:%r' % ((
+                        _spat178, _ssrc178, _srev178, _sdia178, _sanc178,
+                        _slin178, _ssh178, _sw178, _sh178, _srh178, _sarc178,
+                        _sbed178, _gen_out(rv)),), _stringart_job178, ram_min=64)
                     # R223: photo jobs used to die during the decode (110MB
                     # headroom). R234 (.136ae field log): the R232 planner
                     # needs a MEASURED ~37MB peak (separable IDCT, 288px
@@ -34341,9 +40872,9 @@ def watch(directory, interval=5.0, once=False):
             print(f'[scale] poll error: {e!r}', flush=True)
 
         # R93: FILE CHECK (file_check_nonce) - version census over every
-        # g-code file. RETAG additionally upgrades old/untouched files:
-        # .r2bak backup first, never while a print runs, max 20 per run
-        # (Pi-friendly - run again for the rest).
+        # g-code file. Explicit RETAG/RE-FIX use the same conservative idle
+        # admission and verified original archive as individual file fixes.
+        # Up to 20 files per invocation; no transactional rollback.
         try:
             _fc93 = rv.get('file_check_nonce', '')
             if _fc93 and _fc93 != last_file_check_nonce:
@@ -34363,56 +40894,38 @@ def watch(directory, interval=5.0, once=False):
                              ' [texture]' if _r93['tex'] else ''), flush=True)
                 _up93 = [r for r in rows93 if r['status'] in ('OLD', 'STALE', 'UNTOUCHED')]
                 _extra93 = ''
-                if _retag93:
-                    _st93 = {}
-                    try:
-                        _st93 = _moonraker_status()
-                    except Exception:                          # noqa: BLE001
-                        pass
-                    if ((_st93.get('print_stats') or {}).get('state')
-                            in ('printing', 'paused')):
-                        _extra93 = ' | RETAG refused: printing'
-                    elif not _up93 and not _refix172:
-                        _extra93 = ' | RETAG: nothing to do'
-                    elif _refix172:
-                        _n93 = 0
-                        _fixes93 = 0
-                        for _r93 in rows93[:20]:
-                            _p93 = os.path.join(directory, _r93['name'])
-                            try:
-                                shutil.copy2(_p93, _p93 + '.r2bak')
-                                _f93 = rederive_apply_types(_p93)
-                                _n93 += 1
-                                _fixes93 += _f93
-                                if _f93:
-                                    print('[file-check] re-fix: %s (%d '
-                                          'markers healed)' % (_r93['name'],
-                                                               _f93),
-                                          flush=True)
-                            except OSError as _oe93:
-                                print('[file-check] re-fix failed: %s (%r)'
-                                      % (_r93['name'], _oe93), flush=True)
-                        _extra93 = (' | RE-FIX: %d files, %d markers healed '
-                                    '(backup .r2bak)' % (_n93, _fixes93))
-                        if len(rows93) > 20:
-                            _extra93 += ' - run again for the rest'
+                _sound93 = 'r2_done'
+                if _retag93 or _refix172:
+                    _mode93 = 'refix' if _refix172 else 'retag'
+                    if file_check_cursor_mode != _mode93:
+                        file_check_cursor = ''
+                        file_check_cursor_mode = _mode93
+                    _candidates93 = sorted((r for r in (rows93 if _refix172 else _up93)
+                                            if r['status'] != 'PLOT'), key=lambda r: r['name'])
+                    _candidates93 = [r for r in _candidates93 if r['name'] > file_check_cursor]
+                    if not _candidates93:
+                        file_check_cursor = ''
+                        _extra93 = ' | %s: nothing to do' % ('RE-FIX' if _refix172 else 'RETAG')
                     else:
-                        _n93 = 0
-                        for _r93 in _up93[:20]:
-                            _p93 = os.path.join(directory, _r93['name'])
+                        try:
+                            if not _take_aux():
+                                raise RuntimeError('another local file or generator job is active')
                             try:
-                                shutil.copy2(_p93, _p93 + '.r2bak')
-                                process(_p93)
-                                _n93 += 1
-                                print('[file-check] retag: %s -> current'
-                                      % _r93['name'], flush=True)
-                            except OSError as _oe93:
-                                print('[file-check] retag failed: %s (%r)'
-                                      % (_r93['name'], _oe93), flush=True)
-                        _extra93 = (' | RETAG: %d/%d upgraded (backup .r2bak)'
-                                    % (_n93, len(_up93)))
-                        if len(_up93) > 20:
-                            _extra93 += ' - run again for the rest'
+                                _result93 = _file_check_rewrite_batch(directory, _candidates93, _refix172)
+                            finally:
+                                _release_aux()
+                            file_check_cursor = (_result93['last_name']
+                                                 if _result93['remaining'] else '')
+                            _extra93 = (' | %s: %d processed, %d protected/skipped, %d remaining; '
+                                        'original snapshots in .r2_originals' %
+                                        ('RE-FIX' if _refix172 else 'RETAG', _result93['processed'],
+                                         _result93['skipped'], _result93['remaining']))
+                            if _refix172:
+                                _extra93 += ' (%d markers)' % _result93['markers']
+                        except Exception as _e93:
+                            print('[file-check] rewrite stopped: %r' % _e93, flush=True)
+                            _extra93 = ' | rewrite stopped - see host log; earlier files may have changed'
+                            _sound93 = 'r2_error'
                 _msg93 = ('File check: %d files (root + generator folders) - '
                           '%d current, %d stale '
                           '(v4: RETAG=1 adds the .86 info), %d old, %d '
@@ -34421,10 +40934,11 @@ def watch(directory, interval=5.0, once=False):
                              tot93['old'], tot93['untouched'], tot93['plot']))
                 try:
                     _moonraker_gcode(
-                        'RESPOND MSG="%s%s"\nM117 Files: %dcur %dold %dnew\n'
-                        '_SOUND_LIB NAME=r2_done'
-                        % (_msg93, _extra93, tot93['current'], tot93['old'],
-                           tot93['untouched']))
+                        'RESPOND MSG="%s%s"\nM117 %s\n_SOUND_LIB NAME=%s'
+                        % (_msg93, _extra93,
+                           ('File check error' if _sound93 == 'r2_error' else
+                            'Files: %dcur %dold %dnew' % (tot93['current'], tot93['old'], tot93['untouched'])),
+                           _sound93))
                 except Exception as me93:                      # noqa: BLE001
                     print(f'[file-check] moonraker unreachable '
                           f'({me93.__class__.__name__})', flush=True)
@@ -34549,17 +41063,19 @@ def watch(directory, interval=5.0, once=False):
             _dn89 = rv.get('litho_del_nonce', '')
             if _dn89 and _dn89 != last_litho_del_nonce:
                 last_litho_del_nonce = _dn89
-                _fn89d = os.path.basename(str(rv.get('litho_del_file', '') or ''))
-                if not _fn89d.lower().endswith(('.png', '.jpg', '.jpeg')):
+                _fn89d = str(rv.get('litho_del_file', '') or '')
+                if not _safe_image_name(_fn89d):
                     # LCD slots only ever pass image names - this is a manual
                     # console call: refuse LOUDLY but do not crash the poll
                     _moonraker_gcode(
-                        'RESPOND MSG="Image delete refused: %s is not a '
-                        '.png/.jpg/.jpeg file"\nM117 Delete refused\n'
-                        '_SOUND_LIB NAME=r2_notice' % _fn89d)
+                        'RESPOND MSG="Image delete refused: unsafe name"\n'
+                        'M117 Delete refused\n_SOUND_LIB NAME=r2_notice')
                     raise _SkipHandler()
-                _p89d = os.path.join(directory, _fn89d)
-                if os.path.isfile(_p89d):
+                try:
+                    _p89d = _root_image_path(directory, _fn89d)
+                except FileNotFoundError:
+                    _p89d = None
+                if _p89d:
                     os.remove(_p89d)
                     _msg89d = ('Image deleted: %s - its plotter .gcode (if any) '
                                'stays in the file list' % _fn89d)
@@ -34568,12 +41084,16 @@ def watch(directory, interval=5.0, once=False):
                     _msg89d = 'Image not found: %s' % _fn89d
                     _snd89d = 'r2_notice'
                 _moonraker_gcode(
-                    'RESPOND MSG="%s"\nM117 Image deleted\n'
-                    '_SOUND_LIB NAME=%s' % (_msg89d, _snd89d))
+                    'RESPOND MSG="%s"\nM117 %s\n'
+                    '_SOUND_LIB NAME=%s' % (_msg89d, 'Image deleted' if _p89d else 'Image not found', _snd89d))
         except _SkipHandler:
             pass
         except Exception as e:                              # noqa: BLE001
             print(f'[lithodel] poll error: {e!r}', flush=True)
+            try:
+                _moonraker_gcode('RESPOND MSG="lithodel: image request failed - see host log"\nM117 Image error')
+            except Exception:  # Notification failure must not become success.
+                pass
 
         # R64: resonance diagram request (reso_nonce bumps per job)
         try:
@@ -34610,6 +41130,8 @@ def watch(directory, interval=5.0, once=False):
                                     % (info_r['file'], 'pen plot' if mode_r == 'plot' else 'print',
                                        summ, (' | no CSV for ' + '/'.join(missing)) if missing else '',
                                        'plot' if mode_r == 'plot' else 'print'))
+                    for extra_file in files_r[1:]:
+                        script_r.append('RESPOND MSG="Resonance additional file: %s"' % _queue_error_message(os.path.basename(extra_file), 100))
                     script_r.append('M117 Resonance ready')
                     script_r.append('_SOUND_LIB NAME=r2_done')
                     _sel91r = _sel_line(rv, info_r['file'])
@@ -34668,7 +41190,7 @@ def watch(directory, interval=5.0, once=False):
                             'M117 Bridge ready\n_SOUND_LIB NAME=r2_done'
                             % (info_b['file'], info_b['length'], info_b['short_len'],
                                info_b['short_pct'], info_b['h_long'] - info_b['h_short'],
-                               _sel_note(rv, ' - selected for printing',
+                               _sel_note(rv, ' - available in file list',
                                          ' - start it like any file'))
                             + _sel_line(rv, info_b['file']))
                     except Exception as me:                  # noqa: BLE001
@@ -34686,46 +41208,32 @@ def watch(directory, interval=5.0, once=False):
                         pass
         except Exception as e:                          # noqa: BLE001
             print(f'[bridge] poll error: {e!r}', flush=True)
-        # R64: plot a text file (plot_text_nonce, set by PLOT_TEXT)
+        # Compatibility with old plot_text_nonce clients. This channel is
+        # lossy, but it must never overwrite the source, including .txt.gcode.
         try:
             ptn = rv.get('plot_text_nonce', '')
             if ptn and ptn != last_plottext_nonce:
                 last_plottext_nonce = ptn
                 try:
-                    src_name = str(rv.get('plot_text_file', '') or '').strip().lstrip('/')
-                    if not src_name:
-                        raise ValueError('no file set - PLOT_TEXT FILE=name.txt first')
-                    src = os.path.join(directory, src_name)
-                    if not os.path.isfile(src):
-                        alt = src + '.gcode' if not src.endswith('.gcode') else src
-                        if os.path.isfile(alt):
-                            src = alt
-                    if not os.path.isfile(src):
-                        raise ValueError('file %r not found in the gcodes folder' % src_name)
-                    out_t, nlines, size = text_convert(
-                        src, out=(src if src.endswith('.gcode') else src + '.gcode'),
-                        var_path=VAR_PATH)
+                    src_name = str(rv.get('plot_text_file', '') or '')
+                    if (not src_name or src_name != src_name.strip() or src_name.startswith('/')
+                            or not _gen_file_safe_path(src_name)
+                            or any(p in ('', '.', '..') for p in src_name.split('/'))):
+                        raise ValueError('unsafe text plot source')
+                    _save_legacy_plot_request(directory, src_name, rv, as_text=True)
                     try:
-                        _moonraker_gcode(
-                            'RESPOND MSG="Text plot: %s - %d line(s), %.1fmm letters, one page%s"\n'
-                            'M117 Text ready\n_SOUND_LIB NAME=r2_done'
-                            % (os.path.basename(out_t), nlines, size,
-                               _sel_note(rv, ' - selected (pen mode)',
-                                         ' - start it (pen mode)'))
-                            + _sel_line(rv, os.path.relpath(out_t, directory)))
-                    except Exception as me:                  # noqa: BLE001
-                        print(f'[plottext] moonraker unreachable ({me.__class__.__name__})', flush=True)
-                    print(f'[plottext] {os.path.basename(out_t)}: {nlines} line(s) at {size:g}mm', flush=True)
-                except Exception as e:                      # noqa: BLE001
-                    print(f'[plottext] error: {e}', flush=True)
+                        _moonraker_gcode('RESPOND MSG="Text plot saved in queue"\nM117 Plot saved')
+                    except Exception:
+                        pass  # The queue record is already durable.
+                except Exception as e:
+                    print('[plottext] request error: %r' % e, flush=True)
                     try:
-                        _moonraker_gcode(
-                            'RESPOND MSG="Text plot ERROR: %s"\nM117 Text error\n'
-                            '_SOUND_LIB NAME=r2_error' % e)
-                    except Exception:                       # noqa: BLE001
+                        _moonraker_gcode('RESPOND MSG="Text plot failed: %s"\nM117 Text plot error'
+                                         % _queue_error_message(e))
+                    except Exception:
                         pass
-        except Exception as e:                          # noqa: BLE001
-            print(f'[plottext] poll error: {e!r}', flush=True)
+        except Exception as e:
+            print('[plottext] poll error: %r' % e, flush=True)
         # R134: plot a SELECTED source (plot_nonce + plot_src, set by
         # SDCARD_PRINT_FILE the moment an image/text/pdf/svg was picked in
         # the file list). No auto-conversion on upload anymore - the g-code
@@ -34737,18 +41245,16 @@ def watch(directory, interval=5.0, once=False):
                 last_plot_nonce = _pnn134
                 # R160b: keep the SUBFOLDER path (a plot source picked in a
                 # browser folder broke the same way as the texture source)
-                _src134 = str(rv.get('plot_src', '') or '').strip().lstrip('/')
-                if '..' in _src134:
-                    _src134 = os.path.basename(_src134)
+                _src134 = str(rv.get('plot_src', '') or '')
+                if (not _src134 or _src134 != _src134.strip() or _src134.startswith('/')
+                        or not _gen_file_safe_path(_src134)
+                        or any(p in ('', '.', '..') for p in _src134.split('/'))):
+                    raise ValueError('unsafe plot source')
                 if not PLOT_PAT.search(os.path.basename(_src134)):
                     raise ValueError('not a plot source: %r' % _src134)
-                _p134 = os.path.join(directory, _src134)
-                if not os.path.isfile(_p134):
-                    _alt134 = (_p134 + '.gcode'
-                               if not _src134.lower().endswith('.gcode')
-                               else _p134)
-                    if os.path.isfile(_alt134):
-                        _p134 = _alt134       # tolerate the old .gcode tail
+                _src134, _p134 = _file_fix_target(directory, _src134)
+                if not os.path.isfile(_p134) and not _src134.lower().endswith('.gcode'):
+                    _src134, _p134 = _file_fix_target(directory, _src134 + '.gcode')
                 if not os.path.isfile(_p134):
                     raise ValueError('file not found: %s' % _src134)
                 _done134 = False
@@ -34763,60 +41269,19 @@ def watch(directory, interval=5.0, once=False):
                                 % _src134 + _sel_line(rv, _src134))
                             _done134 = True
                 if not _done134:
-                    _pm134 = PLOT_PAT.search(_src134)
-                    _stem134 = re.sub(
-                        r'[^\w\-.+ ]', '_', PLOT_OPTS.sub(
-                            '', _src134[:_pm134.start()])).strip() or 'src'
-                    _pdir146 = _gensub(directory, 'plot')
-                    _out134 = os.path.join(
-                        _pdir146, 'V%02d_Plot_%s.gcode'
-                        % (_next_gen_version(_pdir146), _stem134))
                     _istxt134 = _src134.lower().endswith(('.txt', '.txt.gcode'))
-
-                    def _plot_job134(p=_p134, out=_out134, src=_src134,
-                                     istxt=_istxt134):
-                        try:
-                            if istxt:
-                                _out_t, _nl, _sz = text_convert(
-                                    p, out=out, var_path=VAR_PATH)
-                                _msg = ('Plot: %s - text, %d line(s), %.1fmm '
-                                        'letters%s'
-                                        % (os.path.basename(_out_t), _nl, _sz,
-                                           _sel_note(
-                                               rv, ' - selected (pen mode)',
-                                               ' - start it (pen mode)')))
-                            else:
-                                _npens, _nl = plot_convert(
-                                    p, var_path=VAR_PATH, out=out)
-                                _mode = ('FILAMENT (heated)' if str(
-                                    rv.get('plot_extrude', 0)).strip().lower()
-                                    in ('1', 'true', 'on', 'yes') else 'pen')
-                                _msg = ('Plot: %s - %d pen(s), %d line(s), %s '
-                                        'mode%s'
-                                        % (os.path.basename(out), _npens, _nl,
-                                           _mode,
-                                           _sel_note(
-                                               rv, ' - selected',
-                                               ' - start it from the file '
-                                               'list')))
-                            _moonraker_gcode(
-                                'RESPOND MSG="%s"\nM117 Plot ready\n'
-                                '_SOUND_LIB NAME=r2_done' % _msg
-                                + _sel_line(rv, os.path.relpath(out, directory)))
-                            return [out]
-                        except Exception as e:                  # noqa: BLE001
-                            print(f'[plot] error: {e!r}', flush=True)
-                            try:
-                                _moonraker_gcode(
-                                    'RESPOND MSG="Plot ERROR: %s"\nM117 '
-                                    'Plot error\n'
-                                    '_SOUND_LIB NAME=r2_error' % e)
-                            except Exception:                   # noqa: BLE001
-                                pass
-
-                    _spawn_job('Plot', 'plot:%s' % _src134, _plot_job134)
-        except Exception as e:                                  # noqa: BLE001
-            print(f'[plot] poll error: {e!r}', flush=True)
+                    _save_legacy_plot_request(directory, _src134, rv, as_text=_istxt134)
+                    try:
+                        _moonraker_gcode('RESPOND MSG="Plot saved in queue"\nM117 Plot saved')
+                    except Exception:
+                        pass  # The queue record is already durable.
+        except Exception as e:
+            print('[plot] request error: %r' % e, flush=True)
+            try:
+                _moonraker_gcode('RESPOND MSG="Plot ERROR: %s"\nM117 Plot error\n'
+                                  '_SOUND_LIB NAME=r2_error' % _queue_error_message(e))
+            except Exception:
+                pass
         # R122: plot calibration test (plot_cal_nonce, set by PLOT_CAL)
         try:
             pcn = rv.get('plot_cal_nonce', '')
@@ -34852,16 +41317,16 @@ def watch(directory, interval=5.0, once=False):
                 last_plotstatus_nonce = psn
                 try:
                     out_s, nlines, size = make_status_plot(
-                        out=os.path.join(directory, 'V01_R2_Status.gcode'), var_path=VAR_PATH)
+                        out=os.path.join(_gensub(directory, 'plotcal'), 'R2-StatusPlot.gcode'), var_path=VAR_PATH)
+                    relative_s = os.path.relpath(out_s, directory)
                     try:
                         _moonraker_gcode(
-                            'RESPOND MSG="Status plot: V01_R2_Status.gcode - %d line(s), %.1fmm - '
+                            ('RESPOND MSG="Status plot: %s - %d line(s), %.1fmm - '
                             'start it (pen mode)"\nM117 Status ready\n_SOUND_LIB NAME=r2_done'
-                            + _sel_line(rv, 'V01_R2_Status.gcode')
-                            % (nlines, size))
+                            % (relative_s, nlines, size)) + _sel_line(rv, relative_s))
                     except Exception as me:                  # noqa: BLE001
                         print(f'[plotstatus] moonraker unreachable ({me.__class__.__name__})', flush=True)
-                    print(f'[plotstatus] V01_R2_Status.gcode: {nlines} line(s) at {size:g}mm', flush=True)
+                    print(f'[plotstatus] {relative_s}: {nlines} line(s) at {size:g}mm', flush=True)
                 except Exception as e:                      # noqa: BLE001
                     print(f'[plotstatus] error: {e}', flush=True)
                     try:
@@ -34914,7 +41379,9 @@ def watch(directory, interval=5.0, once=False):
         # and a clean mid-job pass defers too (R133b).
         if busy:
             if _dirty224:
-                _JOB_STATE['dirty'] = True      # keep it for the idle pass
+                _JOB_STATE['dirty'] = True      # retain full idle refresh
+                waiting_gen_pushed[0] = _refresh_held_generated_once(
+                    _JOB_STATE, directory, waiting_gen_pushed[0], low_ram=_ram_low148)
             pass
         elif _JOB_STATE['busy'] and not _dirty224:
             # R133: while klippy streams g-code the SD card and the CPU
@@ -34935,8 +41402,8 @@ def watch(directory, interval=5.0, once=False):
                     print('[links] %d added, %d removed (folder outputs in '
                           'the gcodes root)' % (_la249, _lr249), flush=True)
                 if _ld249:
-                    print('[links] %d basename collision(s) - the newest '
-                          'output owns the root name' % _ld249, flush=True)
+                    print('[links] %d basename collision(s) - stable aliases retained'
+                          % _ld249, flush=True)
             except Exception as e:                  # noqa: BLE001
                 print('[links] sync failed: %r' % e, flush=True)
             try:
@@ -34964,19 +41431,47 @@ def watch(directory, interval=5.0, once=False):
                 # listed. The LCD shows the basename (the template splits it).
                 # R160 (.120): Vnn_ leads (no 00_), legacy names still listed.
                 _gfe146 = []
+                def _add_gen146(folder, name, rel):
+                    if not (_is_gen_name(name) or _is_new_gen_path(rel)) or not _gen_file_safe_path(rel):
+                        return
+                    path = os.path.join(folder, name)
+                    try:
+                        # Never index a dangling link, directory or special file.
+                        # A concurrent delete affects only this entry, not the
+                        # complete generated-files and browser refresh.
+                        import stat
+                        st = os.stat(path, follow_symlinks=False)
+                        if stat.S_ISREG(st.st_mode):
+                            _gfe146.append((st.st_mtime, rel))
+                    except FileNotFoundError:
+                        pass
                 for _f146 in os.listdir(directory):
-                    if _is_gen_name(_f146) and not os.path.islink(
-                            os.path.join(directory, _f146)):
-                        _gfe146.append((os.path.getmtime(
-                            os.path.join(directory, _f146)), _f146))
+                    _add_gen146(directory, _f146, _f146)
                 for _sub146 in GEN_FOLDER_NAMES:
                     _sp146 = os.path.join(directory, _sub146)
-                    if os.path.isdir(_sp146):
+                    if os.path.isdir(_sp146) and not os.path.islink(_sp146):
                         for _f146 in os.listdir(_sp146):
-                            if _is_gen_name(_f146):
-                                _gfe146.append((os.path.getmtime(
-                                    os.path.join(_sp146, _f146)),
-                                    _sub146 + '/' + _f146))
+                            _add_gen146(_sp146, _f146, _sub146 + '/' + _f146)
+                # Also find recent catalogue plate files in their job folders.
+                # Inspect only a bounded number of newest folders per family.
+                for _parent, _prefix in (('Bricks','OriginalGcode-V'), ('BricksPractical','Praxis-V'), ('BricksPractical','Batch-')):
+                    _base = os.path.join(directory, _parent)
+                    if not os.path.isdir(_base) or os.path.islink(_base):
+                        continue
+                    try:
+                        _jobs = [entry for entry in os.scandir(_base)
+                                 if entry.name.startswith(_prefix) and entry.is_dir(follow_symlinks=False)]
+                        _jobs.sort(key=lambda entry: entry.stat(follow_symlinks=False).st_mtime, reverse=True)
+                        for _job in _jobs[:24]:
+                            for _entry in os.scandir(_job.path):
+                                _add_gen146(_job.path, _entry.name, _parent+'/'+_job.name+'/'+_entry.name)
+                    except OSError:
+                        pass
+                for _strict_dir in _strict_plate_output_dirs(directory):
+                    with os.scandir(_strict_dir) as _strict_entries:
+                        for _entry in _strict_entries:
+                            _rel = os.path.relpath(_entry.path, directory).replace(os.sep, '/')
+                            _add_gen146(_strict_dir, _entry.name, _rel)
                 _gf = sorted(_gfe146, reverse=True)[:24]
                 _gfl = [f for _, f in _gf]
                 # R215 (.136l field log): equal mtimes made the top entries
@@ -35073,6 +41568,17 @@ def watch(directory, interval=5.0, once=False):
                 # refresh mid-print, klippy needs the CPU.
                 if not _printer_idle_strict():
                     raise _SkipPush215()
+                # The stock-browser configuration does not push sd_gen, so
+                # its restart sentinel is unavailable. Verify the independent
+                # volatile generated list, rate-limited and only while idle.
+                # Unknown status never counts as a mismatch and never causes
+                # a re-push storm. A failed push leaves the cache unlatched.
+                _now_gf = time.monotonic()
+                if (_gfl == gen_files_pushed[0]
+                        and _now_gf - gen_files_last_check[0] >= 30.0):
+                    gen_files_last_check[0] = _now_gf
+                    if _gen_file_mirror_mismatch(_gfl) is True:
+                        gen_files_pushed[0] = None
                 # R216b (.136n, the .136m klippy 'Timer too close' dump):
                 # .136m sent tree, view and gen_files as THREE scripts back
                 # to back - every SAVE_VARIABLE rewrites the WHOLE variables
@@ -35264,7 +41770,8 @@ def watch(directory, interval=5.0, once=False):
             _pn98 = rv.get('preview_nonce', '')
         if _pn98 == rv.get('preview_nonce', ''):
             for _pp in NEW_PREVIEW[-1:]:
-                push_preview(_pp)
+                push_preview(_preview_request(directory, _pp, 'upload',
+                                              rv.get('preview_nonce', '')))
         if first:
             # R57: the summary makes the initial batch visible - before, the
             # journal just went quiet after the first files ("nothing happens?")
@@ -35299,17 +41806,6 @@ def watch(directory, interval=5.0, once=False):
             # starts later (cron / rc.local / manual) never writes the
             # lock. Cheap /proc scan, catches ANY r2_postproc duplicate.
             _watch_duplicate_sweep()
-            try:
-                import importlib.util as _ilu287
-                _pp287 = os.path.join(os.path.dirname(os.path.abspath(__file__)),
-                                      'r287_pic_render.py')
-                if os.path.isfile(_pp287):
-                    _sp287 = _ilu287.spec_from_file_location('r287_pic_render', _pp287)
-                    _md287 = _ilu287.module_from_spec(_sp287)
-                    _sp287.loader.exec_module(_md287)
-                    _md287.cleanup(directory, recursive=True)
-            except Exception:                            # noqa: BLE001
-                pass
             last_dup_sweep = time.time()
         # R148: spin self-check - every 5 minutes, idle (no job, no print).
         # More than 55% of a core while idle is a spin: dump EVERY thread
@@ -35361,145 +41857,12 @@ def watch(directory, interval=5.0, once=False):
 
 
 # =====================================================================================
-#  R252 (.142h) - TWO THINGS THE USER ASKED FOR IN THE .142g FIELD ROUND
-#
-#  (1) ENGINE SWITCH. Instruction, word for word: do not keep rebuilding the
-#      post-processor we run today - keep it, make a COPY of it and work on
-#      the copy, and put a switch on the LCD (System menu) so the stable or
-#      the experimental one runs, with an instant way back.
-#      This file stays the ONLY entry point the service starts. Before it
-#      does anything in --watch mode it reads the switch (save_variables
-#      'pp_engine', read from the FILE so it works with klippy down) and, if
-#      it says 'next', hands over to r2_postproc_next.py - the copy. A
-#      syntax error, a missing copy or a handover that blew up in the last
-#      15 minutes keeps the STABLE engine running and says so loudly. Nothing
-#      about the print flow, the macros or the menus depends on this.
-#      `--engine=stable|next` on the command line beats the switch.
-#
-#  (2) EVIDENCE PACK ("Doctor"). Every shutdown round started with "how do I
-#      get you the log?". r2_collect.py builds ONE file (versions, host,
-#      services, watcher state, settings, the klippy incident digest, the log
-#      tail, the newest MCU snapshot, printer.cfg) into
-#      gcodes/crash_archive/ - as .txt AND as .txt.gcode, because
-#      Mainsail/the stock SD list only show files they consider printable
-#      (that is why the old .log snapshots were invisible). Started from the
-#      LCD (System > Diagnostics > "Log pack") via doctor_nonce, or by hand:
-#      python3 tools/r2_collect.py
+#  The former stable/experimental handover has been retired. Both CLI names
+#  execute this implementation; saved pp_engine values and old --engine flags
+#  cannot redirect the watcher to an outdated copy on an existing installation.
+#  The diagnostic evidence-pack hook below is independent of engine choice.
 # =====================================================================================
 _TOOLS_DIR = os.path.dirname(os.path.abspath(__file__))
-PP_NEXT_FILE = os.path.join(_TOOLS_DIR, 'r2_postproc_next.py')
-_PP_FAIL_FILE = os.path.join(_TOOLS_DIR, 'pp_engine_fail.json')   # gitignored,
-                                                       # like watch_state.json
-_PP_FAIL_BRAKE = 900.0          # 15 min: a handover that died is not repeated
-
-
-def _pp_var_path(argv):
-    """The variables file the gate must read. watch() computes it from the
-    gcodes dir's parent - the gate runs BEFORE watch(), so it derives the
-    same path from the command line itself (VAR_PATH is still None there)."""
-    for i, a in enumerate(argv):
-        if a == '--watch' and i + 1 < len(argv):
-            return os.path.join(
-                os.path.dirname(os.path.abspath(argv[i + 1].rstrip('/'))),
-                'variables.cfg')
-    return VAR_PATH
-
-
-def _pp_engine_choice(argv):
-    """-> (engine, source). Command line beats the LCD switch beats stable."""
-    for a in argv:
-        if a.startswith('--engine='):
-            v = (a.split('=', 1)[1] or 'stable').strip().lower()
-            return ('next' if v in ('next', 'experimental', 'new', 'copy')
-                    else 'stable'), 'command line'
-    try:
-        _vp = _pp_var_path(argv)
-        if _vp and os.path.isfile(_vp):
-            rv = _read_vars(_vp) or {}
-            v = str(rv.get('pp_engine', 'stable') or 'stable').strip().lower()
-            if v in ('next', 'experimental', 'new', 'copy'):
-                return 'next', 'LCD switch'
-            return 'stable', 'LCD switch'
-    except Exception:                                   # noqa: BLE001
-        pass
-    return 'stable', 'default'
-
-
-def _pp_fail_write(reason):
-    try:
-        import json
-        with open(_PP_FAIL_FILE, 'w') as f:
-            json.dump({'t': time.time(), 'reason': str(reason)[:400]}, f)
-    except Exception:                                   # noqa: BLE001
-        pass
-
-
-def _pp_fail_age():
-    try:
-        return time.time() - os.path.getmtime(_PP_FAIL_FILE)
-    except Exception:                                   # noqa: BLE001
-        return 1e9
-
-
-def _pp_engine_gate(argv):
-    """Hand over to the experimental copy when the switch says so.
-
-    Returns the engine this process is running as. Called from main() for
-    --watch only: the diagnostics (--file-check, --obj, generators) always
-    run on the STABLE code, so a broken experiment can never take the
-    troubleshooting tools down with it.
-    """
-    if os.environ.get('R2_PP_ENGINE_ACTIVE') == 'next':
-        return 'next'
-    eng, src = _pp_engine_choice(argv)
-    if eng != 'next':
-        return 'stable'
-    if not os.path.isfile(PP_NEXT_FILE):
-        _pp_fail_write('copy missing: %s' % PP_NEXT_FILE)
-        print('[engine] switch says EXPERIMENTAL but %s is missing - staying '
-              'on the stable engine' % PP_NEXT_FILE, flush=True)
-        return 'stable'
-    age = _pp_fail_age()
-    if age < _PP_FAIL_BRAKE:
-        print('[engine] switch says EXPERIMENTAL but the last handover failed '
-              '%.0fs ago - staying on stable (fix it, then press the switch '
-              'again in %.0fs)' % (age, _PP_FAIL_BRAKE - age), flush=True)
-        return 'stable'
-    try:
-        with open(PP_NEXT_FILE, encoding='utf-8') as f:
-            compile(f.read(), PP_NEXT_FILE, 'exec')
-    except SyntaxError as e:
-        _pp_fail_write('syntax error: %r' % (e,))
-        print('[engine] the experimental copy does not even parse (%r) - '
-              'staying on stable' % (e,), flush=True)
-        return 'stable'
-    print('[engine] %s says EXPERIMENTAL -> handing over to %s'
-          % (src, os.path.basename(PP_NEXT_FILE)), flush=True)
-    _moonraker_gcode(
-        'RESPOND MSG="[i] Post-processor: EXPERIMENTAL engine (%s). Back any '
-        'time: System > Post-Processor > Use stable."' % POSTPROC_BUILD)
-    os.environ['R2_PP_ENGINE_ACTIVE'] = 'next'
-    try:
-        import runpy
-        runpy.run_path(PP_NEXT_FILE, run_name='__main__')
-    except SystemExit:
-        raise
-    except BaseException as e:                          # noqa: BLE001
-        _pp_fail_write('handover failed: %r' % (e,))
-        print('[engine] the experimental engine died: %r - falling back to '
-              'stable' % (e,), flush=True)
-        try:
-            _moonraker_gcode(
-                'RESPOND MSG="[!] Experimental post-processor failed - back on '
-                'the STABLE one. System > Post-Processor shows the state."')
-        except Exception:                               # noqa: BLE001
-            pass
-        return 'stable'
-    # The experimental engine returned without exiting: do NOT start a second
-    # watch loop in this process.
-    print('[engine] the experimental engine returned - exiting instead of '
-          'running a second watch loop', flush=True)
-    sys.exit(0)
 
 
 _DOCTOR_STATE = {'nonce': None}
@@ -35535,9 +41898,10 @@ def main():
         if len(args) < 2:
             print('usage: r2_postproc.py --watch DIRECTORY [--once]')
             sys.exit(1)
-        # R252: the engine switch (see the block above main()). Only the
-        # daemon hands over - the diagnostics never do.
-        _pp_engine_gate(args)
+        # Accept historical --engine=... flags, but never hand off to a
+        # separate implementation, including with old saved pp_engine values.
+        if any(a.startswith('--engine=') for a in args[2:]):
+            print('[engine] legacy engine option ignored; single post-processor active', flush=True)
         watch(args[1], once='--once' in args)
         return
     if args[0] == '--label':

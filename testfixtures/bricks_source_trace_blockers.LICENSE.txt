@@ -1,0 +1,137 @@
+# Original source attribution: exact source-trace test operands
+Original LDraw parts32607/93061; CC BY4.0.
+https://creativecommons.org/licenses/by/4.0/
+Derived operation: existing import, authorized seam reconstruction, print-coordinate pose; no fabricated source faces.
+Official mirror ref7445329b39b9f28d23e0b4ee8121e9faddddc8fb (kulits/ldraw-parts).
+
+p/1-16tndis.dat SHA256 98bf2c3ef480d10f1fb8aac9af0240a0a0704b395b9fb61373c719648ae782d2
+0 Author: Massimo Maso [Sirio]
+0 !LICENSE Licensed under CC BY 4.0 : see CAreadme.txt
+
+p/1-4cyli.dat SHA256 5a7168952a5a3570327873b9a5802fa7b3be40967ab78c03b6a2bfd4419a1f10
+0 Author: James Jessiman
+0 !LICENSE Licensed under CC BY 4.0 : see CAreadme.txt
+
+p/1-4cylo.dat SHA256 792a01362608c3f385dd7f01a1bd7d19cf9ed8a40f793266345cc86d1d98f3af
+0 Author: Max Martin Richter [MMR1988]
+0 !LICENSE Licensed under CC BY 4.0 : see CAreadme.txt
+
+p/1-4cyls.dat SHA256 aaee6ffe6e4a191d6cad4496677132eb0349303d6e48c13c7a2240dcea1db621
+0 Author: James Jessiman
+0 !LICENSE Licensed under CC BY 4.0 : see CAreadme.txt
+
+p/1-4cyls2.dat SHA256 77a3bf3859fa972a5d047721ef18603694f1a6f83543f955240990be9c9ee9bd
+0 Author: Chris Dee [cwdee]
+0 !LICENSE Licensed under CC BY 4.0 : see CAreadme.txt
+
+p/1-4edge.dat SHA256 9ce2de7e67bbac575d52cfdc771b9d00856efc9b88002d97db8e665e50f4d467
+0 Author: James Jessiman
+0 !LICENSE Licensed under CC BY 4.0 : see CAreadme.txt
+
+p/1-4ring12.dat SHA256 0ff1a27681d9f28da3cc1e382f94597090389646a92b7d044b8c4999c024a1e4
+0 Author: Franklin W. Cain [fwcain]
+0 !LICENSE Licensed under CC BY 4.0 : see CAreadme.txt
+
+p/1-4ring2.dat SHA256 98a52c605fc13721f1e86030f67c4233587c8c80243ce8c0889cdc8147894207
+0 Author: Franklin W. Cain [fwcain]
+0 !LICENSE Licensed under CC BY 4.0 : see CAreadme.txt
+
+p/1-8chrd.dat SHA256 7694157b725563188a6efd69b3f558b00533b375b8a4e82f469497a03e471e74
+0 Author: Orion Pobursky [OrionP]
+0 !LICENSE Licensed under CC BY 4.0 : see CAreadme.txt
+
+p/1-8cyli.dat SHA256 46def63dc8293ad9a2dd1d1a5cb720b9ba883850e65d3280d2093c664a6140c4
+0 Author: James Jessiman
+0 !LICENSE Licensed under CC BY 4.0 : see CAreadme.txt
+
+p/1-8cylo.dat SHA256 870bbbf6052e075598de7dce7efe7a139ea5189820e7a296442fe2b3318c18bf
+0 Author: Tim Gould [timgould]
+0 !LICENSE Licensed under CC BY 4.0 : see CAreadme.txt
+
+p/1-8edge.dat SHA256 50436a0bce461198c342dccbccb658a1bffae13e44b7c48689b158c946c2c2ab
+0 Author: James Jessiman
+0 !LICENSE Licensed under CC BY 4.0 : see CAreadme.txt
+
+p/1-8ring12.dat SHA256 51695c994f3f7132f96bace09cf36005a83d884f93ffa9c5e9a66b3a6a31b25e
+0 Author: Mikkel Bech Jensen [gaia]
+0 !LICENSE Licensed under CC BY 4.0 : see CAreadme.txt
+
+p/2-4cyli.dat SHA256 d486780f0f84893899d9eadcd13150f13a42e15e77a3cda38cdf24ded98862c6
+0 Author: James Jessiman
+0 !LICENSE Licensed under CC BY 4.0 : see CAreadme.txt
+
+p/2-4edge.dat SHA256 665400f76566b161c28303cdadce40d17d979a8ff9a8a133675af2d17fbe6763
+0 Author: James Jessiman
+0 !LICENSE Licensed under CC BY 4.0 : see CAreadme.txt
+
+p/2-4ring4.dat SHA256 55bd36c735c720ee8160709a3b6a3a02d828ec12ef56bcbbaf2eafa066de99b6
+0 Author: Paul Easter [pneaster]
+0 !LICENSE Licensed under CC BY 4.0 : see CAreadme.txt
+
+p/3-4edge.dat SHA256 d7f5aff979bc227b601abbb8e0226d6055d08eafb5faaf507b3055f712cd4c04
+0 Author: James Jessiman
+0 !LICENSE Licensed under CC BY 4.0 : see CAreadme.txt
+
+p/3-4ring1.dat SHA256 e40c29daf302d57b488bb8168aab6755d80adb4e30bc8df24ed34cd42b34dd5c
+0 Author: Willy Tschager [Holly-Wood]
+0 !LICENSE Licensed under CC BY 4.0 : see CAreadme.txt
+
+p/4-4cyli.dat SHA256 4a742c2765b6ebf98245baaf8a160a4ff587fc93d36c8ee2b9074712a2f968c4
+0 Author: James Jessiman
+0 !LICENSE Licensed under CC BY 4.0 : see CAreadme.txt
+
+p/4-4edge.dat SHA256 54a52196e421fd1717d291ff52ea57553b1fb238907c1678cc1f1a84c698b1da
+0 Author: James Jessiman
+0 !LICENSE Licensed under CC BY 4.0 : see CAreadme.txt
+
+p/4-4ring2.dat SHA256 6fb38804b1f5e9bee8c0b80caf1397b09454fc58b048dc19045b6f37c8762ab0
+0 Author: James Jessiman
+0 !LICENSE Licensed under CC BY 4.0 : see CAreadme.txt
+
+p/4-4ring3.dat SHA256 1f2835ac308154edc2d6f479d8e742a55be981f6167b20bfa100c195bc0731dd
+0 Author: James Jessiman
+0 !LICENSE Licensed under CC BY 4.0 : see CAreadme.txt
+
+p/5-16cyli.dat SHA256 3a46e175cd13f2343645b5ba1be54f1f2fdf446cf28392383d511d85eaa7665a
+0 Author: Philippe Hurbain [Philo]
+0 !LICENSE Licensed under CC BY 4.0 : see CAreadme.txt
+
+p/5-16cylo.dat SHA256 3468b4f9bf29026d7266da964f4298eea5d4bfa30f09d80e11abfb39cc9df797
+0 Author: Max Martin Richter [MMR1988]
+0 !LICENSE Licensed under CC BY 4.0 : see CAreadme.txt
+
+p/5-16edge.dat SHA256 17a9ae47e68e98286d27fc7be4a48e1110d1cae0d3abff658f3378a552857fc3
+0 Author: Philippe Hurbain [Philo]
+0 !LICENSE Licensed under CC BY 4.0 : see CAreadme.txt
+
+p/clip15.dat SHA256 6fbd2ecaa55c5a5e09a2b19416f579c3929f509c642cac0b586d543e3817d934
+0 Author: Gerald Lasser [GeraldLasser]
+0 !LICENSE Licensed under CC BY 4.0 : see CAreadme.txt
+
+p/clip7.dat SHA256 e0aeac4f8c21a747d6de760a4d5c3ad99cd9f37dc6340cb2714c08454e119e47
+0 Author: Magnus Forsberg [MagFors]
+0 !LICENSE Licensed under CC BY 4.0 : see CAreadme.txt
+
+p/rect.dat SHA256 ffeb2dd3d9b83c38841f18f1f74800fbba9e90c5fb6badfff2a795f08a96cb71
+0 Author: James Jessiman
+0 !LICENSE Licensed under CC BY 4.0 : see CAreadme.txt
+
+p/rect3.dat SHA256 07ac46908b6668d993b6de0fb001a34cd996542106b80ebc7de63317d8dde865
+0 Author: Mark Kennedy [mkennedy]
+0 !LICENSE Licensed under CC BY 4.0 : see CAreadme.txt
+
+p/stud2a.dat SHA256 61fbed54b085a30490045309778d1e2a6d95485e6558996b12674f848028d557
+0 Author: James Jessiman
+0 !LICENSE Licensed under CC BY 4.0 : see CAreadme.txt
+
+p/stud4.dat SHA256 871cdcab26e7f5113488a24c453d6fabda75b275b06de592e0bfaad4292c12a3
+0 Author: James Jessiman
+0 !LICENSE Licensed under CC BY 4.0 : see CAreadme.txt
+
+parts/32607.dat SHA256 770b437c732177bbfc6aed08550755c1f8da81f972a1597bc62cba0c53009563
+0 Author: Philippe Hurbain [Philo]
+0 !LICENSE Licensed under CC BY 4.0 : see CAreadme.txt
+
+parts/93061.dat SHA256 479503c873494afa851a4e6b532f9bf97e2ad3cfd60d7ed3f05e7d3c2f31ef7c
+0 Author: Magnus Forsberg [MagFors]
+0 !LICENSE Licensed under CC BY 4.0 : see CAreadme.txt

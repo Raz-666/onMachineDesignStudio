@@ -366,7 +366,7 @@ def build_pdf(out_pdf):
                 ['Schichtfenster (From .. To)', 'From: 2 .. (N-1),  To: 3 .. N  (automatisch auf N geklemmt)'],
                 ['In-Window-Modus (R224 Default)', 'inside=1: Floor/Top ERSETZEN Rand-Schichten -> exakt (To-From+1) L'],
                 ['Plattenformen & Füllung', 'FOOTPRINT (konvexe Hülle) | OUTLINE (Konturmaske) · GRID | SOLID'],
-                ['Zentrierte Bohrungen & Brim', 'Fl.hole / Top hole: 0..80 mm (0,5-mm-Schritt), Brim: 0..10 Schlaufen'],
+                ['Öffnungen & Brim', 'Boden und Deckel: rund, Polygon oder COIN-Test; Brim 0..10'],
                 ['Ausgabeordner & Streaming', 'Range/<Stamm>_L<From>-<To>.gcode  (O(1 Layer) RAM-Streaming)'],
             ],
             [58 * mm, 104 * mm],
@@ -408,6 +408,13 @@ def build_pdf(out_pdf):
             'Hintergrund eine komplett eigenständige, sofort druckbare Datei im Ordner '
             '<b>Range/</b>, die erst bei Schicht <b>From</b> beginnt, diese auf das Druckbett '
             'absenkt und nach Schicht <b>To</b> sauber mit <b>PRINT_END</b> abschließt.',
+        )
+
+        st += P(
+            '<b>Koordinaten:</b> Relative Bewegungen, G92-Nullpunkte und Wechsel '
+            'zwischen M82 und M83 werden bei Bedarf in absolute XYZ- und relative '
+            'E-Bewegungen umgerechnet. Die Quelldatei bleibt unverändert. '
+            'Die erzeugten Bahnen vor dem Druck prüfen.'
         )
 
         # ---- Kapitel 2 ------------------------------------------------------
@@ -464,10 +471,53 @@ def build_pdf(out_pdf):
             '<b>Füllung GRID vs. SOLID:</b> <b>GRID</b> legt ein kreuzweises Stützgitter '
             '(leicht ablösbar / spart Material), <b>SOLID</b> schließt die Fläche mit '
             'überlappenden 45°/135°-Bahnen blickdicht ab.',
-            '<b>Zentrierte Durchgangslöcher (Fl.hole / Top hole, 0..80 mm):</b> Stanzt '
-            'ein zentriertes Kreisloch für Gewindestangen, Kabel oder Holzdübel samt '
-            'verstärktem Nabenring aus. Ist <b>Top hole &gt; 0</b> und Top &lt; 3, hebt '
-            'die Engine Top automatisch auf <b>mindestens 3 Schichten</b> (Bridge-First) an.',
+            '<b>Öffnungen unabhängig für Boden und Deckel:</b> Im Range-Menü '
+            'Fl.hole beziehungsweise Top hole auf den gewünschten lichten Durchmesser stellen '
+            'und den jeweiligen Typ ROUND oder POLYGON wählen. Beim Polygon zusätzlich '
+            'die Eckenzahl (3–64) einstellen; der Durchmesser ist der Inkreisdurchmesser. '
+            'Typ AUS schaltet die Öffnung unabhängig von der gespeicherten Größe ab. '
+            'Größe 0 schaltet auch ROUND und POLYGON aus. COIN erzeugt testweise '
+            'einen Schlitz im erzeugten Boden oder Deckel mit nominal '
+            '27,75 × 4,20 mm. Die Mitte wird bevorzugt, bei ungeeigneter Mitte '
+            'werden begrenzt andere Positionen in der gewählten Fläche gesucht; '
+            'passt die bisherige Ausrichtung nicht, wird zusätzlich eine um 90° '
+            'gedrehte Lage geprüft. Versuchsweise entfernt Range im Körperbereich Füllung '
+            'aus einer rechteckigen Säule; Wand- und Stützrollen bleiben erhalten. '
+            'Bei nicht unterstützter Datei bleibt die Füllung erhalten und die '
+            'Ergebnisdatei nennt den Grund. Ein Ergebnisvermerk schätzt zusätzlich '
+            'einen geraden aufrechten Münzkorridor anhand modellierter Bahnen. '
+            'Er unterscheidet direkte Kollisionen von möglichen Kollisionen im '
+            'Z-Hop-Unsicherheitsbereich. Das ist keine Garantie für reale Passung '
+            'oder einen verbundenen Hohlraum. '
+            'Im Range-Menü kann für Deckel COIN die experimentelle 3D-Suche '
+            'aktiviert werden. Bahnbreite, Schnitttiefe, Zugabe, Schichthöhe und '
+            'das passende Z-Hop-Modell einstellen; bei FEST auch Hop und Z-Max. '
+            'Die Queue friert diese Annahmen ein. Bei Suchfehler oder Abbruch '
+            'wird keine Ausgabedatei veröffentlicht. Im Terminal '
+            '<b>python3 tools/r2_coin_top_slot.py --help</b> ist auch ein '
+            'manueller Quader oder die begrenzte Suche (--auto) möglich. Sie '
+            'tastet Top- und Solid-Infill-Bahnen ab, die auch innen liegen können; '
+            'sie beweist weder Außenfläche noch Münzweg. Optional schreibt '
+            '<b>--passage-layer-height MM</b> eine nicht sperrende Schätzung des '
+            'geraden aufrechten Weges ab der gewählten Schlitzhöhe bis eine '
+            'angenommene Schichthöhe über die unterste markierte Objektbahn. '
+            'Es verwendet das eingestellte Z-Hop-Modell und die Bogenaufloesung sowie ein '
+            'zusaetzliches vertikales Unsicherheitsband von 6,2 mm. '
+            'Auch ein freier Schätzwert beweist weder Zugang, Hohlraum noch Passung. '
+            'Nach einem spaeteren 3D-Schnitt gelten alte Boden-/Deckelschaetzungen nicht mehr; '
+            'mit eindeutigem Boden-Diagnosemarker und passenden Annahmen wird der Boden '
+            'am geaenderten Koerper neu geschaetzt, sonst warnt die Ausgabe. '
+            'Marker und Schaetzung beweisen keine physische Passage. '
+            'Wände und Stützen bleiben erhalten und können den Schlitz versperren. Innenraum, Dachtragfähigkeit '
+            'und Passung werden nicht bestätigt. '
+            'Die Quelle und vorhandene Ausgaben werden nicht überschrieben. '
+            'Der speicherbasierte 3D-Versuch ist auf 8 MiB Eingabe begrenzt; '
+            'ein Raspberry-Pi-Leistungstest steht aus. '
+            'Bahnvorschau und Testdruck zeigen das tatsächliche Ergebnis. '
+            'Andere Öffnungen erhalten einen verstärkten Rand; passt er nicht '
+            'in die Fläche, wird der Auftrag mit Fehlermeldung abgelehnt statt verkleinert. '
+            'Die erste Deckelschicht erhält gerade Brückenbahnen vom Flächenrand bis zum Öffnungsrand. Bei dünnen Deckeln '
+            'Brücken und Randfestigkeit besonders sorgfältig prüfen.',
             '<b>Modaler Schnitt-Zustand & O(1)-RAM-Streaming (R73 / R81 / R94 / R231):</b> '
             'Zwei Dateiströme halten immer nur <i>eine</i> Ankerschicht im Speicher (selbst '
             '35-MB-Dateien laufen auf dem Pi Zero 2 W ohne Swap!). Am Schnittpunkt werden '

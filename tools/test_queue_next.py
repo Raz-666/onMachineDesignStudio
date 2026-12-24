@@ -37,6 +37,7 @@ def run_cancel(mode, worker=None):
             raise StopWorker()
     env = {'_JOB_STATE': state, '_genq_push': push,
            '_job_drop_pending_locked': pp._job_drop_pending_locked,
+           '_job_finish_key_locked': getattr(pp, '_job_finish_key_locked', None),
            '_moonraker_gcode': messages.append}
     worker = worker or worker_ast()
     exec(compile(ast.fix_missing_locations(ast.Module(body=[worker], type_ignores=[])),
@@ -70,13 +71,12 @@ class QueueTests(unittest.TestCase):
 
     def test_old_dequeue_order_mutation_is_caught(self):
         worker = worker_ast()
-        loop = next(n for n in worker.body if isinstance(n, ast.While))
-        unpack = next(n for n in loop.body if isinstance(n, ast.Assign)
-                      and any(isinstance(t, ast.Tuple) and any(isinstance(e, ast.Name) and e.id == 'key' for e in t.elts) for t in n.targets))
-        loop.body.remove(unpack)
-        target = next(i for i, n in enumerate(loop.body) if isinstance(n, ast.Assign)
-                      and isinstance(n.targets[0], ast.Subscript))
-        loop.body.insert(target + 1, unpack)
+        call = next(n for n in ast.walk(worker) if isinstance(n, ast.Call)
+                    and isinstance(n.func, ast.Name) and n.func.id == '_job_finish_key_locked'
+                    and isinstance(n.args[1], ast.Subscript)
+                    and isinstance(n.args[1].value, ast.Name) and n.args[1].value.id == 'item')
+        # The old defect used "key" before the queued tuple was unpacked.
+        call.args[1] = ast.Name(id='key', ctx=ast.Load())
         with self.assertRaises(UnboundLocalError):
             run_cancel('SKIP', worker)
 
@@ -92,7 +92,8 @@ class QueueTests(unittest.TestCase):
                 fake_time.monotonic.return_value = 1
                 fake_time.sleep.side_effect = stop
                 env = {'_JOB_STATE': state, '_JOB_YIELD': {}, 'time': fake_time,
-                       '_job_led_done': lambda: None, '_moonraker_gcode': lambda *args: None}
+                       '_job_led_done': lambda: None, '_moonraker_gcode': lambda *args: None,
+                       '_job_finish_key_locked': getattr(pp, '_job_finish_key_locked', None)}
                 exec(compile(ast.fix_missing_locations(ast.Module(body=[worker_ast()], type_ignores=[])),
                              '<isolated queue worker>', 'exec'), env)
                 with self.assertRaises(StopWorker): env['_job_worker']()

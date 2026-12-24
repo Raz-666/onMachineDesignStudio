@@ -1,0 +1,30 @@
+test_face_pair_and_cut_limits_include_work_not_only_output (__main__.AnalyticCuts.test_face_pair_and_cut_limits_include_work_not_only_output) ... ok
+test_nearest_surface_exchange_cut (__main__.AnalyticCuts.test_nearest_surface_exchange_cut) ... ok
+test_no_input_mutation (__main__.AnalyticCuts.test_no_input_mutation) ... ok
+test_stop_inside_candidate_scan (__main__.AnalyticCuts.test_stop_inside_candidate_scan) ... ok
+test_texel_boundaries_inside_old_sample_interval_found_exactly (__main__.AnalyticCuts.test_texel_boundaries_inside_old_sample_interval_found_exactly) ... ok
+test_triangle_skin_entry_exit_not_spread_to_whole_work_segment (__main__.AnalyticCuts.test_triangle_skin_entry_exit_not_spread_to_whole_work_segment) ... ok
+test_duplicate_or_overbudget_inputs_rejected (__main__.CompleteInventoryVerifier.test_duplicate_or_overbudget_inputs_rejected) ... ok
+test_latest_complete_inventory_quantities_spares_and_real_extrusion (__main__.CompleteInventoryVerifier.test_latest_complete_inventory_quantities_spares_and_real_extrusion) ... test-1 GENERATED 1 positions 2 instances
+ok
+test_missing_inventory_never_made_into_zero_piece_success (__main__.CompleteInventoryVerifier.test_missing_inventory_never_made_into_zero_piece_success) ... missing-1 MISSING_INVENTORY 0 positions 0 instances
+ok
+test_source_escape_and_missing_original_fail_closed (__main__.CompleteInventoryVerifier.test_source_escape_and_missing_original_fail_closed) ... test-1 BLOCKED 1 positions 2 instances
+ok
+test_failed_full_pose_search_keeps_bounded_source_identity_and_exact_causes (__main__.Diagnostics.test_failed_full_pose_search_keeps_bounded_source_identity_and_exact_causes) ... ok
+test_coverage_segment_budget_and_stop (__main__.PhysicalCoverage.test_coverage_segment_budget_and_stop) ... ok
+test_whole_small_same_color_triangle_proved_by_actual_bead_footprint (__main__.PhysicalCoverage.test_whole_small_same_color_triangle_proved_by_actual_bead_footprint) ... ok
+test_wrong_color_gap_and_unproven_texmap_not_accepted (__main__.PhysicalCoverage.test_wrong_color_gap_and_unproven_texmap_not_accepted) ... ok
+test_candidate_budget_failure_atomic (__main__.RealOutput.test_candidate_budget_failure_atomic) ... ok
+test_repeated_palette_tiny_island_not_erased_between_uniform_samples (__main__.RealOutput.test_repeated_palette_tiny_island_not_erased_between_uniform_samples) ... ok
+test_unrepresentable_color_run_fails_instead_of_zero_extrusion_success (__main__.RealOutput.test_unrepresentable_color_run_fails_instead_of_zero_extrusion_success) ... ok
+test_deleted_side_or_inverted_solid_remains_rejected (__main__.RetracedSource.test_deleted_side_or_inverted_solid_remains_rejected) ... ok
+test_external_zero_thickness_feature_is_not_silently_deleted (__main__.RetracedSource.test_external_zero_thickness_feature_is_not_silently_deleted) ... ok
+test_internal_zero_signed_sheet_removed_without_source_contour_change (__main__.RetracedSource.test_internal_zero_signed_sheet_removed_without_source_contour_change) ... ok
+test_node_budget_and_stop (__main__.RetracedSource.test_node_budget_and_stop) ... ok
+test_zero_sheet_inside_empty_cavity_or_alone_is_not_silently_deleted (__main__.RetracedSource.test_zero_sheet_inside_empty_cavity_or_alone_is_not_silently_deleted) ... ok
+
+----------------------------------------------------------------------
+Ran 22 tests in 0.459s
+
+OK
