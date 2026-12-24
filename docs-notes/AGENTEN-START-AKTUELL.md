@@ -57,8 +57,11 @@ Entscheidung aktuell auf GitHub prüfen.
 2. Verbleibende Aufgaben und historischen Abgleich mit dem tatsächlichen Code
    vergleichen; R165-Befunde differenziert untersuchen. In größeren inhaltlich
    zusammenhängenden Blöcken arbeiten und zunächst gezielt testen.
-3. Repository-Ordnung nach dem Wegweiser gemeinsam planen; bisherige Dokumente,
-   ZIP-Links und Installationspfade nicht ohne Kompatibilitätsprüfung verschieben.
+3. Historische Root-ZIPs liegen jetzt unter `releases/archiv/`; Details und
+   frühere commitfeste Pfade siehe dort und im Wegweiser. Die PDFs liegen noch
+   im Root, sind aber unter `docs/handbuecher/` verlinkt. Eine echte PDF-/
+   Dokumentenverschiebung ist noch offen und muss Generatoren, Tests, Paketlayout
+   und alte Links berücksichtigen; keine stillen Pfadbrüche.
 4. Vor Release vollständige CI für den **exakten** Commit, Paketprüfungen und
    separat vereinbarte reale Validierung dokumentieren. Review-ZIPs, Freigaben,
    Kandidaten und Sicherungen getrennt halten; veröffentlichte Archive unverändert.

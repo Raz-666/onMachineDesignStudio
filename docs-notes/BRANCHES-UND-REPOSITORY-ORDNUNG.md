@@ -85,23 +85,23 @@ hinzugekommen oder geändert worden sein.
 | Zweck | Ort | Hinweis |
 |---|---|---|
 | Einstieg und Installations-/Nutzerinfos | [`README.md`](../README.md), [`TESTKANDIDAT.md`](../TESTKANDIDAT.md) | Dateien liegen aus Kompatibilitätsgründen noch im Hauptverzeichnis. |
-| Handbücher | [`MANUAL.md`](../MANUAL.md), `MANUAL.pdf` und weitere PDFs im Hauptverzeichnis | PDF-Generatoren, Releasepaket und bestehende Links verwenden diese Pfade. |
+| Handbücher | [Handbuch-Übersicht](../docs/handbuecher/), [`MANUAL.md`](../MANUAL.md) | Die Übersicht verlinkt alle PDFs; die Dateien selbst liegen vorerst im Root, da Generatoren und Releasepakete diese Pfade verwenden. |
 | Aktuelle Agentenübergabe | [`AGENTEN-START-AKTUELL.md`](AGENTEN-START-AKTUELL.md) | Vorherige Übergaben sind historische Momentaufnahmen. |
 | Arbeitsregeln und Aufgaben | [`AGENTS.md`](../AGENTS.md), [`AKTUELLE-AUFGABEN.md`](AKTUELLE-AUFGABEN.md), [`GENERATOR-GRUNDREGELN.md`](GENERATOR-GRUNDREGELN.md) | Regeln und Aufgabenstand vor Änderungen lesen. |
 | Technische Berichte/Entwicklung | [`docs-notes/`](./), [`docs/`](../docs/) | WIP-Dokumente sind keine Hardware- oder Releasefreigabe. |
 | Kandidaten, Freigaben, Review-ZIPs, Sicherungen | [`releases/`](../releases/) | Getrennte Unterordner; [Paketregeln](RELEASE-PAKETREGELN.md) beachten. |
-| Bestehende historische ZIPs | Hauptverzeichnis und vorhandene Archivordner | Nicht ohne Abhängigkeitsanalyse verschieben; alte Referenzen erhalten. |
+| Bestehende historische ZIPs | [`releases/archiv/`](../releases/archiv/) und vorhandene Release-Ordner | Historische Root-ZIPs wurden unverändert einsortiert; frühere commitfeste Pfade und eine Zuordnung sind im Archiv dokumentiert. |
 | Programm und Prüfungen | [`tools/`](../tools/), [`Makefile`](../Makefile), [Teststrategie](TESTSTRATEGIE-WIP.md) | Schnelltests ersetzen nicht die volle CI. |
 | Drucker-/Menü-/Web-Konfiguration | [`macros/`](../macros/), [`menus/`](../menus/), [`web/`](../web/) | Änderungen sind sicherheitsrelevant und kein Ersatz für Hardwaretests. |
 | Analyse und Nachweise | [`analyse/`](../analyse/), [`backups/`](../backups/) | Historische Quellen und Sicherungen unverändert behandeln. |
 
 ## Ordnung schrittweise verbessern
 
-Im Git-Bestand liegen derzeit 30 PDFs, 137 ZIPs und 13 Markdown-Dateien direkt
-im Hauptverzeichnis. Der Arbeitsordner kann zusätzlich ignorierte lokale
-Testausgaben enthalten; diese sind nicht automatisch Teil des Git-Repositories.
-Die Zahlen ändern sich mit dem Bestand. Der Wegweiser schafft zunächst einen
-verlässlichen Einstieg, **ohne Dateien zu verschieben**. Eine physische
+137 historische ZIPs und 74 zugehörige Prüfsummendateien wurden unverändert aus
+dem Root nach `releases/archiv/` verschoben. Der Arbeitsordner kann zusätzlich
+ignorierte lokale Testausgaben enthalten; diese sind nicht automatisch Teil des
+Git-Repositories. Die 30 PDFs liegen vorerst weiterhin im Root; die Übersicht
+unter `docs/handbuecher/` macht sie zentral auffindbar. Ihre physische
 Umorganisation braucht einen eigenen Plan: erst Verweise und Installations-,
 Generator-, PDF-, Release- und Archivverträge erfassen; dann Zielstruktur und
 Migrations-/Kompatibilitätsstrategie mit dem Nutzer abstimmen; schließlich

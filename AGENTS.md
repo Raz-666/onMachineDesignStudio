@@ -15,6 +15,19 @@ ZIPs nach Zweck unter `releases/freigaben/`, `releases/pruef-zips/` und
 kennzeichnen. Bestehende historische Archive und ihre Referenzen nicht
 ungesehen verschieben, löschen oder überschreiben; ältere Pfade bleiben gültig.
 
+## Repository-Ordnung und Archivpfade
+
+Historische ZIPs aus dem Root liegen unter `releases/archiv/`, getrennt nach
+Update-Paketen, Bricks-Zwischenständen, Druckpaketen und sonstigen Arbeitsständen;
+Prüfsummen bleiben jeweils beim Archiv. Keine ZIPs im Root neu ablegen.
+`releases/archiv/verschiebungen.json` und dortige README dokumentieren die
+unveränderten Git-Objekte und früheren commitfesten Pfade. Neuere Testkandidaten,
+Review-Pakete, Freigaben und Sicherungen weiterhin getrennt halten. Die
+[Handbuchübersicht](docs/handbuecher/) bündelt alle PDFs als Links; die PDFs und
+Generator-/Paketpfade sind noch nicht physisch umgestellt. Eine spätere Migration
+muss Generatoren, Tests, Produkt-ZIP-Inhalte, Benutzerlinks und Altstände
+mitprüfen; niemals fehlende Links oder Hardwarefreigabe behaupten.
+
 ## Teststrategie: schnell, bereichsbezogen, Release
 
 Nach normalen Änderungen möglichst gezielt und ressourcenschonend prüfen:

@@ -38,6 +38,10 @@ def git_output(root, *args):
 
 def review_source_path(path):
     # Existing source scope is retained: no evidence/fixture/backup exclusions.
+    # Previously root-level checksum sidecars are review evidence. Keep them
+    # after archival without including the bulky ZIPs or other release assets.
+    if path.startswith('releases/archiv/') and path.endswith('.zip.sha256'):
+        return True
     if path.startswith(('releases/', '.git/')): return False
     p = PurePosixPath(path)
     return not (p.parent.as_posix() == '.' and p.suffix.lower() == '.zip')

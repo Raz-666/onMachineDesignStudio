@@ -3,6 +3,8 @@
 - [Branch- und Repository-Wegweiser](docs-notes/BRANCHES-UND-REPOSITORY-ORDNUNG.md): Hauptbranch, Arbeitsstand, Handbücher, Archive und geplante Ordnung.
 - [Aktuelle Agentenübergabe](docs-notes/AGENTEN-START-AKTUELL.md): Ausgangspunkt, Prüfstand und offene Aufgaben.
 - [Branch-Abgleich und Arbeitsweise](docs-notes/BRANCH-ABGLEICH-UND-ORDNUNG.md): gemeinsames Ziel `main` und Stand der Prüfung alter Zweige.
+- [Handbücher und Anleitungen](docs/handbuecher/): alle PDF-Handbücher und wichtige Anleitungen an einer Stelle auffindbar.
+- [Historische ZIP-Archive](releases/archiv/): ältere Updates, Arbeitsstände und Druckpakete nach Zweck sortiert.
 - [Testkandidat](TESTKANDIDAT.md): Paket und Hinweise; keine Hardwarefreigabe.
 
 ## .107: Mehr echte Stücklisten, Quellen und fortsetzbare Druckproduktion
