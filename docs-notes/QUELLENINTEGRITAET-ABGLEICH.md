@@ -60,11 +60,16 @@ das ist kein Beweis, dass sie nirgendwo existieren.
   war bytegleich. Ferner wurden die zu diesem Zeitpunkt im temporären Upload-
   Verzeichnis vorhandenen regulären Dateien auf exakte Hashgleichheit geprüft.
   Keine Archive wurden entpackt oder verändert.
-- Die Suche deckt weder beliebig umbenannte Dateien, andere Git-Refs und lokale
-  Arbeitskopien/Stashes noch verschachtelte Archive oder externe Sicherungen ab.
-  Die oben gezählte Archivsuche betrifft einen festen Git-Stand, nicht künftige
-  oder ignorierte Dateien. Hashgleichheit belegt Byteidentität zum Manifest,
-  nicht Urheberschaft oder Authentizität des Manifests.
+- Ergänzend wurden 6.620 eindeutige benannte `.txt`-, `.md`-, `.pdf`- und
+  `.png`-Blobs der lokal verfügbaren Git-Refs (bis 16 MiB je Blob, zusammen
+  1.417.173.005 dekomprimierte Bytes) unabhängig vom Dateinamen auf die sieben
+  übrigen Manifesthashes geprüft. Kein Treffer. Andere Dateiendungen und nicht
+  lokal verfügbare Refs sind nicht abgedeckt.
+- Die Suche deckt weder umbenannte Dateien in Archiven, andere Git-Refs und
+  lokale Arbeitskopien/Stashes noch verschachtelte Archive oder externe
+  Sicherungen ab. Die oben gezählte Archivsuche betrifft einen festen Git-Stand,
+  nicht künftige oder ignorierte Dateien. Hashgleichheit belegt Byteidentität zum
+  Manifest, nicht Urheberschaft oder Authentizität des Manifests.
 
 Die ausstehende Arbeit ist, die sieben nicht gefundenen Quellen bei Bedarf in
 weiteren verfügbaren Sicherungen zu suchen und die inhaltlichen Unterschiede der
