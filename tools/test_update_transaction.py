@@ -62,7 +62,8 @@ class UpdateTransaction(unittest.TestCase):
         result = subprocess.run(cmd, capture_output=True, text=True)
         self.assertNotEqual(0, result.returncode)
         self.old_contents()
-        cmd[4] = digest
+        # Bootstrap accepts either case and must normalize it for preflight.
+        cmd[4] = digest.upper()
         result = subprocess.run(cmd, capture_output=True, text=True)
         self.assertEqual(0, result.returncode, result.stderr)
         self.assertIn(VERSION, (self.pkg / 'macros/01_state.cfg').read_text())

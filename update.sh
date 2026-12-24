@@ -49,7 +49,7 @@ set -u
 DIR="$(cd "$(dirname "$0")" && pwd)"
 # Explicit maintenance update: no ZIP auto-selection, live overlay or restart.
 # The standalone bootstrap also works on older installations; see
-# docs-notes/UPDATE-TRANSAKTION.md. The legacy workflow remains available.
+# docs/UPDATE-TRANSAKTION.md. The legacy workflow remains available.
 if [ "${1:-}" = "--safe" ]; then
     shift
     exec python3 "${DIR}/tools/r2_safe_update.py" "$@"

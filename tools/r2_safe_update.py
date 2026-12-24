@@ -65,7 +65,7 @@ def main(argv=None):
                         raise ValueError('missing, duplicate or oversized update helper: ' + name)
                     (root / name).write_bytes(archive.read(matches[0]))
             cmd = [sys.executable, str(root / HELPERS[0]), str(snapshot),
-                   '--sha256', args.sha256, '--version', args.version,
+                   '--sha256', args.sha256.lower(), '--version', args.version,
                    '--package-dir', args.package_dir,
                    '--confirm-printer-and-writers-stopped']
             return subprocess.call(cmd)
