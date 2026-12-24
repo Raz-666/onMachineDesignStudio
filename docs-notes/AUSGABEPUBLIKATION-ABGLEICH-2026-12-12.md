@@ -101,3 +101,21 @@ Annahme/Aufräumung. Zunächst schlug der alte Test im 115-Test-Lauf fehl;
 nach Korrektur bestanden der gezielte gemeinsame Lauf mit 43 Tests und die
 FIFO-Unterprozesse. Ein früherer Wiederaufnahme-/Queue-Block bestand 133 Tests.
 Die neuen Fälle und die zugehörigen Integritätstests sind explizit in CI.
+
+### Ergänzung: Katalog- und Berichtswege
+
+Der anschließende Abgleich fand denselben Hänger auch bei Katalogberichten,
+Zeigern und Manifesten der Seitenansicht, beim strikten Berichtsupdate und bei
+Katalog-Snapshot-Dateien. Vier FIFO-Gegenproben schlugen vor der Korrektur per
+Zeitlimit fehl. Die noch betroffenen `O_NOFOLLOW`-Lesezugriffe der
+Queue-Annahme/Anzeige öffnen nun ebenfalls nichtblockierend und prüfen den
+geöffneten Dateityp; beim bereits vorhandenen privaten Korb wird zusätzlich
+seine Größe und Eigentumsform geprüft. Tests enthalten auch einen simulierten
+Austausch nach der Pfadprüfung. 143 kombinierte FIFO-, Queue-, Katalog-,
+Snapshot-, Anzeige- und Integritätstests bestanden; die FIFO- und betroffenen
+Katalogtests sind in CI ausgewählt. Andere Module und Zugriffe sind damit
+nicht pauschal abgedeckt, ebenso keine beliebigen blockierenden Dateisysteme.
+
+Der vollständige GitHub-CI-Lauf 51662259691 für den vorherigen PR-Head
+`f518f443` war erfolgreich; für den ergänzten Stand ist ein neuer vollständiger
+Lauf erforderlich. Keine Geräteänderung oder Hardwareprüfung.

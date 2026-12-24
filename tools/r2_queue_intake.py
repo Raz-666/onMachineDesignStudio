@@ -555,8 +555,11 @@ def _store_catalog_snapshot(root, request_id, raw):
     ref=request_id+'/source/basket.json';dest=os.path.join(role,'basket.json')
     if os.path.lexists(dest):
         saved=resolve_snapshot(root,ref)
-        fd=os.open(saved,os.O_RDONLY|getattr(os,'O_NOFOLLOW',0))
+        fd=os.open(saved,os.O_RDONLY|getattr(os,'O_NOFOLLOW',0)|getattr(os,'O_NONBLOCK',0))
         with os.fdopen(fd,'rb') as stream:
+            st=os.fstat(stream.fileno())
+            if not stat.S_ISREG(st.st_mode) or st.st_nlink!=1 or st.st_size>MAX_CATALOG_SNAPSHOT_BYTES:
+                raise ValueError('unsafe saved catalog basket')
             old=stream.read(MAX_CATALOG_SNAPSHOT_BYTES+1)
         if old!=raw:raise ValueError('request id already has different catalog basket')
         return ref
@@ -591,7 +594,7 @@ def _persist_catalog_preparation_record(root, values, request_id, bundle=None):
         if not re.fullmatch(r'[0-9a-f]{64}',token):raise ValueError('catalog snapshot missing')
         catalog_home=os.environ.get('R2_CATALOG_HOME',os.path.expanduser('~/.local/share/r2-catalog'))
         path=os.path.join(catalog_home,'snapshots',token+'.json')
-        fd=os.open(path,os.O_RDONLY|getattr(os,'O_NOFOLLOW',0))
+        fd=os.open(path,os.O_RDONLY|getattr(os,'O_NOFOLLOW',0)|getattr(os,'O_NONBLOCK',0))
         with os.fdopen(fd,'rb') as f:
             st=os.fstat(f.fileno())
             if not stat.S_ISREG(st.st_mode) or st.st_size>MAX_CATALOG_SNAPSHOT_BYTES:
@@ -782,7 +785,7 @@ def persist(root, kind, values, request_id):
 def _freeze_botanical_bom(values):
     """Freeze the selected catalogue-draft inventory in Klipper's stdlib worker."""
     path=os.path.join(os.path.dirname(os.path.realpath(__file__)),'r2_botanical_catalog_data.json')
-    fd=os.open(path,os.O_RDONLY|getattr(os,'O_NOFOLLOW',0))
+    fd=os.open(path,os.O_RDONLY|getattr(os,'O_NOFOLLOW',0)|getattr(os,'O_NONBLOCK',0))
     with os.fdopen(fd,'rb') as stream:
         st=os.fstat(stream.fileno())
         if not stat.S_ISREG(st.st_mode) or st.st_size>2*1024*1024:raise ValueError('unsafe botanical catalogue')
@@ -851,7 +854,7 @@ def _find_resonance_source(axis, dirs):
     fallback=None
     for _,path in sorted(candidates,reverse=True):
         try:
-            fd=os.open(path,os.O_RDONLY|getattr(os,'O_NOFOLLOW',0))
+            fd=os.open(path,os.O_RDONLY|getattr(os,'O_NOFOLLOW',0)|getattr(os,'O_NONBLOCK',0))
             with os.fdopen(fd,'rb') as f:
                 st=os.fstat(f.fileno())
                 if not stat.S_ISREG(st.st_mode) or st.st_size>RESONANCE_MAX_BYTES: continue
@@ -1155,7 +1158,7 @@ def _catalog_fsync_dir(path):
 
 
 def _read_catalog_report(path):
-    fd=os.open(path,os.O_RDONLY|getattr(os,'O_NOFOLLOW',0))
+    fd=os.open(path,os.O_RDONLY|getattr(os,'O_NOFOLLOW',0)|getattr(os,'O_NONBLOCK',0))
     with os.fdopen(fd,'rb') as stream:
         st=os.fstat(stream.fileno())
         if not stat.S_ISREG(st.st_mode) or st.st_nlink!=1 or st.st_size>MAX_CATALOG_REPORT_BYTES:
@@ -1193,7 +1196,7 @@ def update_strict_reports(root, updates):
             raise ValueError('unsafe strict report lock')
         fcntl.flock(fd, fcntl.LOCK_EX)
         report = os.path.join(folder, 'manifest.json')
-        rfd = os.open(report, os.O_RDONLY | getattr(os, 'O_NOFOLLOW', 0))
+        rfd = os.open(report, os.O_RDONLY | getattr(os, 'O_NOFOLLOW', 0) | getattr(os, 'O_NONBLOCK', 0))
         with os.fdopen(rfd, 'r', encoding='utf8') as stream:
             st = os.fstat(stream.fileno())
             if not stat.S_ISREG(st.st_mode) or st.st_nlink != 1 or st.st_size > MAX_CATALOG_REPORT_BYTES:
@@ -1332,7 +1335,7 @@ def load_catalog_rows(root, descriptor, job_id, tick=None):
     if not isinstance(ref,str) or ref.split('/')[0]!=job_id:
         raise ValueError('catalog basket belongs to another job')
     path=resolve_snapshot(root,ref)
-    fd=os.open(path,os.O_RDONLY|getattr(os,'O_NOFOLLOW',0))
+    fd=os.open(path,os.O_RDONLY|getattr(os,'O_NOFOLLOW',0)|getattr(os,'O_NONBLOCK',0))
     with os.fdopen(fd,'rb') as stream:
         st=os.fstat(stream.fileno())
         if not stat.S_ISREG(st.st_mode) or st.st_nlink!=1 or st.st_size>MAX_CATALOG_SNAPSHOT_BYTES:
@@ -1453,7 +1456,7 @@ def catalog_page(root, key, kind, offset):
         raise ValueError('invalid catalog page request')
     root=os.path.abspath(root)
     pointer=os.path.join(os.path.dirname(root.rstrip('/')),'.r2-catalog-current.json')
-    fd=os.open(pointer,os.O_RDONLY|getattr(os,'O_NOFOLLOW',0))
+    fd=os.open(pointer,os.O_RDONLY|getattr(os,'O_NOFOLLOW',0)|getattr(os,'O_NONBLOCK',0))
     with os.fdopen(fd,'r',encoding='utf8') as stream:
         pointer_st=os.fstat(stream.fileno())
         if not stat.S_ISREG(pointer_st.st_mode) or pointer_st.st_size>4096:raise ValueError('unsafe catalog pointer')
@@ -1467,7 +1470,7 @@ def catalog_page(root, key, kind, offset):
         path=os.path.join(root,*parts[:i])
         if os.path.islink(path) or not os.path.isdir(path):raise ValueError('unsafe catalog directory')
     path=os.path.join(root,*parts)
-    fd=os.open(path,os.O_RDONLY|getattr(os,'O_NOFOLLOW',0))
+    fd=os.open(path,os.O_RDONLY|getattr(os,'O_NOFOLLOW',0)|getattr(os,'O_NONBLOCK',0))
     with os.fdopen(fd,'r',encoding='utf8') as stream:
         st=os.fstat(stream.fileno())
         if not stat.S_ISREG(st.st_mode) or st.st_size>MAX_CATALOG_REPORT_BYTES:

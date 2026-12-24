@@ -108,7 +108,7 @@ jobs:
           python3 tools/test_release48_textures.py
           python3 tools/test_release49_bricks_gcode.py
           python3 tools/test_bricks_empty_job.py
-          PYTHONPATH="tools${PYTHONPATH:+:$PYTHONPATH}" python3 -m unittest test_bricks_partial_queue test_catalog_unknown_mapping test_part_alternates test_catalog_report_integrity test_catalog_preparation_queue test_strict_source_queue test_large_practical_feed test_catalog_ui_improvements
+          PYTHONPATH="tools${PYTHONPATH:+:$PYTHONPATH}" python3 -m unittest test_bricks_partial_queue test_catalog_unknown_mapping test_part_alternates test_catalog_report_integrity test_catalog_preparation_queue test_catalog_display_paging test_large_catalog_snapshot test_strict_source_queue test_large_practical_feed test_catalog_ui_improvements
           python3 tools/test_release50_bricks_orientation.py
           python3 tools/test_release51_bricks_support.py
           python3 tools/test_release52_bricks_whole_job.py

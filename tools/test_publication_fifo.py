@@ -83,6 +83,57 @@ with patch.object(intake,'_revision',side_effect=replace):
 assert source.exists()
 ''')
 
+    def test_fifo_catalog_reports_and_pointer_are_rejected(self):
+        for which in ('report', 'pointer', 'manifest', 'strict'):
+            with self.subTest(which=which):
+                self.run_case('''
+which=%r
+if which == 'report':
+    path=root/'report.json'; os.mkfifo(path)
+    action=lambda: intake._read_catalog_report(str(path))
+elif which in ('pointer', 'manifest'):
+    gcodes=root/'gcodes'; gcodes.mkdir()
+    key='Teileplan-'+jid
+    pointer=root/'.r2-catalog-current.json'
+    if which == 'pointer': os.mkfifo(pointer)
+    else:
+        folder=gcodes/'Bricks'/key; folder.mkdir(parents=True)
+        pointer.write_text(json.dumps({'root':'gcodes','plan':'Bricks/'+key+'/manifest.json'}))
+        os.mkfifo(folder/'manifest.json')
+    action=lambda: intake.catalog_page(str(gcodes),key,'pending',0)
+else:
+    key='Teileplan-'+jid
+    folder=root/'Bricks'/key; folder.mkdir(parents=True)
+    os.mkfifo(folder/'manifest.json')
+    action=lambda: intake.update_strict_report(directory,{'plan':key,'number':1},'b'*32,'FAILED')
+try: action()
+except ValueError: pass
+else: raise AssertionError('FIFO accepted')
+''' % which)
+
+    def test_fifo_catalog_sources_and_saved_baskets_are_rejected(self):
+        for which in ('source', 'saved'):
+            with self.subTest(which=which):
+                self.run_case('''
+from unittest.mock import patch
+which=%r
+path=root/'unsafe'; os.mkfifo(path)
+if which == 'source':
+    home=root/'catalog'; (home/'snapshots').mkdir(parents=True)
+    os.mkfifo(home/'snapshots'/('0'*64+'.json'))
+    os.environ['R2_CATALOG_HOME']=str(home)
+    action=lambda: intake._persist_catalog_preparation_record(directory,{'action':'practical','settings':'{}','snapshot':'0'*64},jid)
+    try: action()
+    except ValueError: pass
+    else: raise AssertionError('FIFO accepted')
+else:
+    # Simulate replacement after the pre-open path check.
+    with patch.object(intake,'resolve_snapshot',return_value=str(path)):
+        try: intake.load_catalog_rows(directory,{'ref':jid+'/source/basket.json','sha256':'0'*64},jid)
+        except ValueError: pass
+        else: raise AssertionError('FIFO accepted')
+''' % which)
+
     def test_fifo_tree_file_and_asset_are_rejected(self):
         for asset in (False, True):
             with self.subTest(asset=asset):
