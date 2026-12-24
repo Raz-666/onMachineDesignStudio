@@ -139,5 +139,53 @@ class UpdateTransaction(unittest.TestCase):
         self.assertEqual('old-updater\n', (backups[0] / 'update.sh').read_text())
 
 
+class CandidateInstructions(unittest.TestCase):
+    """Exercise the published command block with fake tools, never services."""
+
+    @classmethod
+    def setUpClass(cls):
+        root = Path(__file__).resolve().parents[1]
+        doc = (root / 'TESTKANDIDAT.md').read_text(encoding='utf-8')
+        section = doc.split('<!-- candidate-maintenance-example:start -->', 1)[1].split(
+            '<!-- candidate-maintenance-example:end -->', 1)[0]
+        cls.script = section.split('```sh\n', 1)[1].split('\n```', 1)[0] + '\n'
+        cls.archive = root / 'releases/testkandidaten/ci-korrektur/klipper-e3-r2d2-UPDATE-R2-2026-12-12.110.zip'
+
+    def test_example_digest_matches_the_exact_published_candidate(self):
+        digest = hashlib.sha256(self.archive.read_bytes()).hexdigest()
+        self.assertIn("EXPECTED_HASH='" + digest + "'", self.script)
+        self.assertEqual(0, subprocess.run(['bash', '-n'], input=self.script,
+                                          text=True, capture_output=True).returncode)
+
+    def test_every_failure_stops_before_next_step_and_never_starts_services(self):
+        stages = ['sha256sum', 'sudo', 'unzip', 'python3']
+        for failure in stages + [None]:
+            with self.subTest(failure=failure), tempfile.TemporaryDirectory() as td:
+                home = Path(td) / 'home'
+                (home / 'printer_data/config').mkdir(parents=True)
+                bin_dir = Path(td) / 'bin'; bin_dir.mkdir()
+                log = Path(td) / 'calls.txt'
+                for name in stages:
+                    stub = bin_dir / name
+                    stub.write_text('#!/bin/sh\n'
+                                    'printf "%s %s\\n" "${0##*/}" "$*" >> "$TEST_LOG"\n'
+                                    '[ "${0##*/}" != sha256sum ] || cat >/dev/null\n'
+                                    '[ "${FAIL_STAGE:-}" != "${0##*/}" ] || exit 19\n'
+                                    '[ "${0##*/}" != unzip ] || printf "# fake helper\\n"\n'
+                                    'exit 0\n')
+                    stub.chmod(0o755)
+                env = dict(os.environ, HOME=str(home), TMPDIR=td,
+                           PATH=str(bin_dir) + os.pathsep + os.environ.get('PATH', ''),
+                           TEST_LOG=str(log), FAIL_STAGE=failure or '')
+                result = subprocess.run(['bash'], input=self.script, text=True,
+                                        capture_output=True, env=env)
+                calls = log.read_text().splitlines()
+                actual = [line.split()[0] for line in calls]
+                self.assertEqual(stages if failure is None else stages[:stages.index(failure)+1], actual)
+                self.assertEqual(failure is None, result.returncode == 0, result.stderr)
+                self.assertFalse(any(line.startswith('sudo ') and ' start ' in line for line in calls))
+                self.assertFalse(list(Path(td).glob('tmp.*/r2-safe-update.py')))
+
+
 if __name__ == '__main__':
     unittest.main(verbosity=2)
