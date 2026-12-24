@@ -38,11 +38,14 @@ Merge nicht automatisch Teil von `main`.
   Teststrategie-Stands war bei Übergabe noch nicht abgeschlossen. Den aktuellen
   Laufstatus nachsehen, nicht einen älteren Erfolg übertragen.
 - Zum externen Review siehe [Abgleich an PR #66](https://github.com/Raz-666/onMachineDesignStudio/pull/66#issuecomment-8029650913).
-  Insbesondere bleiben FORCE-Umgehung bei Gantry-Sync/Z-Tilt, Wiederherstellung
-  des Mesh-Velocity-Caps im Fehlerfall und nicht erkannte neue Review-Ordner zu
-  untersuchen; keine Hardwarefreigabe. Einige dortige Behauptungen waren bereits
-  veraltet oder widersprachen geprüftem Klipper-Upstream. Weitere Punkte einzeln
-  gegen den aktuellen Code prüfen statt pauschal übernehmen.
+  Insbesondere bleiben FORCE-Umgehung bei Gantry-Sync/Z-Tilt und Wiederherstellung
+  des Mesh-Velocity-Caps im Fehlerfall zu untersuchen; keine Hardwarefreigabe.
+  `build_review_bundle.py` bricht bei unbekannten, nicht ignorierten untracked
+  Quellpfaden außerhalb der ausgewählten Verzeichnisse jetzt sichtbar ab.
+  Absichtlich ausgeschlossene Archive, Caches, Releases, Umgebungsdateien und
+  git-ignorierte Dateien sind nicht abgedeckt. Einige Review-Behauptungen waren
+  bereits veraltet oder widersprachen geprüftem Klipper-Upstream. Weitere Punkte
+  einzeln gegen den aktuellen Code prüfen statt pauschal übernehmen.
 - `tools/r165_doc_check.py` meldete 18 offene Befunde; mehrere sind vermutete
   Heuristik-Fehlalarme, doppelte `Botanicals`-Anzeigen sind separat zu prüfen.
   Nicht pauschal unterdrücken. Die breite lokale Releaseprüfung wurde nicht als

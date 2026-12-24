@@ -74,6 +74,19 @@ class Capacity(unittest.TestCase):
             with patch.object(bundle,'git_output',side_effect=self.fixture(root,names)):
                 self.assertEqual(bundle.source_paths(root),['docs-notes/new/proof.json'])
 
+    def test_unknown_untracked_source_roots_fail_visibly(self):
+        for path in ('source/new_tool.py', 'new_feature.py', 'other/note.md'):
+            with self.subTest(path=path), tempfile.TemporaryDirectory() as tmp:
+                root=Path(tmp)
+                with patch.object(bundle,'git_output',side_effect=self.fixture(root,[path])):
+                    with self.assertRaisesRegex(ValueError,'Untracked paths outside review scope'):
+                        bundle.source_paths(root)
+        # Existing eligible docs-notes remain included, not reported missing.
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            with patch.object(bundle,'git_output',side_effect=self.fixture(root,['docs-notes/issue.md'])):
+                self.assertEqual(['docs-notes/issue.md'],bundle.source_paths(root))
+
     def test_original_file_count_and_symlink_guards_stay_active(self):
         with tempfile.TemporaryDirectory()as tmp:
             root=Path(tmp);git=self.fixture(root,['tools/new.py'])

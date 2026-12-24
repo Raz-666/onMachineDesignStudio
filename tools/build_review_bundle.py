@@ -50,6 +50,15 @@ def review_source_path(path):
 def source_paths(root):
     tracked = set(git_output(root, 'ls-files', '-z').decode('utf8').split('\0')) - {''}
     other = set(git_output(root, 'ls-files', '--others', '--exclude-standard', '-z').decode('utf8').split('\0')) - {''}
+    # Never silently omit newly created source roots: a reviewer might believe
+    # they received the whole worktree. Deliberately excluded archives, caches,
+    # releases and environment files remain excluded; ignored files are outside
+    # git's listing and are not asserted to be covered.
+    unknown = sorted(p for p in other if not p.startswith(NEW_PREFIXES)
+                     and not p.startswith(('.cache/', '.env.', 'releases/'))
+                     and p != '.env' and review_source_path(p))
+    if unknown:
+        raise ValueError('Untracked paths outside review scope; stage intended source or move it into a review source directory: ' + ', '.join(unknown))
     candidates = tracked | {p for p in other if p.startswith(NEW_PREFIXES)}
     paths = []
     for path in sorted(candidates):
