@@ -77,4 +77,4 @@ def make(path):
     SimpleDocTemplate(str(path),pagesize=A4,leftMargin=19*mm,rightMargin=19*mm,topMargin=17*mm,bottomMargin=17*mm,title='Geschenkverpackungen – Bedienung').build(story)
 
 if __name__=='__main__':
-    target=ROOT/'GIFTBOX.pdf';make(target);print('Wrote',target)
+    target=ROOT/'docs'/'handbuecher'/'GIFTBOX.pdf';make(target);print('Wrote',target)

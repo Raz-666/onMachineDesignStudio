@@ -756,6 +756,6 @@ def build_pdf(out_pdf):
 
 
 if __name__ == '__main__':
-    target = os.path.join(REPO, 'STENCIL.pdf')
+    target = os.path.join(REPO, 'docs', 'handbuecher', 'STENCIL.pdf')
     build_pdf(target)
     print('Wrote %s (%d bytes)' % (target, os.path.getsize(target)))

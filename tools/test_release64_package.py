@@ -50,6 +50,21 @@ class FullPackage(unittest.TestCase):
                 self.assertEqual(z.read(builder.PREFIX+name),(self.repo/name).read_bytes())
             self.assertTrue(z.getinfo(builder.PREFIX+'update.sh').external_attr>>16 & 0o111)
 
+    def test_relocated_pdf_is_also_available_at_legacy_package_root(self):
+        self.git('rm','MANUAL.pdf')
+        self.put('docs/handbuecher/MANUAL.pdf','handbook bytes')
+        self.git('add','.');self.git('commit','-qm','Relocated handbook')
+        with zipfile.ZipFile(self.build()) as z:
+            self.assertEqual(b'handbook bytes',z.read(builder.PREFIX+'docs/handbuecher/MANUAL.pdf'))
+            self.assertEqual(b'handbook bytes',z.read(builder.PREFIX+'MANUAL.pdf'))
+            self.assertEqual(z.getinfo(builder.PREFIX+'MANUAL.pdf').external_attr >> 16, 0o100644)
+
+    def test_relocated_pdf_and_root_collision_fails_closed(self):
+        self.put('docs/handbuecher/MANUAL.pdf','different handbook bytes')
+        self.git('add','.');self.git('commit','-qm','Ambiguous handbooks')
+        with self.assertRaisesRegex(ValueError,'collides'):
+            self.build()
+
     def test_permissions_come_from_git_tree_not_git_archive_umask(self):
         self.git('config','tar.umask','000')
         with zipfile.ZipFile(self.build())as z:

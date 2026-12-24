@@ -14,15 +14,14 @@ andere Branches verändern, löschen oder PRs zusammenführen.
 
 ## Ausgangspunkt
 
-GitHub-Standardbranch ist `main`. Der hier dokumentierte neuere Arbeitsstand
-liegt auf `arena/2a924644-onmachinedesignstudio`, vor dieser Übergabe zuletzt
-`3d3deec98c71be313f248dc409476e7495383f36`. Der Branch kann später weitere
-Commits enthalten. Ein neuer Agent muss diesen Branch oder einen daraus
-abgeleiteten Branch als Ausgangspunkt wählen, nicht ungeprüft `main`.
-[PR #66](https://github.com/Raz-666/onMachineDesignStudio/pull/66) wurde auf
-Wunsch des Nutzers vom Vorgängerbranch auf `main` als Ziel umgestellt. Der PR
-ist nicht allein durch diese Umstellung gemergt; Status und CI vor jeder
-Entscheidung aktuell auf GitHub prüfen.
+GitHub-Standardbranch und gemeinsamer Ausgangspunkt ist `main`. [PR #66](https://github.com/Raz-666/onMachineDesignStudio/pull/66)
+wurde mit Merge-Commit `47fc3e96e4e3aade37fef3cc01d5bf870a570594` nach
+`main` übernommen. Der aktuelle neue Arbeitsbranch `arena/bc75814b-onmachinedesignstudio`
+wurde von Arena zunächst auf dem älteren `d9d1c7b` angelegt und anschließend
+per Fast-Forward auf diesen Main-Commit gebracht; er enthält damit den Merge.
+Neue Agenten sollen vom aktuellen `main` starten und tatsächlichen Stand und
+CI prüfen. Laufende Änderungen dieses Arbeitszweigs sind vor dessen eigenem
+Merge nicht automatisch Teil von `main`.
 
 ## Stand und Nachweise
 
@@ -38,6 +37,12 @@ Entscheidung aktuell auf GitHub prüfen.
   Bundle-Kapazitätsprüfung waren erfolgreich; vollständige CI des neueren
   Teststrategie-Stands war bei Übergabe noch nicht abgeschlossen. Den aktuellen
   Laufstatus nachsehen, nicht einen älteren Erfolg übertragen.
+- Zum externen Review siehe [Abgleich an PR #66](https://github.com/Raz-666/onMachineDesignStudio/pull/66#issuecomment-8029650913).
+  Insbesondere bleiben FORCE-Umgehung bei Gantry-Sync/Z-Tilt, Wiederherstellung
+  des Mesh-Velocity-Caps im Fehlerfall und nicht erkannte neue Review-Ordner zu
+  untersuchen; keine Hardwarefreigabe. Einige dortige Behauptungen waren bereits
+  veraltet oder widersprachen geprüftem Klipper-Upstream. Weitere Punkte einzeln
+  gegen den aktuellen Code prüfen statt pauschal übernehmen.
 - `tools/r165_doc_check.py` meldete 18 offene Befunde; mehrere sind vermutete
   Heuristik-Fehlalarme, doppelte `Botanicals`-Anzeigen sind separat zu prüfen.
   Nicht pauschal unterdrücken. Die breite lokale Releaseprüfung wurde nicht als
@@ -57,17 +62,16 @@ Entscheidung aktuell auf GitHub prüfen.
 2. Verbleibende Aufgaben und historischen Abgleich mit dem tatsächlichen Code
    vergleichen; R165-Befunde differenziert untersuchen. In größeren inhaltlich
    zusammenhängenden Blöcken arbeiten und zunächst gezielt testen.
-3. Historische Root-ZIPs liegen jetzt unter `releases/archiv/`; Details und
-   frühere commitfeste Pfade siehe dort und im Wegweiser. Die PDFs liegen noch
-   im Root, sind aber unter `docs/handbuecher/` verlinkt. Eine echte PDF-/
-   Dokumentenverschiebung ist noch offen und muss Generatoren, Tests, Paketlayout
-   und alte Links berücksichtigen; keine stillen Pfadbrüche.
+3. Historische Root-ZIPs liegen unter `releases/archiv/`, PDF-Handbücher unter
+   `docs/handbuecher/`. Generatoren und ausgewählte Tests wurden auf diese Pfade
+   umgestellt; der Paketbauer legt Kompatibilitätskopien im Paket-Root ab.
+   Vor Freigabe aktuelle Tests, Paketinhalt und alte Links prüfen; Root-URLs
+   auf beweglichen Git-Branches ändern sich, alte commitfeste Links bleiben.
 4. Vor Release vollständige CI für den **exakten** Commit, Paketprüfungen und
    separat vereinbarte reale Validierung dokumentieren. Review-ZIPs, Freigaben,
    Kandidaten und Sicherungen getrennt halten; veröffentlichte Archive unverändert.
 
-Ein neuer Agent kann als Auftrag erhalten: „Setze auf Branch
-`arena/2a924644-onmachinedesignstudio` fort, lies `docs-notes/AGENTEN-START-AKTUELL.md`
-und prüfe zuerst den aktuellen Git-, PR- und CI-Stand.“ Falls Arena automatisch
-einen neuen Arbeitsbranch erzeugt, diesen vom genannten aktuellen Branch
-abzweigen und die dort geltenden Branch-Regeln beachten.
+Ein neuer Agent kann als Auftrag erhalten: „Starte vom aktuellen `main`, lies
+`docs-notes/AGENTEN-START-AKTUELL.md` und prüfe zuerst Git-, PR- und CI-Stand.“
+Falls Arena automatisch einen Arbeitsbranch erzeugt, dessen Ausgangspunkt mit
+`main` vergleichen und die dort geltenden Branch-Regeln beachten.

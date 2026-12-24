@@ -23,7 +23,7 @@ from r2_pdf_kit import (Doc, H1, H2, H3, P, B, NUM, CODE, CAP, TBL, BOX, IMG,
                         FORMULA, SP, ladder_fig, bar_fig, S)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-ZIEL = os.environ.get('R2_POSTPROCESSING_PDF_OUTPUT') or os.path.join(ROOT, 'POSTPROCESSING.pdf')
+ZIEL = os.environ.get('R2_POSTPROCESSING_PDF_OUTPUT') or os.path.join(ROOT, 'docs', 'handbuecher', 'POSTPROCESSING.pdf')
 SRC = os.path.join(ROOT, 'tools', 'samples', 'statprobe.gcode')
 TAG = os.path.join(ROOT, 'tools', 'samples', 'statprobe_tagged.gcode')
 TMP = tempfile.mkdtemp(prefix='r2pdf_pp4_')

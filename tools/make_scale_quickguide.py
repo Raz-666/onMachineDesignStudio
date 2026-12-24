@@ -88,6 +88,6 @@ def build():
           H('6 · Ergebnis finden und prüfen'),
           P('Der Name trägt einen Scale-Marker, beispielsweise Vase-S100165100.gcode für unten/oben 100 und Mitte 165. Der neueste Marker steht vor älteren; bei Namenskollision wird B ergänzt. Die zusätzlichen Punkte und Kurven stehen im Kopf der Ergebnisdatei, nicht vollständig im kurzen Dateinamen. Ein Bild namens Ergebnis.gcode.png.gcode kann in Mainsail heruntergeladen werden: dort das letzte .gcode entfernen. Die orange Leiste markiert unvollständig erkennbare Zustände; siehe VORSCHAU.pdf.'),
           P('Scale ersetzt keinen neuen Slicer-Lauf: Düsenbreite, Wandzahl, Überhänge und Haftung werden nicht neu berechnet. Zusätzliche XY-Reisewege bei Höhenwechseln prüfen keine Hindernisse. Unbekannte Startachsen und manche Koordinatenzustände werden abgewiesen. Bei größeren Änderungen empfiehlt sich ein kleines Prüfteil.')])
-        SimpleDocTemplate(str(ROOT/'SCALE.pdf'),pagesize=A4,leftMargin=19*mm,rightMargin=19*mm,topMargin=17*mm,bottomMargin=17*mm,title='Scale X/Y – Bedienung und Wirkung').build(story)
+        SimpleDocTemplate(str(ROOT/'docs'/'handbuecher'/'SCALE.pdf'),pagesize=A4,leftMargin=19*mm,rightMargin=19*mm,topMargin=17*mm,bottomMargin=17*mm,title='Scale X/Y – Bedienung und Wirkung').build(story)
 
 if __name__=='__main__':build()

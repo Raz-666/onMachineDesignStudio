@@ -3238,6 +3238,6 @@ chapter('R','Current release: offline corrections',
   P('The R2 LED subsystem is removed. Hardware appendix wiring is legacy electrical reference only. '
     'Current-release notes supersede older historical UI descriptions. See MANUAL.md for the current detailed reference.'))
 
-doc=Doc(os.environ.get('R2_MANUAL_PDF_OUTPUT') or os.path.join(os.path.dirname(__file__),'..','MANUAL.pdf'))
+doc=Doc(os.environ.get('R2_MANUAL_PDF_OUTPUT') or os.path.join(os.path.dirname(__file__),'..','docs','handbuecher','MANUAL.pdf'))
 doc.build(E)
 print('MANUAL.pdf built (illustrated user handbook, %s)' % _R2VER)

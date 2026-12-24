@@ -91,7 +91,7 @@ class AvailabilityAudit(unittest.TestCase):
         self.assertIn('MODE=PARTS/AUDIT/NATIVE',manual)
         for name in ('MANUAL.pdf','BRICKS.pdf'):
             with self.subTest(name=name):
-                text='\n'.join(page.extract_text() or '' for page in PdfReader(root/name).pages).lower()
+                text='\n'.join(page.extract_text() or '' for page in PdfReader(root/'docs'/'handbuecher'/name).pages).lower()
                 for obsolete in ('only 100 % mates','klebefrei @ 100 %','they swing',
                                  'historical console-only figures'):
                     self.assertNotIn(obsolete,text)

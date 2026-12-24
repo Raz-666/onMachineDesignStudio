@@ -883,4 +883,4 @@ def build(out_pdf):
 
 
 if __name__ == '__main__':
-    build(os.path.join(REPO, 'MOLDS.pdf'))
+    build(os.path.join(REPO, 'docs', 'handbuecher', 'MOLDS.pdf'))

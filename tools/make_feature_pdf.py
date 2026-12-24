@@ -596,6 +596,6 @@ A(Paragraph('Regelbasiert, deterministisch, nachvollziehbar — und dort, wo das
             'Raten.', S['end']))
 
 doc = Doc(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..',
-                       'FEATURE_TAGGING.pdf'))
+                       'docs', 'handbuecher', 'FEATURE_TAGGING.pdf'))
 doc.build(flow)
 print('FEATURE_TAGGING.pdf built (%d flowables)' % len(flow))

@@ -742,4 +742,4 @@ if __name__ == '__main__':
     # direction-dependent extrusion model. Generate the maintained guide.
     from make_scale_quickguide import build
     build()
-    print('Wrote %s' % os.path.join(REPO, 'SCALE.pdf'))
+    print('Wrote %s' % os.path.join(REPO, 'docs', 'handbuecher', 'SCALE.pdf'))

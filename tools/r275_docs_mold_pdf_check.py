@@ -103,7 +103,7 @@ def main():
           len(gen_list) == 13 and '__mold' in gen_keys and not bad_paths,
           (len(gen_list), bad_paths))
 
-    gt_pdf = os.path.join(REPO, 'GENERATORS_TOOLS.pdf')
+    gt_pdf = os.path.join(REPO, 'docs', 'handbuecher', 'GENERATORS_TOOLS.pdf')
     gt_pages, _, gt_blob = _pdf_text_and_pages(gt_pdf)
     check('B2 GENERATORS_TOOLS.pdf includes live LCD rows (Wall/Pour D/Surface/Plane)',
           all(tok in gt_blob for tok in (
@@ -119,7 +119,7 @@ def main():
               '5.17', '5.18', '5.19', '5.20', '5.21', '5.22',
               'MOLD_CREATE', 'MOLD_BLANK_CREATE', 'TOOLCHAIN_APPLY', 'STENCIL_CREATE')))
 
-    man_pdf = os.path.join(REPO, 'MANUAL.pdf')
+    man_pdf = os.path.join(REPO, 'docs', 'handbuecher', 'MANUAL.pdf')
     m_pages, _, m_blob = _pdf_text_and_pages(man_pdf)
     check('C2 MANUAL.pdf built (>=110 pages) with current R2VER stamp',
           m_pages >= 110 and R2VER.encode('ascii') in m_blob
@@ -136,7 +136,7 @@ def main():
           'pp.make_mold(' in mm_src and 'pp.make_mold_blank(' in mm_src
           and 'lcd_menues.cfg' in mm_src)
 
-    molds_pdf = os.path.join(REPO, 'MOLDS.pdf')
+    molds_pdf = os.path.join(REPO, 'docs', 'handbuecher', 'MOLDS.pdf')
     md_pages, md_imgs, md_blob = _pdf_text_and_pages(molds_pdf)
     check('D3 MOLDS.pdf built (>=10 pages, >=4 computed figures, R2VER stamped)',
           md_pages >= 10 and md_imgs >= 4 and R2VER.encode('ascii') in md_blob,

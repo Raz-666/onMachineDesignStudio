@@ -23,10 +23,12 @@ Prüfsummen bleiben jeweils beim Archiv. Keine ZIPs im Root neu ablegen.
 `releases/archiv/verschiebungen.json` und dortige README dokumentieren die
 unveränderten Git-Objekte und früheren commitfesten Pfade. Neuere Testkandidaten,
 Review-Pakete, Freigaben und Sicherungen weiterhin getrennt halten. Die
-[Handbuchübersicht](docs/handbuecher/) bündelt alle PDFs als Links; die PDFs und
-Generator-/Paketpfade sind noch nicht physisch umgestellt. Eine spätere Migration
-muss Generatoren, Tests, Produkt-ZIP-Inhalte, Benutzerlinks und Altstände
-mitprüfen; niemals fehlende Links oder Hardwarefreigabe behaupten.
+[Handbuchübersicht](docs/handbuecher/) und sämtliche PDF-Handbücher liegen in
+diesem Ordner; Generatoren schreiben dorthin. Neu gebaute Produkt-ZIPs enthalten
+zusätzlich Kompatibilitätskopien der PDFs im Paket-Root. Alte Root-URLs auf einen
+beweglichen Git-Branch funktionieren nicht mehr; alte commitfeste URLs bleiben
+abrufbar. Tests, Produkt-ZIP-Inhalte und Benutzerlinks bei Änderungen mitprüfen;
+niemals Hardwarefreigabe behaupten.
 
 ## Teststrategie: schnell, bereichsbezogen, Release
 

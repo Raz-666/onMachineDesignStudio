@@ -85,7 +85,7 @@ hinzugekommen oder geändert worden sein.
 | Zweck | Ort | Hinweis |
 |---|---|---|
 | Einstieg und Installations-/Nutzerinfos | [`README.md`](../README.md), [`TESTKANDIDAT.md`](../TESTKANDIDAT.md) | Dateien liegen aus Kompatibilitätsgründen noch im Hauptverzeichnis. |
-| Handbücher | [Handbuch-Übersicht](../docs/handbuecher/), [`MANUAL.md`](../MANUAL.md) | Die Übersicht verlinkt alle PDFs; die Dateien selbst liegen vorerst im Root, da Generatoren und Releasepakete diese Pfade verwenden. |
+| Handbücher | [Handbuch-Übersicht und PDF-Dateien](../docs/handbuecher/), [`MANUAL.md`](../MANUAL.md) | Generatoren schreiben in den Ordner; neu gebaute Produkt-ZIPs enthalten zusätzlich alte Root-PDF-Pfade. |
 | Aktuelle Agentenübergabe | [`AGENTEN-START-AKTUELL.md`](AGENTEN-START-AKTUELL.md) | Vorherige Übergaben sind historische Momentaufnahmen. |
 | Arbeitsregeln und Aufgaben | [`AGENTS.md`](../AGENTS.md), [`AKTUELLE-AUFGABEN.md`](AKTUELLE-AUFGABEN.md), [`GENERATOR-GRUNDREGELN.md`](GENERATOR-GRUNDREGELN.md) | Regeln und Aufgabenstand vor Änderungen lesen. |
 | Technische Berichte/Entwicklung | [`docs-notes/`](./), [`docs/`](../docs/) | WIP-Dokumente sind keine Hardware- oder Releasefreigabe. |
@@ -100,8 +100,8 @@ hinzugekommen oder geändert worden sein.
 137 historische ZIPs und 74 zugehörige Prüfsummendateien wurden unverändert aus
 dem Root nach `releases/archiv/` verschoben. Der Arbeitsordner kann zusätzlich
 ignorierte lokale Testausgaben enthalten; diese sind nicht automatisch Teil des
-Git-Repositories. Die 30 PDFs liegen vorerst weiterhin im Root; die Übersicht
-unter `docs/handbuecher/` macht sie zentral auffindbar. Ihre physische
+Git-Repositories. Die 30 PDFs wurden nach `docs/handbuecher/` verschoben;
+neue Pakete erhalten zusätzlich alte Root-PDF-Pfade. Weitere physische
 Umorganisation braucht einen eigenen Plan: erst Verweise und Installations-,
 Generator-, PDF-, Release- und Archivverträge erfassen; dann Zielstruktur und
 Migrations-/Kompatibilitätsstrategie mit dem Nutzer abstimmen; schließlich

@@ -271,7 +271,7 @@ class ManualTopSlot(unittest.TestCase):
         self.assertIn('if the search fails or is cancelled',text)
         for name in ('RANGE.pdf','MANUAL.pdf'):
             with self.subTest(name=name):
-                pdf='\n'.join(p.extract_text() or '' for p in PdfReader(root/name).pages)
+                pdf='\n'.join(p.extract_text() or '' for p in PdfReader(root/'docs'/'handbuecher'/name).pages)
                 self.assertIn('r2_coin_top_slot.py',pdf)
                 self.assertIn('--auto',pdf)
 

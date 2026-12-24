@@ -593,6 +593,6 @@ def build_pdf(out_pdf):
 
 
 if __name__ == '__main__':
-    dst = os.path.join(REPO, 'GEOMETRY.pdf')
+    dst = os.path.join(REPO, 'docs', 'handbuecher', 'GEOMETRY.pdf')
     build_pdf(dst)
     print('Wrote %s (%d bytes)' % (dst, os.path.getsize(dst)))

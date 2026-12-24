@@ -77,10 +77,10 @@ nur im ignorierten `.cache/branch-audit/`, das Original blieb auf GitHub.
 
 ## Vereinbarte Arbeitsweise für künftige Agenten
 
-1. `main` ist das gemeinsame Ziel, nicht automatisch die neueste geprüfte
-   Entwicklerversion. Solange PR #66 offen ist, den aktuellen Arbeitszweig
-   bzw. daraus einen neuen Agentenzweig als Ausgangspunkt nutzen. Nach Merge
-   und erneutem GitHub-Abgleich vom aktuellen `main` starten.
+1. `main` ist das gemeinsame Ziel, nicht automatisch ein freigegebenes Release.
+   PR #66 ist inzwischen nach `main` gemergt; neue Agenten sollen nach aktuellem
+   GitHub-Abgleich vom aktuellen `main` starten. Ein laufender neuer Arbeitszweig
+   kann Änderungen enthalten, die dort noch nicht übernommen sind.
 2. Auf einem Arbeitsbranch entwickeln, Aufgaben, Grenzen und Tests festhalten;
    am Ende PR **gegen `main`** vorschlagen. Keine direkten fremden Branch-
    Änderungen, kein Merge ohne geltende Plattformregeln und Nutzerentscheidung.

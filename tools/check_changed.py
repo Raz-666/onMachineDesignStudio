@@ -74,7 +74,9 @@ def plan(paths, tier='fast'):
         if p in ('setup.sh', 'update.sh', 'tools/r2_release_preflight.py',
                  'tools/r2_safe_update.py', 'tools/r2_service_unit.py'):
             selected.add('install')
-        if p.startswith('tools/make_') and p.endswith('.py') or p in ('MANUAL.md', 'MANUAL.pdf'):
+        if ((p.startswith('tools/make_') and p.endswith('.py')) or
+                p == 'MANUAL.md' or
+                (p.startswith('docs/handbuecher/') and p.endswith('.pdf'))):
             selected.add('pdf')
         if p.startswith('slicer/') or p == 'tools/feature_type_check.py':
             unit('test_feature_type_check')

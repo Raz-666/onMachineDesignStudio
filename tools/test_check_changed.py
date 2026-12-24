@@ -21,6 +21,10 @@ class Selection(unittest.TestCase):
     def test_docs_do_not_imply_code_coverage(self):
         cmds,unknown=plan(['docs/RELEASE_REPORT.md'],'changed')
         self.assertEqual([],cmds);self.assertEqual([],unknown)
+    def test_moved_handbook_selects_pdf_feature_tests(self):
+        cmds, _ = plan(['docs/handbuecher/MANUAL.pdf'], 'changed')
+        self.assertIn(('-m', 'unittest', 'test_pdf_version_parity', 'test_mold_pdf_roles'), cmds)
+
     def test_testfile_selected_by_module_even_in_fast_mode(self):
         cmds,_=plan(['tools/test_mold_pdf_roles.py'],'fast')
         self.assertIn(('-m','unittest','test_mold_pdf_roles'),cmds)
