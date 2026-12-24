@@ -263,7 +263,7 @@ def _snapshot_chunks(stream, size):
 
 def _stable_snapshot_digest(path):
     digest=hashlib.sha256()
-    fd=os.open(path,os.O_RDONLY|getattr(os,'O_NOFOLLOW',0))
+    fd=os.open(path,os.O_RDONLY|getattr(os,'O_NOFOLLOW',0)|getattr(os,'O_NONBLOCK',0))
     with os.fdopen(fd,'rb') as stream:
         before=os.fstat(stream.fileno())
         if not stat.S_ISREG(before.st_mode):raise ValueError('invalid queue snapshot')
@@ -331,10 +331,10 @@ def _copy_snapshot(root, relative, request_id, role, source_root=None, expected_
         return ref, ['', dest, st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns, st.st_ctime_ns], False
     pending = None
     try:
-        fd = os.open(original, os.O_RDONLY | getattr(os, 'O_NOFOLLOW', 0))
+        fd = os.open(original, os.O_RDONLY | getattr(os, 'O_NOFOLLOW', 0) | getattr(os, 'O_NONBLOCK', 0))
         with os.fdopen(fd, 'rb') as inp:
             opened = os.fstat(inp.fileno())
-            if (opened.st_dev, opened.st_ino, opened.st_size, opened.st_mtime_ns, opened.st_ctime_ns) != tuple(before[2:]):
+            if not stat.S_ISREG(opened.st_mode) or (opened.st_dev, opened.st_ino, opened.st_size, opened.st_mtime_ns, opened.st_ctime_ns) != tuple(before[2:]):
                 raise ValueError('source changed during queue acceptance')
             outfd, pending = tempfile.mkstemp(prefix='.pending-', dir=os.path.dirname(dest))
             digest = hashlib.sha256() if expected_sha256 else None
@@ -813,7 +813,7 @@ def _freeze_botanical_bom(values):
 def load_frame_list(root):
     """Read a bounded, stable list without imports outside Klipper's stdlib."""
     path=os.path.join(root,'.r2-frame-jobs.json')
-    try:fd=os.open(path,os.O_RDONLY|getattr(os,'O_NOFOLLOW',0))
+    try:fd=os.open(path,os.O_RDONLY|getattr(os,'O_NOFOLLOW',0)|getattr(os,'O_NONBLOCK',0))
     except FileNotFoundError:return []
     with os.fdopen(fd,'rb') as stream:
         before=os.fstat(stream.fileno())

@@ -78,9 +78,20 @@ def _read(root,jid):
     root,base,job=_paths(root,jid)
     receipt=os.path.join(job,'receipt.json')
     if not os.path.lexists(receipt):return None
-    if not os.path.isdir(job) or os.path.islink(receipt) or os.path.getsize(receipt)>1024*1024:
-        raise ValueError('unsafe output receipt')
-    with open(receipt,encoding='utf8') as stream:doc=json.load(stream)
+    if not os.path.isdir(job) or os.path.islink(receipt):raise ValueError('unsafe output receipt')
+    # Nonblocking open lets fstat reject FIFOs before any read can wait.
+    fd=os.open(receipt,os.O_RDONLY|getattr(os,'O_NOFOLLOW',0)|getattr(os,'O_NONBLOCK',0))
+    with os.fdopen(fd,'rb') as stream:
+        before=os.fstat(stream.fileno())
+        if not stat.S_ISREG(before.st_mode) or before.st_size>1024*1024:
+            raise ValueError('unsafe output receipt')
+        raw=stream.read(1024*1024+1)
+        after=os.fstat(stream.fileno())
+        identity=lambda st:(st.st_dev,st.st_ino,st.st_size,st.st_mtime_ns,st.st_ctime_ns)
+        if (len(raw)!=before.st_size or identity(before)!=identity(after) or
+                identity(os.stat(receipt,follow_symlinks=False))!=identity(before)):
+            raise ValueError('output receipt changed while reading')
+    doc=json.loads(raw)
     if not isinstance(doc,dict) or doc.get('schema')!='r2-durable-output/1' or doc.get('job_id')!=jid:raise ValueError('invalid output receipt')
     rows=doc.get('files')
     if not isinstance(rows,list) or not 1<=len(rows)<=512:raise ValueError('invalid output group')
@@ -123,7 +134,7 @@ def publish(root,jid,pairs,tick=None):
         rel=os.path.relpath(os.path.abspath(target),root).replace(os.sep,'/')
         _target(root,rel)
         path=os.path.join(job,'%04d.dat'%i);h=hashlib.sha256()
-        fd=os.open(src,os.O_RDONLY|getattr(os,'O_NOFOLLOW',0))
+        fd=os.open(src,os.O_RDONLY|getattr(os,'O_NOFOLLOW',0)|getattr(os,'O_NONBLOCK',0))
         with os.fdopen(fd,'rb') as inp,open(path,'xb') as out:
             before=os.fstat(inp.fileno())
             if not stat.S_ISREG(before.st_mode):raise ValueError('invalid staged output')
@@ -189,7 +200,7 @@ def recover(root,jid,tick=None):
     # receipt is written, so even already-linked files must retain this hash.
     for row in doc['files']:
         source=os.path.join(job,row['spool']);h=hashlib.sha256()
-        fd=os.open(source,os.O_RDONLY|getattr(os,'O_NOFOLLOW',0))
+        fd=os.open(source,os.O_RDONLY|getattr(os,'O_NOFOLLOW',0)|getattr(os,'O_NONBLOCK',0))
         with os.fdopen(fd,'rb') as stream:
             before=os.fstat(stream.fileno())
             if not stat.S_ISREG(before.st_mode):raise ValueError('unsafe output spool file')

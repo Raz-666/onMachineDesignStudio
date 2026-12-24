@@ -49,7 +49,7 @@ def recover(root, payload, tick=lambda:None):
     if len(choices)!=1:raise ValueError('ambiguous strict plate outputs')
     folder=choices[0]; manifest=os.path.join(folder,'manifest.json')
     try:
-        fd=os.open(manifest,os.O_RDONLY|getattr(os,'O_NOFOLLOW',0))
+        fd=os.open(manifest,os.O_RDONLY|getattr(os,'O_NOFOLLOW',0)|getattr(os,'O_NONBLOCK',0))
     except OSError as exc:
         if exc.errno in (errno.ENOENT,errno.ELOOP):raise ValueError('invalid strict plate receipt') from exc
         raise
@@ -79,7 +79,7 @@ def recover(root, payload, tick=lambda:None):
         seen.add(name)
         path=os.path.join(folder,name)
         try:
-            fd=os.open(path,os.O_RDONLY|getattr(os,'O_NOFOLLOW',0))
+            fd=os.open(path,os.O_RDONLY|getattr(os,'O_NOFOLLOW',0)|getattr(os,'O_NONBLOCK',0))
         except OSError as exc:
             if exc.errno in (errno.ENOENT,errno.ELOOP):
                 raise ValueError('strict plate output missing or unsafe') from exc
@@ -108,9 +108,10 @@ def recover(root, payload, tick=lambda:None):
             from r2_preview_data import is_preview
             if not is_preview(preview_path):raise ValueError('strict plate preview missing or unsafe')
             pd=hashlib.sha256()
-            fd=os.open(preview_path,os.O_RDONLY|getattr(os,'O_NOFOLLOW',0))
+            fd=os.open(preview_path,os.O_RDONLY|getattr(os,'O_NOFOLLOW',0)|getattr(os,'O_NONBLOCK',0))
             with os.fdopen(fd,'rb') as stream:
                 before=os.fstat(stream.fileno())
+                if not stat.S_ISREG(before.st_mode):raise ValueError('strict plate preview missing or unsafe')
                 for block in iter(lambda:stream.read(1024*1024),b''):
                     tick();pd.update(block)
                 after=os.fstat(stream.fileno())

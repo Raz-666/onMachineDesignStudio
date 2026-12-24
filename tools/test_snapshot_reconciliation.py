@@ -29,15 +29,15 @@ class SnapshotReconciliation(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             root=Path(d)/'gcodes';root.mkdir();(root/'one.gcode').write_text('original')
             jid='f'*32; started=threading.Event();release=threading.Event(); errors=[]
-            real=intake.shutil.copyfileobj
+            real=intake._snapshot_chunks
             def slow(*a,**kw):
                 started.set()
                 if not release.wait(10):raise RuntimeError('copy wait timed out')
-                return real(*a,**kw)
+                yield from real(*a,**kw)
             def work():
                 try:intake.persist(str(root),'twist',{'twist_file':'one.gcode','deg':15},jid)
                 except BaseException as e:errors.append(e)
-            with patch('r2_queue_intake.shutil.copyfileobj',side_effect=slow):
+            with patch.object(intake,'_snapshot_chunks',side_effect=slow):
                 t=threading.Thread(target=work);t.start();self.assertTrue(started.wait(5))
                 q=DurableQueue(d);self.addCleanup(q.close)
                 self.assertEqual(0,q.collect_snapshots())
