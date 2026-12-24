@@ -13,6 +13,16 @@ markieren, bevor sie einzeln abgeglichen sind.
 Warnungen:** [Agentenübergabe 18.12.](AGENTEN-UEBERGABE-2026-12-18.md).
 [Prompt zum Kopieren](PROMPT-NAECHSTER-AGENT.md).
 
+## Ergänzung: R165 und R275 getrennt abgeglichen
+
+Die 18 aktuellen R165-Funde sind einzeln eingeordnet: 17 statische
+Erkennungsfehler und ein tatsächlich möglicher Bedienkonflikt durch zwei
+gleich benannte Botanicals-Menüs. Die veraltete R275-Erwartung zu 13 statt
+14 Handbuchgeneratoren und zum Mold-Pfad ist korrigiert und regressionsgeprüft.
+R275 meldet nun **14/15, Exit 1**; die verbleibenden R165-Funde sind weder
+unterdrückt noch als erledigt ausgegeben. Details und Grenzen:
+[R165/R275-Dokumentabgleich](R165-R275-DOKUMENTABGLEICH.md).
+
 ## Ergänzung: beschädigte Queue-Einträge und Wiederaufnahme
 
 PR #69 enthält neben der FIFO-Absicherung einen zusammenhängenden Offline-Block
