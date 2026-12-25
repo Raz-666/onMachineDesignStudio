@@ -90,12 +90,21 @@ def tags_per_layer(lines):
     return layers, tags, (tags / layers if layers else 0.0)
 
 
-def score_file(name):
-    path = os.path.join(FIXTURES, name + '.gcode.gz')
-    with gzip.open(path, 'rt', errors='replace') as fh:
-        raw = fh.read().splitlines()
+def read_gcode(path):
+    if path.endswith('.gz'):
+        with gzip.open(path, 'rt', errors='replace') as fh:
+            return fh.read().splitlines()
+    with open(path, encoding='utf-8', errors='replace') as fh:
+        return fh.read().splitlines()
+
+
+def score_file(name_or_path):
+    path = (name_or_path if os.path.isabs(name_or_path)
+            else os.path.join(FIXTURES, name_or_path + '.gcode.gz'))
+    raw = read_gcode(path)
+    name = os.path.basename(path)
     layers, tags, per_layer = tags_per_layer(raw)
-    rec = {'file': name + '.gcode.gz', 'layers': layers, 'type_tags': tags,
+    rec = {'file': name, 'layers': layers, 'type_tags': tags,
            'tags_per_layer': round(per_layer, 2)}
     if per_layer < MIN_TAGS_PER_LAYER:
         rec['scorable'] = False
@@ -150,12 +159,30 @@ def per_feature(conf):
     return res
 
 
+def pool(results):
+    tot = collections.Counter()
+    for r in results:
+        if not r.get('scorable'):
+            continue
+        for (t, g), v in ((tuple(k.split(' -> ')), v) for k, v in r['confusion'].items()):
+            tot[(t, g)] += v
+    return per_feature(tot)
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument('--json')
     ap.add_argument('--md')
+    ap.add_argument('--corpus', help='directory of .gcode/.gcode.gz files '
+                    '(default: the three repo fixtures)')
     a = ap.parse_args(argv)
-    results = [score_file(n) for n in CANDIDATES]
+    if a.corpus:
+        paths = sorted(os.path.join(a.corpus, f) for f in os.listdir(a.corpus)
+                       if f.endswith(('.gcode', '.gcode.gz')))
+        results = [score_file(p) for p in paths]
+    else:
+        results = [score_file(n) for n in CANDIDATES]
+    pooled = pool(results)
     for r in results:
         status = 'SCORED' if r['scorable'] else 'NOT SCORABLE'
         print('%-18s %s  tags/layer=%s  %s' % (r['file'], status,
@@ -163,15 +190,20 @@ def main(argv=None):
         for f, v in r.get('per_feature', {}).items():
             print('    %-15s recall=%s precision=%s (tp %d fn %d fp %d)'
                   % (f, v['recall'], v['precision'], v['tp'], v['fn'], v['fp']))
+    print('POOLED over %d scored file(s):' % sum(1 for r in results if r['scorable']))
+    for f, v in pooled.items():
+        print('    %-15s recall=%s precision=%s (tp %d fn %d fp %d)'
+              % (f, v['recall'], v['precision'], v['tp'], v['fn'], v['fp']))
     if a.json:
         with open(a.json, 'w', encoding='utf-8') as fh:
-            json.dump(results, fh, ensure_ascii=False, indent=1)
+            json.dump({'pooled': pooled, 'files': results}, fh,
+                      ensure_ascii=False, indent=1)
     if a.md:
-        write_md(results, a.md)
+        write_md(results, a.md, pooled)
     return 0
 
 
-def write_md(results, path):
+def write_md(results, path, pooled=None):
     L = ['# A38-11: Ground-Truth-Prüfung auf echten Slicer-Dateien', '',
          'Wahrheit: die `;TYPE:`-Tags des Slicers in `testfixtures/*.gcode.gz`.',
          'Werkzeug: `tools/r2_real_ground_truth.py`. Ergebnisse: `REALE-GROUND-TRUTH-A38-11.json`.',
@@ -209,8 +241,17 @@ def write_md(results, path):
         for k, v in list(r['confusion'].items())[:12]:
             L.append('- `%s`: %d' % (k, v))
         L.append('')
+    if pooled:
+        L.insert(len(L) - 1, '## Gepoolt über alle auswertbaren Dateien')
+        L.insert(len(L) - 1, '')
+        L.insert(len(L) - 1, '| Feature | Recall | Precision | tp | fn | fp |')
+        L.insert(len(L) - 1, '|---|---|---|---|---|---|')
+        for f, v in pooled.items():
+            L.insert(len(L) - 1, '| %s | %s | %s | %d | %d | %d |' % (f, v['recall'],
+                     v['precision'], v['tp'], v['fn'], v['fp']))
+        L.insert(len(L) - 1, '')
     with open(path, 'w', encoding='utf-8') as fh:
-        fh.write('\n'.join(L) + '\n')
+        fh.write('\n'.join(L).rstrip() + '\n')
 
 
 if __name__ == '__main__':

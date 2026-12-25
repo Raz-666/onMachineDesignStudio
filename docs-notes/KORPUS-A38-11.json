@@ -1,0 +1,145 @@
+{
+ "note": "Public GitHub G-code files, used for MEASUREMENT only. Not committed. Fetch with tools/r2_fetch_real_corpus.py (gh api, sha256-verified). Licences of the source repos not checked.",
+ "files": [
+  {
+   "file": "AcubeSAT_imaging-system__gcodes_CameraBase.gcode",
+   "repo": "AcubeSAT/imaging-system",
+   "path": "gcodes/CameraBase.gcode",
+   "api": "https://api.github.com/repositories/578042410/contents/gcodes/CameraBase.gcode?ref=61af943409f27646d6e77dd9a9e90315d3964753",
+   "sha256": "44879591f9ac760bdf595905ed297a4592bc08511d73aea24938500b9ead8461",
+   "bytes": 319853,
+   "type_tags": 383,
+   "support_tags": 16
+  },
+  {
+   "file": "AddiPii_CAD__STAND_gcode_plate_walls_0.6n_0.4mm_PLA_MK3S_15m.gcode",
+   "repo": "AddiPii/CAD",
+   "path": "STAND/gcode/plate + walls_0.6n_0.4mm_PLA_MK3S_15m.gcode",
+   "api": "https://api.github.com/repositories/1194748610/contents/STAND/gcode/plate + walls_0.6n_0.4mm_PLA_MK3S_15m.gcode?ref=3e4f5818e8b0abbe684bf0e2951febca43fb9b9f",
+   "sha256": "3225a89f17525304d50439957a17b10589cb0aff7308334d2e2161dc89185976",
+   "bytes": 255720,
+   "type_tags": 186,
+   "support_tags": 9
+  },
+  {
+   "file": "Ben-F111_Ben-F18-Sim-Pit__x-PRINTED_.55_SQ_Indicator_Actuator-0.5mm_0.25n_0.15mm_PETG_MK3S_17m.gcode",
+   "repo": "Ben-F111/Ben-F18-Sim-Pit",
+   "path": "x-PRINTED/.55 SQ Indicator Actuator-0.5mm_0.25n_0.15mm_PETG_MK3S_17m.gcode",
+   "api": "https://api.github.com/repositories/316575002/contents/x-PRINTED/.55 SQ Indicator Actuator-0.5mm_0.25n_0.15mm_PETG_MK3S_17m.gcode?ref=08951944f00f6d217674747ee3540e8a2ad8c18a",
+   "sha256": "111fe16404b587cceba5a32f11e193cd05f759be595d61b53cc3dc1bbaba37fb",
+   "bytes": 230252,
+   "type_tags": 262,
+   "support_tags": 23
+  },
+  {
+   "file": "DorvanFavre_dorvan__Babydoll_Produits_Babybot-01_Mechanical-01_Design_hexapod_FreeCAD_FreeCAD_ScrewTest.gcode",
+   "repo": "DorvanFavre/dorvan",
+   "path": "Babydoll/Produits/Babybot-01/Mechanical-01/Design hexapod (FreeCAD)/FreeCAD/ScrewTest.gcode",
+   "api": "https://api.github.com/repositories/365483475/contents/Babydoll/Produits/Babybot-01/Mechanical-01/Design hexapod (FreeCAD)/FreeCAD/ScrewTest.gcode?ref=1ba0ef2b58201ba4ebb7ada6740004c46a802677",
+   "sha256": "afa7238cc64d83644dd149185e039c1ced91318bd35bc3aa36235e7cef869bea",
+   "bytes": 172115,
+   "type_tags": 193,
+   "support_tags": 20
+  },
+  {
+   "file": "EliasGajo_Machine_sauce_tomate__gcode_machinePince-pinceBarre_0.2mm_PLA_MK3S_14m.gcode",
+   "repo": "EliasGajo/Machine_sauce_tomate",
+   "path": "gcode/machinePince-pinceBarre_0.2mm_PLA_MK3S_14m.gcode",
+   "api": "https://api.github.com/repositories/347352529/contents/gcode/machinePince-pinceBarre_0.2mm_PLA_MK3S_14m.gcode?ref=f56e1c5c0a3566d1d74a219ba3b9f50b041ef936",
+   "sha256": "95caa99856942bf20c5293b7be2be539e2b5aec0cde63398b3261fad0cecf8e6",
+   "bytes": 214337,
+   "type_tags": 167,
+   "support_tags": 11
+  },
+  {
+   "file": "I2oman_Smart_Heating__Smart_Heating_3DModels_G-code_Anycubic_Kobra_2_0.4mm_nozzle_Smart_Heating_Wall_-0.2-17m.gcode",
+   "repo": "I2oman/Smart_Heating",
+   "path": "Smart_Heating_3DModels/G-code (Anycubic Kobra 2, 0.4mm nozzle)/Smart Heating (Wall)-0.2-17m.gcode",
+   "api": "https://api.github.com/repositories/827138188/contents/Smart_Heating_3DModels/G-code (Anycubic Kobra 2, 0.4mm nozzle)/Smart Heating (Wall)-0.2-17m.gcode?ref=9f8cff3b73536292fe3d8dad87d0d76d871829ec",
+   "sha256": "96fe25f824db680ae906e4d51549a28fe2025d285b1af7c01195bc6f4266d8f6",
+   "bytes": 252969,
+   "type_tags": 189,
+   "support_tags": 7
+  },
+  {
+   "file": "JPChurchouse_Capstone__4__HelmetLights_SolidWorks_Shell-Lid-REV-P1.6_0.2mm_PLA_MINI_23m.gcode",
+   "repo": "JPChurchouse/Capstone",
+   "path": "4]_HelmetLights/SolidWorks/Shell-Lid-REV-P1.6_0.2mm_PLA_MINI_23m.gcode",
+   "api": "https://api.github.com/repositories/608859984/contents/4]_HelmetLights/SolidWorks/Shell-Lid-REV-P1.6_0.2mm_PLA_MINI_23m.gcode?ref=7a889064a87f9fccd275d409384c72c0ecd20f84",
+   "sha256": "c3884c6b243e4ad29b42a3a60134f3963cf2c671d566aa2765b4c4470ae509c0",
+   "bytes": 196124,
+   "type_tags": 130,
+   "support_tags": 22
+  },
+  {
+   "file": "JoshTheDerf_cubbyslicer__src_preview___fixtures___prusa-style.gcode",
+   "repo": "JoshTheDerf/cubbyslicer",
+   "path": "src/preview/__fixtures__/prusa-style.gcode",
+   "api": "https://api.github.com/repositories/1395315665/contents/src/preview/__fixtures__/prusa-style.gcode?ref=71aab41b63b26c50f5e44af3a2822d2d78c42e08",
+   "sha256": "9bf2e3201e782aa2f6cb8dd7eca93c69c97f89899d85a327edcacec2969ba5f1",
+   "bytes": 2279,
+   "type_tags": 16,
+   "support_tags": 2
+  },
+  {
+   "file": "KravitzLabDevices_FED3__3Ddesigns_Older_designs_GCODE_Prusa_i3_MK3_August2020_.gcode_FED3angled_June2020_Nose.gcode",
+   "repo": "KravitzLabDevices/FED3",
+   "path": "3Ddesigns/Older_designs/GCODE/Prusa_i3_MK3/August2020/.gcode/FED3angled_June2020_Nose.gcode",
+   "api": "https://api.github.com/repositories/268421354/contents/3Ddesigns/Older_designs/GCODE/Prusa_i3_MK3/August2020/.gcode/FED3angled_June2020_Nose.gcode?ref=22bc02d263e3c2dd97fbdf1b1cfa5e6c2b8751b8",
+   "sha256": "a86586a443bbfbdb8a7085ec8b79475de8de08ce71dd53430fa7ecf073cfef8c",
+   "bytes": 299279,
+   "type_tags": 616,
+   "support_tags": 40
+  },
+  {
+   "file": "LeaGuyon_M1__Conception_circuit_ATCE_case_Couvercle_PCB-Body.gcode",
+   "repo": "LeaGuyon/M1",
+   "path": "Conception circuit/ATCE/case/Couvercle_PCB-Body.gcode",
+   "api": "https://api.github.com/repositories/1055546037/contents/Conception circuit/ATCE/case/Couvercle_PCB-Body.gcode?ref=fb187fdf12a6574909a4a1509e95b47738d02042",
+   "sha256": "12b807b33912fbefa0adcd2a5a9b3fe1e3d801175fff4b9212f5a1ef55f1d955",
+   "bytes": 230916,
+   "type_tags": 155,
+   "support_tags": 3
+  },
+  {
+   "file": "LucaTomei_FlyingBear-Gost-5__Projects_Copertura_plexiglass_Files_Struttura_gcode_ld_holder_50.gcode",
+   "repo": "LucaTomei/FlyingBear-Gost-5",
+   "path": "Projects/Copertura_plexiglass/Files/Struttura/gcode/ld_holder_50.gcode",
+   "api": "https://api.github.com/repositories/351766025/contents/Projects/Copertura_plexiglass/Files/Struttura/gcode/ld_holder_50.gcode?ref=5d319cf1673e04012fade7a081fa723578c4180f",
+   "sha256": "64ed47c4cec25ae46df6ca6c93a7de4d6b33a41b35df996c2288e8d6c6139f0f",
+   "bytes": 338806,
+   "type_tags": 169,
+   "support_tags": 11
+  },
+  {
+   "file": "M4a1x_nmr-spectrometer__hardware_probe_andrew_230403-rf_probe_holder_innards_7-5_andrew_mcdowell_0.3mm_PLA_MK3SMMU2S_26m",
+   "repo": "M4a1x/nmr-spectrometer",
+   "path": "hardware/probe/andrew/230403-rf_probe_holder_innards_7-5_andrew_mcdowell_0.3mm_PLA_MK3SMMU2S_26m.gcode",
+   "api": "https://api.github.com/repositories/604100755/contents/hardware/probe/andrew/230403-rf_probe_holder_innards_7-5_andrew_mcdowell_0.3mm_PLA_MK3SMMU2S_26m.gcode?ref=b385f5724e24ebe6eca60e2eff3061fba4e8a165",
+   "sha256": "447bbed02d73ef578b29c3458e570ce8f4adab61282643c87e24c6202ee1516c",
+   "bytes": 339269,
+   "type_tags": 310,
+   "support_tags": 38
+  },
+  {
+   "file": "MikeRatcliffe_3D-Printing__Pegboard_Hook_Hook_Small_PETG.gcode",
+   "repo": "MikeRatcliffe/3D-Printing",
+   "path": "Pegboard/Hook/Hook Small_PETG.gcode",
+   "api": "https://api.github.com/repositories/257394160/contents/Pegboard/Hook/Hook Small_PETG.gcode?ref=ea8cfffb98d455b4d89276f16d80138a4115d2bd",
+   "sha256": "d3ffd1cb3a818aecca88681d5aa7946debadc4d82a977709e106f2178d823de0",
+   "bytes": 337782,
+   "type_tags": 100,
+   "support_tags": 4
+  },
+  {
+   "file": "PeicuBogdan_rotary-delta-simulator__examples_springycat_motion_test_first_layer_zplus40.gcode",
+   "repo": "PeicuBogdan/rotary-delta-simulator",
+   "path": "examples/springycat_motion_test_first_layer_zplus40.gcode",
+   "api": "https://api.github.com/repositories/1482952726/contents/examples/springycat_motion_test_first_layer_zplus40.gcode?ref=ce8c16a070dd8094e1e3ef97044f4dd7b9db88d1",
+   "sha256": "4419f7cc623388eb8dfae967a36d774f153422e31c755a2056cadff3a9772238",
+   "bytes": 37448,
+   "type_tags": 39,
+   "support_tags": 1
+  }
+ ]
+}

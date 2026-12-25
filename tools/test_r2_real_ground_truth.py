@@ -62,5 +62,29 @@ class MeasuredPins(unittest.TestCase):
         self.assertGreater(conf.get('SUPPORT -> WALL-OUTER', 0), 90000)
 
 
+class CorpusManifest(unittest.TestCase):
+    def test_manifest_entries_are_complete(self):
+        import json
+        path = os.path.join(os.path.dirname(os.path.dirname(
+            os.path.abspath(__file__))), 'docs-notes', 'KORPUS-A38-11.json')
+        with open(path, encoding='utf-8') as fh:
+            files = json.load(fh)['files']
+        self.assertEqual(len(files), 14)
+        for e in files:
+            self.assertEqual(len(e['sha256']), 64, e['file'])
+            self.assertTrue(e['api'].startswith('https://api.github.com/'), e['file'])
+            self.assertGreater(e['type_tags'], 0, e['file'])
+
+    def test_pooling_adds_counts(self):
+        from collections import Counter
+        r1 = {'scorable': True, 'confusion': {'WALL-OUTER -> WALL-OUTER': 2}}
+        r2 = {'scorable': True, 'confusion': {'WALL-OUTER -> WALL-OUTER': 1,
+                                              'SUPPORT -> WALL-OUTER': 1}}
+        r3 = {'scorable': False, 'confusion': {'WALL-OUTER -> WALL-OUTER': 99}}
+        pooled = gt.pool([r1, r2, r3])
+        self.assertEqual(pooled['WALL-OUTER']['tp'], 3)
+        self.assertEqual(pooled['WALL-OUTER']['fp'], 1)
+
+
 if __name__ == '__main__':
     unittest.main()

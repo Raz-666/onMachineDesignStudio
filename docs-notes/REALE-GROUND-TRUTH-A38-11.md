@@ -56,4 +56,13 @@ Häufigste Verwechslungen (Wahrheit -> Ableitung):
 
 - Schichten 242, Typ-Tags 36, Tags pro Schicht 0.15
 - **Nicht auswertbar:** tags too sparse (0.15 per layer, need >= 3.0): last-tag-wins is not a valid truth here
+## Gepoolt über alle auswertbaren Dateien
 
+| Feature | Recall | Precision | tp | fn | fp |
+|---|---|---|---|---|---|
+| WALL-OUTER | 0.721 | 0.258 | 35631 | 13816 | 102583 |
+| WALL-INNER | 0.892 | 0.183 | 14953 | 1805 | 66629 |
+| INFILL-SPARSE | 0.909 | 0.015 | 130 | 13 | 8497 |
+| INFILL-SOLID | 0.015 | 0.197 | 64 | 4262 | 261 |
+| SURFACE-BOTTOM | None | None | 0 | 0 | 0 |
+| SURFACE-TOP | 0.0 | None | 0 | 136 | 0 |

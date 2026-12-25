@@ -113,6 +113,18 @@ schlechter ab:
   zu selten (0.14 bzw. 0.15 pro Schicht bei Vasendrucken), sodass "letztes Tag
   gilt" keine gültige Wahrheit ist.
 
+**Erweiterter Prüfumfang (25.12.2026):** 14 öffentliche Slicer-G-Code-Dateien
+aus GitHub (`docs-notes/KORPUS-A38-11.json`, SHA-256-geprüft, nicht im Repo).
+12 davon auswertbar, 228 bis 340 kB, mehrere Slicer-Profile. Gepoolt:
+`WALL-OUTER` Precision 0.279, `WALL-INNER` 0.260, `INFILL-SPARSE` 0.339,
+`INFILL-SOLID` Recall 0.011, `SURFACE-TOP` Recall 0.002.
+**Stützmaterial:** 8 266 Stützzüge (über den Korpus). 0 % davon werden als
+SUPPORT erkannt. 55 % landen als WALL-INNER, 41 % als INFILL-SPARSE.
+Stützsignale (Geschwindigkeit, Fluss, Geometrie) sind über die Dateien hinweg
+nicht konsistent (z. B. FED3: Stütze und Wand identisch bei F900), deshalb
+wurde **keine Stützregel** eingebaut. Sie würde auf diesen Dateien passen und
+auf anderen scheitern.
+
 **Folgerung:** Die Aussage "CONF 1.0 = richtig" und die synthetische Messung 1.0
 sind für reale Slicer-Drucke nicht belegt, sondern widerlegt. Die Konfidenzanzeige
 bleibt daher als ungeeicht gekennzeichnet. Diese Messung ist ein Befund, keine
