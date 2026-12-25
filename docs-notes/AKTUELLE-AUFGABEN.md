@@ -901,7 +901,7 @@ Vollstaendige Herkunft/Abnahmekriterien:
 | A38-08 | T/O/D | Multi-Output/Modellketten, Settings/Handoff/Cancel; kein neuer LCD-Ketteneditor. |
 | A38-09 | T/O | .107ac: konservativer Modal-/Arc-Vertrag und Zeilenorakel fuer Scale/Twist/Mirror; uebrige Parserpfade und Makroeffekte bleiben offen. |
 | A38-10 | T/O/R | Rollen/Pattern/Support/Events/UNKNOWN mit realen versionierten Slicer-/Negativfaellen. |
-| A38-11 | T/O | Stand 25.12.2026 nach Regeländerung: Innenwand-Regel mit Materialanteil- und Bandgate, `CONF_CALIBRATED=0` ausgegeben, Anzeigetexte und PDFs ohne feste 0.7 neu. Synthetische Messung (Seeds 11/12 Holdout) exakt 1.0; ausdrücklich keine Aussage über reale Drucke. Offen: reales Ground-Truth-Korpus, kalibrierte Konfidenz, Fehlerbudget. Details: KONFIDENZ-MESSUNG-A38-11.md (alte Messung 65.7 % nur historisch). |
+| A38-11 | T/O | Reale Gegenprobe (25.12.2026): auf MAN_V3 (vollständig getaggt) ist der Klassifikator schwach: WALL-OUTER Precision 0.258, Stützmaterial wird als Wand abgeleitet, INFILL-SOLID Recall 0.015. Die synthetische 1.0 ist für reale Drucke nicht belegt. bigrose/rose nicht auswertbar (Tags zu selten). Werkzeug `tools/r2_real_ground_truth.py`, Befund `REALE-GROUND-TRUTH-A38-11.md`. Nächster Schritt wäre eine Stützklasse, eine separate Entscheidung. |
 | A38-12 | T/O/F | Pass-0..11-Erhalt/Schema/Truncation, Host/Pi-Ressourcen; Sidecar ist keine Live-Abnahme. |
 | A38-13 | T/O/F | Ganze Kalibrierungs-/Ergebnis-/Persistenzmatrix; .96 Retract-Prioritaet, .97 Smooth-, .98 PA-, .99 Retract-Kontext. |
 | A38-14 | T/O/F | Maschinenbereiche/Probe/Park/Z/Dual-Z je Helfer; E1/E4 nur mit Test-Go. |

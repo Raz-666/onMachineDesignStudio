@@ -95,6 +95,29 @@ Von `O/R` auf **`T/O`** (teilweise, offline): Der Ist-Zustand ist gemessen und
 dokumentiert, die „100 %“-Behauptung ist widerlegt. Offen bleiben Korpus,
 kalibrierte Konfidenz und Fehlerbudget.
 
+## Reale Gegenprobe (25.12.2026): Die synthetische 1.0 hält nicht
+
+Auf echten Slicer-Dateien aus `testfixtures/` (Wahrheit = die eigenen `;TYPE:`-Tags,
+Details in `REALE-GROUND-TRUTH-A38-11.md`) schneidet der Klassifikator deutlich
+schlechter ab:
+
+- **MAN_V3** (ausgewertet, 228 780 Extrusionszüge, vollständig getaggt):
+  `WALL-OUTER` Precision 0.258, Recall 0.721. `WALL-INNER` Precision 0.183.
+  `INFILL-SOLID` Recall 0.015. `SURFACE-TOP` Recall 0.0.
+  Ursache des größten Teils: **Stützmaterial** (146 830 Züge) wird als Wand
+  abgeleitet (101 297 als WALL-OUTER, 45 242 als WALL-INNER). Der Klassifikator
+  kennt keine Stützklasse.
+- Ohne Stützwahrheit (nur Einordnung): `WALL-OUTER` Precision 0.965, aber
+  `WALL-INNER` Precision 0.411, `INFILL-SOLID` Recall 0.015.
+- **bigrose_020mm** und **rose_215c_pla**: nicht auswertbar. Die Slicer-Tags sind
+  zu selten (0.14 bzw. 0.15 pro Schicht bei Vasendrucken), sodass "letztes Tag
+  gilt" keine gültige Wahrheit ist.
+
+**Folgerung:** Die Aussage "CONF 1.0 = richtig" und die synthetische Messung 1.0
+sind für reale Slicer-Drucke nicht belegt, sondern widerlegt. Die Konfidenzanzeige
+bleibt daher als ungeeicht gekennzeichnet. Diese Messung ist ein Befund, keine
+Abstimmung auf die Datei: der Klassifikator wurde dafür nicht verändert.
+
 ## Stand nach Regeländerung (25.12.2026, überholt die Zahlen oben)
 
 Die drei Folgepunkte sind umgesetzt:
