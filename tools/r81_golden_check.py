@@ -833,12 +833,15 @@ REF_MD5 = {'mr01': '482978aaeb819228725f12b6080b9f59',
  'mr13': 'cf0e6a22dc34cbf7da806ee8f1e760fc',
  'pr01': 'aa5a6f27d5a7e6576f57eeea93af63a5',
  'pr02': '61457e9bcbd98996b6e7dc26efda23d8',
- 'pr03': '09e3fd7c58a6491fd66b3c5585ec1d1f',
+# A38-11 (2026-12-25) RE-FREEZE pr03/pr08: the ONLY change is the added key
+# CONF_CALIBRATED=0 on the _FILE_INFO line (diffed against HEAD; classification and
+# all other lines identical). Old md5 09e3fd7c58a6491fd66b3c5585ec1d1f.
+ 'pr03': 'cf2dc104c6489feb0fe85682c15df659',
  'pr04': 'aa5a6f27d5a7e6576f57eeea93af63a5',
  'pr05': 'aa5a6f27d5a7e6576f57eeea93af63a5',
  'pr06': 'd9aacaa41daf5314ce72ae8564b34458',
  'pr07': '17fdc789395c2d6f83efc279bb751f21',
- 'pr08': '09e3fd7c58a6491fd66b3c5585ec1d1f',
+ 'pr08': 'cf2dc104c6489feb0fe85682c15df659',
  'pr09': '5e90a1d42296412a0ea53e9d6ada0157',
  'pr10': '159ea58bb74bbf9adb377f1e733d152b'}
 REF_SUMMARY = {'mr01': {'nl': 8, 'size': 5257},

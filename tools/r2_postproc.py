@@ -50,6 +50,11 @@ import shutil
 
 from math import cos, pi
 import sys
+# A38-11: ink band depth (mm) up to which a nested loop's material side counts
+# as an enclosing WALL (inner wall). Typical outer wall + one spacing ~1.2-1.6 mm;
+# a hole in a body has a band of several mm. Measured in
+# docs-notes/KONFIDENZ-MESSUNG-A38-11.md; not a physical tolerance.
+INNER_BAND_MAX_MM = 2.5
 # importlib.spec_from_file_location() does not add this file's directory to
 # sys.path (unlike running it as a script). Sibling generator/publication
 # modules must still resolve when the engine is embedded from any cwd, even
@@ -28117,6 +28122,10 @@ def process(path, dry=False, verbose=False, retract_rewrite=False,
             cover_frac=(geom.cls_len / geom.tot_len) if geom.tot_len > 0 else 0.0,
             conflicts=len(summary.get('geom_conflicts') or []),
             tagged=False))
+        # A38-11: CONF is a formula (cover minus conflicts), not a calibrated
+        # probability. The flag says so in the file itself; the key name stays
+        # for the macros and tests that read it.
+        info.append('CONF_CALIBRATED=0')
         if geom.tot_len > 0:
             info.append('COVER=%d' % round(100.0 * geom.cls_len / geom.tot_len))
     if geom.max_rate > 0:
@@ -28535,6 +28544,34 @@ class _LayerBitmap:
                 ib += 1
             n += 1
         return (ia / n if n else 1.0, ib / n if n else 1.0, n)
+
+    def material_band(self, pts, sign, reach=6.0, step=0.2):
+        """A38-11: median depth (mm) of the continuous ink band that leaves
+        the path on side `sign` (+1 = left normal, -1 = right normal), sampled
+        at segment midpoints from 0.7 mm outward. A thin band (the enclosing
+        wall of an inner loop, ~1.2-1.6 mm) is distinguished from a thick body
+        (a hole in a plate, many mm). Returns None when no sample is usable."""
+        depths = []
+        for k in range(1, len(pts)):
+            (x0, y0), (x1, y1) = pts[k - 1], pts[k]
+            sl = math.hypot(x1 - x0, y1 - y0)
+            if sl < 0.25:
+                continue
+            tx, ty = (x1 - x0) / sl, (y1 - y0) / sl
+            lx, ly = -ty * sign, tx * sign
+            sx, sy = (x0 + x1) / 2.0, (y0 + y1) / 2.0
+            d = 0.7
+            if not self._ink_at(sx + lx * d, sy + ly * d):
+                depths.append(0.0)
+                continue
+            while d + step <= reach and self._ink_at(
+                    sx + lx * (d + step), sy + ly * (d + step)):
+                d += step
+            depths.append(d + step)
+        if not depths:
+            return None
+        depths.sort()
+        return depths[len(depths) // 2]
 
     def sides_ink_far(self, pts, reach=8.0):
         """R216 (.136n) stage 7: the FAR probe for open curved paths (3D
@@ -29076,6 +29113,22 @@ class _GeomScan:
                 if ns >= 3:
                     feat = ('WALL-OUTER' if (va >= 0.95 or vb >= 0.95)
                             else 'WALL-INNER')
+                    # A38-11: a loop nested in another loop of this layer
+                    # whose inner side reads as void may be sparse infill
+                    # (lines 3-6 mm apart miss the 0.7-1.2 mm probes). The
+                    # material side then is only the enclosing wall: a thin
+                    # band -> WALL-INNER. A hole in a thick body keeps a deep
+                    # band and stays WALL-OUTER (R181 hole rule).
+                    if feat == 'WALL-OUTER' and nesting_inner:
+                        _mat_sign = 1 if va < vb else -1
+                        _mat_void = min(va, vb)
+                        _band = grid.material_band(pts, _mat_sign)
+                        # the material side must be at least HALF inked (a freestanding
+                        # ring with a gap beside it has no band at all) and the
+                        # band must be a real wall, not a single stray cell
+                        if (_mat_void <= 0.5 and _band is not None
+                                and 0.8 <= _band <= INNER_BAND_MAX_MM):
+                            feat = 'WALL-INNER'
                 else:
                     feat = 'WALL-INNER' if nesting_inner else 'WALL-OUTER'
             else:
@@ -29166,7 +29219,9 @@ class _GeomScan:
                 mean_gap = sum(gaps) / len(gaps)
                 if min(gaps) <= 0.05:
                     continue          # overlapping lines - not a hatch
-                feat = 'INFILL-SPARSE' if mean_gap >= 3.0 else 'INFILL-SOLID'
+                # A38-11: a true 3.0 mm spacing computes as 2.9999999999999996;
+                # compare with a 1 um tolerance so the threshold is not a coin flip
+                feat = 'INFILL-SPARSE' if mean_gap >= 3.0 - 1e-3 else 'INFILL-SOLID'
                 _c216 = None             # R216 stage 7 pending candidate
                 _sq0216 = len(self.seq193)
                 if first_layer and feat == 'INFILL-SOLID':

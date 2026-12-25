@@ -93,7 +93,42 @@ Werkzeuge: `tools/r2_confidence_eval.py` (Messung), `tools/test_r2_confidence_ev
 
 Von `O/R` auf **`T/O`** (teilweise, offline): Der Ist-Zustand ist gemessen und
 dokumentiert, die „100 %“-Behauptung ist widerlegt. Offen bleiben Korpus,
-kalibrierte Konfidenz, Fehlerbudget und die Behebung der Innenwand-Regel.
+kalibrierte Konfidenz und Fehlerbudget.
+
+## Stand nach Regeländerung (25.12.2026, überholt die Zahlen oben)
+
+Die drei Folgepunkte sind umgesetzt:
+
+1. **Innenwand-Regel** (`tools/r2_postproc.py`): Eine verschachtelte Schleife
+   wird nur dann als WALL-INNER gewertet, wenn die Materialseite höchstens
+   0.5 Leeranteil hat und das Band zwischen 0.8 und 2.5 mm liegt
+   (`INNER_BAND_MAX_MM`). Hatch-Schwelle mit Toleranz `3.0 - 1e-3` gegen
+   Gleitkommafehler (echte 3.0 mm ergaben 2.9999999999999996).
+2. **`CONF`**: Die Datei trägt jetzt `CONF_CALIBRATED=0`. Anzeigetexte in
+   Makro, LCD-Menü, Handbuch und PDFs nennen keine feste Prozentzahl mehr
+   und sagen, dass die Konfidenz ungeeicht ist. Der Schlüssel `CONF=` bleibt
+   aus Kompatibilitätsgründen erhalten.
+3. **PDFs** (`FEATURE_TAGGING.pdf`, `POSTPROCESSING.pdf`) neu erzeugt.
+   `MANUAL.pdf` wurde nicht neu erzeugt (nicht beauftragt, Text in
+   `MANUAL.md` ist aber korrigiert).
+
+**Messung nach der Änderung** (`tools/r2_confidence_eval.py`, 300 Drucke je Seed):
+
+| Seed | Rolle | Exakte Feature-Menge pro Datei |
+|---|---|---|
+| 2 | Entwicklungsseed (Regel wurde daran entwickelt) | 1.0 |
+| 11 | Holdout | 1.0 |
+| 12 | Holdout | 1.0 |
+
+Alle Klassen Precision und Recall 1.0. **Grenze:** Das sind Werte des eigenen
+synthetischen Generators. Seed 2 ist kein unabhängiger Beleg. Ohne reale
+Drucke und Ground Truth ist das keine Aussage über echte Teile. Die frühere
+Zahl 65.7 % gilt nur für den Stand `05dc429`.
+
+Die Gate-Konstanten und der Hatch-Vergleich sind durch `r111_geom_test`,
+`r190_tag_ladder` und `r110_gcode_dialects` abgesichert. Golden-Referenzen
+`pr03`/`pr08` wurden nach diffgeprüfter Änderung neu eingefroren: einzige
+Zeilenänderung ist `CONF_CALIBRATED=0`, Klassifikation identisch.
 
 ## Entscheidungsvorlage
 

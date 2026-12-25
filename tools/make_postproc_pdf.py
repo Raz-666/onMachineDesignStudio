@@ -350,10 +350,7 @@ def build(toc_seiten=None):
         '<font face=\"DVSM\">0.5 + 0.5·Abdeckung − 0.08·Konflikte</font>, '
         'Mindestwert 0.3, Höchstwert 1.0. Ein Feature, das vollständig '
         'abgeleitet ist (100 % Abdeckung, 0 Konflikte), peilt das <b>Ziel '
-        '1.0</b> an. Der alte feste Wert <font face=\"DVSM\">CONF=0.7</font> '
-        'bleibt nur als Basis-Referenz für den Fall, dass keine '\
-        'Abdeckungsinformationen vorliegen. Das CONF steht im '
-        '<font face=\"DVSM\">_FILE_INFO</font> als <font face=\"DVSM\">CONF=…</font>.')
+        '1.0</b> an. Die Zahl ist eine Formel, keine Wahrscheinlichkeit: sie ist <b>nicht geeicht</b> und wird in der Datei mit <font face=\"DVSM\">CONF_CALIBRATED=0</font> gekennzeichnet. Eine Messung auf synthetischen Drucken steht in KONFIDENZ-MESSUNG-A38-11.')
     kb.story += B(
         '<b>Ableitung statt bloßer Slicer-Tag</b> - Ironing und '
         'PRIME-TOWER werden nicht nur aus dem Slicer-Tag gelesen, sondern '

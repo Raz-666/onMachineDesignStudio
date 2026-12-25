@@ -14,7 +14,7 @@ Roadmap items **1, 2, 4, 5 and 6 are IMPLEMENTED** in .85; items 3
 | 1 | L3+ modal-Z tracking | **done** — Z from travel moves counts; Z-hops never fake a layer (modal semantics: the last Z before an extrusion wins). Dialect corpus proves it (Simplify3D travel-Z family) |
 | 2 | Geometry classifier | **done** — closed loops + bbox nesting → walls; parallel straight lines with regular spacing → sparse (≥3 mm) / solid infill; layer-1 solid → bottom, last-layer solid → top; curved paths UNCLASSIFIED; bridges NOT guessed. Only for files with zero `;TYPE:` (first tag disarms) |
 | 3 | Movement fingerprints | open (hints would overlap with the classifier; keep for curved paths) |
-| 4 | Confidence + cross-checks | **done** — `DERIVED=1 CONF=0.7 COVER=%` in `_FILE_INFO`, honest console wording, tagged always wins |
+| 4 | Confidence + cross-checks | **done** — `DERIVED=1 CONF=… CONF_CALIBRATED=0 COVER=%` in `_FILE_INFO` (CONF is an uncalibrated formula, A38-11), honest console wording, tagged always wins |
 | 5 | Slicer-config replay | **done** — CFG_KEYS extended to the per-feature set (LW_INNER/SPARSE/SOLID/TOP/SMALL, ACCEL_SOLID/FIRST/TRAVEL, FIL_DIA, TIME_SLOW, SLOW_MIN, FAN_MIN/MAX) |
 | 6 | ML layer (L5) | open by decision — the classifier covers the untagged families honestly; ML stays the last 5 % |
 

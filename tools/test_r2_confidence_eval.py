@@ -75,25 +75,42 @@ class Generator(unittest.TestCase):
         self.assertEqual(a, b)
 
 
-class PinnedMeasurement(unittest.TestCase):
-    """Measured state, seed 2, n=300 (docs-notes/KONFIDENZ-MESSUNG-A38-11.md).
-    Pins the current honest result; update the report if these change."""
+class RegressionGuard(unittest.TestCase):
+    """A38-11 after the inner-wall fix (2026-12-25). Developed on seeds 1-2;
+    seeds 11 and 12 were NOT used for development and are the holdout."""
 
     @classmethod
     def setUpClass(cls):
         cls.m = ev.metrics(ev.run(120, seed=1))
 
-    def test_outer_walls_and_top_bottom_recovered(self):
-        for f in ('WALL-OUTER', 'SURFACE-BOTTOM', 'SURFACE-TOP'):
-            self.assertEqual(self.m['per_feature'][f]['recall'], 1.0, f)
+    def test_inner_walls_recovered(self):
+        self.assertGreaterEqual(self.m['per_feature']['WALL-INNER']['recall'], 0.95)
 
-    def test_inner_walls_are_under_detected(self):
-        self.assertLess(self.m['per_feature']['WALL-INNER']['recall'], 0.5)
+    def test_exact_set_high_on_synthetic(self):
+        self.assertGreaterEqual(self.m['exact_set_accuracy'], 0.95)
 
-    def test_conf_is_not_calibrated(self):
-        # every file reports CONF 1.0, but not every file is exactly correct
+    def test_holdout_seed_also_high(self):
+        m = ev.metrics(ev.run(60, seed=11))
+        self.assertGreaterEqual(m['exact_set_accuracy'], 0.9)
+
+    def test_conf_formula_still_one_so_it_is_not_a_probability(self):
+        # every file reports CONF=1.0 - a single bin means no calibration exists
         self.assertEqual(list(self.m['calibration']), ['1.0'])
-        self.assertLess(self.m['exact_set_accuracy'], 0.95)
+
+
+class CalibrationFlag(unittest.TestCase):
+    def test_derived_file_says_conf_is_not_calibrated(self):
+        import random, os, tempfile
+        rng = random.Random(4)
+        lines, _ = ev.make_print(rng, layers=3, walls=1, middle_gap=4.0)
+        p = os.path.join(tempfile.mkdtemp(prefix='a38_flag_'), 'f.gcode')
+        with open(p, 'w') as fh:
+            fh.write('\n'.join(lines) + '\n')
+        ev.pp.process(p)
+        with open(p, errors='replace') as fh:
+            text = fh.read()
+        self.assertIn('DERIVED=1', text)
+        self.assertIn('CONF_CALIBRATED=0', text)
 
 
 if __name__ == '__main__':

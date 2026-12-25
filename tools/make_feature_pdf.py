@@ -248,7 +248,7 @@ A(TBL(['Slicer-Familie', 'Schreibweisen (Auswahl)', 'Kanon (R2)'], [
   'die Position in der Schichtfolge klärt es)'],
  ['ideaMaker / Simplify3D / FlashPrint',
   'feature-lose Dateien (nur Layer-Kommentare oder gar nichts)',
-  'Stufe 3: der Geometrie-Klassifikator leitet ab (DERIVED=1 CONF=0.7)'],
+  'Stufe 3: der Geometrie-Klassifikator leitet ab (DERIVED=1 CONF=… CONF_CALIBRATED=0)'],
 ], [34*mm, 84*mm, 54*mm]))
 A(P('Die frühere Bambu-Lücke ist <b>in .135 geschlossen</b>: TYPE_RE liest '
     '<b>;FEATURE:</b> seit R191 wie ;TYPE: — dieselbe Karte, dieselbe Leiter, unbekannte '
@@ -340,8 +340,8 @@ flow += B(
  '<b>BODEN/TOP</b> = erste/letzte Schicht des dichten hatch (s. o.).',
  '<b>Vasen-Modus</b> = durchgehender Steig-Zug nach der Basis: alles ab dort ist WALL-OUTER '
  '(eine Feature-Regel, kein Rätselraten).')
-A(P('Die Ehrlichkeits-Spalte: abgeleitete Dateien tragen <b>DERIVED=1 CONF=0.7 COVER=n%</b> '
-    'in der Info-Zeile — 0.7 Vertrauen fest kodiert, COVER = Anteil der Extrusionslänge, der '
+A(P('Die Ehrlichkeits-Spalte: abgeleitete Dateien tragen <b>DERIVED=1 CONF=… CONF_CALIBRATED=0 COVER=n%</b> '
+    'in der Info-Zeile — CONF ist eine Formel aus Abdeckung und Konflikten, nicht geeicht (CONF_CALIBRATED=0), COVER = Anteil der Extrusionslänge, der '
     'überhaupt klassifiziert wurde. Kurze, offene, krumme Reste bleiben unklassifiziert statt '
     'geraten zu werden; <b>Brücken werden NICHT geraten</b> (braucht die Schicht darunter — '
     'dokumentierte Lücke, Kap. 7).'))
@@ -486,9 +486,9 @@ A(P('Eine Datei ganz ohne ;TYPE: durchläuft die vollständige Fallback-Leiter. 
     'Beispiel einer ideaMaker-Datei:'))
 A(TBL(['Schritt', 'Was passiert'], [
  ['1  Layer-Erkennung', 'Layer-Kommentare (;LAYER_CHANGE, ;Z:) oder Z-Scan (extrudierender Zug mit absolutem Z-Wechsel = Schichtgrenze; Vasen-Steigen akkumuliert bis zur Schichthöhe)'],
- ['2  Geometrie-Klassifikator', 'pro Schicht: Schleifen/Hatch/Kurven -> WALL-OUTER/INNER, INFILL-*, BODEN/TOP; CONF=0.7, COVER=n%'],
+ ['2  Geometrie-Klassifikator', 'pro Schicht: Schleifen/Hatch/Kurven -> WALL-OUTER/INNER, INFILL-*, BODEN/TOP; CONF als Formel (ungeeicht), COVER=n%'],
  ['3  Marker schreiben', 'APPLY_TYPE je abgeleiteten Block + LAYER_MARK je Schicht — identisches Laufzeit-Verhalten wie getaggte Dateien'],
- ['4  Info-Zeile', '_FILE_INFO ... DERIVED=1 CONF=0.7 COVER=72 TYPES=WALL-OUTER,WALL-INNER,INFILL-SPARSE,SURFACE-BOTTOM,SURFACE-TOP'],
+ ['4  Info-Zeile', '_FILE_INFO ... DERIVED=1 CONF=1 CONF_CALIBRATED=0 COVER=72 TYPES=WALL-OUTER,WALL-INNER,INFILL-SPARSE,SURFACE-BOTTOM,SURFACE-TOP'],
  ['5  Live', 'File info zeigt »abgeleitet« an (Sterne/Einblendung); die 16 Aktivator-Zeilen erscheinen für die abgeleiteten Features'],
 ], [34*mm, 108*mm]))
 A(P('Zusätzlich die Spezialfälle: <b>Bewegungs-Dateien</b> (nichts heizt, kein Start-Makro) '
@@ -588,8 +588,9 @@ flow += B(
  'Die Reihenfolge der Features innerhalb einer Schicht ist einstellungsabhängig — sie taugt '
  'nur als weiches Signal (so nutzt sie der Klassifikator: Erstsein + Trennung + hatch, nie '
  'allein).',
- 'CONF=0.7 ist fest kodiert — bewusst: lieber ein gemessenes mittleres Vertrauen als '
- 'kompetitive Selbstüberschätzung. COVER zeigt den ehrlichen Anteil.')
+ 'CONF ist KEINE feste Zahl und KEINE geeichte Wahrscheinlichkeit, sondern eine Formel aus Abdeckung und Konflikten. '
+ 'Die Datei kennzeichnet das mit CONF_CALIBRATED=0. Eine Messung auf synthetischen Drucken (KONFIDENZ-MESSUNG-A38-11) '
+ 'zeigt hohe Trefferquoten dort, ist aber kein Nachweis für echte Teile. COVER zeigt den ehrlichen Anteil.')
 A(Spacer(1, 6*mm))
 A(Paragraph('Regelbasiert, deterministisch, nachvollziehbar — und dort, wo das System nicht '
             'sicher ist, sagt es das. Genau das ist der Unterschied zwischen Tagging und '
