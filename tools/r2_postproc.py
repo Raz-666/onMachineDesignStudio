@@ -28656,8 +28656,11 @@ class _GeomScan:
         mean gap >= 3 mm -> INFILL-SPARSE, denser -> INFILL-SOLID
       - layer 1 solid fills -> SURFACE-BOTTOM; the LAST layer's -> SURFACE-TOP
       - curved/open non-hatch paths stay UNCLASSIFIED (no silent guessing)
-    Derived features carry a fixed confidence of 0.7 (DERIVED=1 CONF=0.7 in
-    _FILE_INFO, COVER=% of extrusion length classified). Bridges are NOT
+    Derived features report CONF from compute_conf() (extrusion-length cover
+    minus conflicts; DERIVED=1 CONF=<x> COVER=% in _FILE_INFO). This is NOT a
+    calibrated probability: a synthetic measurement (A38-11,
+    docs-notes/KONFIDENZ-MESSUNG-A38-11.md) found CONF=1.0 on every file while
+    only about 2/3 of the files had an exactly correct feature set. Bridges are NOT
     guessed (needs the layer below - documented limit).
     """
 

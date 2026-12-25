@@ -1,0 +1,104 @@
+# A38-11: Konfidenz der Geometrie-Klassifikation – gemessen, nicht kalibriert
+
+Stand: 25.12.2026, Branch `arena/12796a75-onmachinedesignstudio`.
+Werkzeuge: `tools/r2_confidence_eval.py` (Messung), `tools/test_r2_confidence_eval.py`
+(11 Tests, CI-Liste). Rohdaten: `docs-notes/KONFIDENZ-MESSUNG-A38-11.json`
+(300 Drucke, Seed 2, jede Datei mit Wahrheit und Vorhersage).
+
+## Ausgangsbehauptung (reproduziert)
+
+- `tools/r2_postproc.py`, `_GeomScan.compute_conf`: `CONF` ist eine **Formel**
+  (Abdeckung der Extrusionslänge minus Widersprüche, Untergrenze 0.3), keine
+  Wahrscheinlichkeit. Getaggte Features erhalten `CONF=1.0`.
+- Die Docstring (vor dieser Änderung) und die PDFs behaupten dagegen einen
+  **festen** Wert `CONF=0.7` (`tools/make_feature_pdf.py`, `tools/make_postproc_pdf.py`).
+  Diese Angabe war veraltet.
+- Im Ergebnis trägt praktisch **jede** untagged Datei `CONF=1.0`, sobald die
+  Abdeckung vollständig ist. Die Zahl sagt also nichts über die Trefferquote aus.
+
+## Methode
+
+1. Synthetische Drucke mit bekannter Wahrheit: 3–5 Schichten, 1 oder 2
+   Wandschleifen, Bodenschicht und Deckschicht als Vollfläche, Mittelschichten
+   als Füllung mit Lücke 1.0 / 3.0 / 4.0 / 6.0 mm. Alle `;TYPE`-Tags werden
+   entfernt, danach läuft der echte `pp.process()`.
+2. Wände sind realistisch benachbart (innere Schleife 0.8 mm innen, keine leere
+   Ringzone). Eine erste Fassung mit 5 mm leerem Ring hätte die Innenwand
+   künstlich erschwert; sie wurde verworfen, bevor Ergebnisse festgehalten wurden.
+3. Gemessen werden Präzision und Recall je Feature, die exakte Feature-Menge je
+   Datei und eine Kalibrierungstabelle (CONF gegen Trefferquote).
+
+## Ergebnis (300 Drucke, Seed 2)
+
+| Feature | TP | FP | FN | Präzision | Recall |
+|---|---|---|---|---|---|
+| WALL-OUTER | 300 | 0 | 0 | 1.00 | 1.00 |
+| WALL-INNER | 38 | 0 | 100 | 1.00 | **0.28** |
+| INFILL-SPARSE | 218 | 0 | 6 | 1.00 | 0.97 |
+| INFILL-SOLID | 76 | 6 | 0 | 0.93 | 1.00 |
+| SURFACE-BOTTOM | 300 | 0 | 0 | 1.00 | 1.00 |
+| SURFACE-TOP | 300 | 0 | 0 | 1.00 | 1.00 |
+
+- **Exakte Feature-Menge pro Datei: 65.7 %** (197 von 300).
+- Ein-Wand-Drucke: **162 / 162** exakt. Zwei-Wand-Drucke: **35 / 138** exakt.
+  Die Fehler konzentrieren sich vollständig auf die Innenwand.
+- Kalibrierung: alle 300 Dateien tragen `CONF=1.0`, die Trefferquote liegt bei
+  65.7 %. Eine Stufe „CONF 1.0 = 100 % richtig“ wird damit **widerlegt**. Es gibt
+  keine Stufen-Differenzierung, also auch keine verwertbare Kalibrierungskurve.
+- Mit Seed 1 (120 Drucke) ergibt sich dasselbe Muster (58 % exakt, Innenwand-
+  Recall 0.31).
+
+## Befunde
+
+1. **Innenwand (`WALL-INNER`) wird bei Zwei-Wand-Drucken meist nicht erkannt.**
+   Die Regel vergibt Innenwand nur bei beidseitigem Material bzw. über einen
+   Nesting-Fallback; in dieser Geometrie greift sie nicht. Ursache im Code
+   nicht behoben, weil das die Klassifikation selbst ändert (Entscheidung
+   liegt bei Ihnen, siehe unten).
+2. **Grenzfall Lücke genau 3.0 mm:** 6 Fälle werden als `INFILL-SOLID` statt
+   `INFILL-SPARSE` klassifiziert (`mean_gap >= 3.0` auf Gleitkomma-Mittelwerten).
+   Eine Schwelle auf exakte Gleichheit ist fragil.
+3. **Die Angabe `CONF=0.7` ist veraltet** (Docstring korrigiert, siehe unten).
+
+## Was geändert wurde (ohne Verhaltensänderung)
+
+- `tools/r2_postproc.py`: Docstring von `_GeomScan` beschreibt jetzt die Formel
+  und verweist auf diese Messung. Keine Logikänderung, `tools/r111_geom_test.py`
+  bleibt grün.
+- Neue Messung und Tests (siehe oben). Die Tests fixieren den **gemessenen
+  Ist-Zustand** (Innenwand-Recall < 0.5, `CONF` nicht kalibriert). Verbessert
+  sich der Klassifikator, schlagen diese Pins absichtlich an, damit dieser
+  Bericht aktualisiert wird.
+
+## Nicht geändert (offen)
+
+- `compute_conf` und die Ausgabe `CONF=` bleiben unverändert. Eine neue
+  Semantik (z. B. „Anteil bestätigter Features“ statt Formel) ist eine
+  Produktentscheidung.
+- Die PDFs `FEATURE`/`POSTPROCESSING` (Quellen `tools/make_feature_pdf.py`
+  Zeilen ~251, 343, 489, 491, 591 und `tools/make_postproc_pdf.py` ~345–356)
+  nennen weiterhin den festen Wert 0.7. Sie sind nicht neu erzeugt.
+- Keine Schwelle, kein Wandregel-Umbau, keine Feldmessung.
+
+## Grenzen
+
+- **Synthetische, gerade Geometrie.** Keine echten Slicer-Korpora, keine
+  geprüften Referenz-Labels. Die Zahlen beschreiben den Klassifikator auf diesen
+  Drucken, nicht auf realen Teilen.
+- Keine Aussage über Druckqualität, Festigkeit oder Sicherheit. Keine Hardware.
+- Eine kalibrierte Konfidenz braucht ein echtes, versioniertes Ground-Truth-
+  Korpus. Dieses existiert im Repo nicht.
+
+## Status A38-11
+
+Von `O/R` auf **`T/O`** (teilweise, offline): Der Ist-Zustand ist gemessen und
+dokumentiert, die „100 %“-Behauptung ist widerlegt. Offen bleiben Korpus,
+kalibrierte Konfidenz, Fehlerbudget und die Behebung der Innenwand-Regel.
+
+## Entscheidungsvorlage
+
+1. Innenwand-Regel gezielt verbessern (Ursache zuerst reproduzieren, Gegenproben
+   mit Ein-Wand-Drucken, damit die 162/162 nicht kippen).
+2. `CONF` umbenennen oder ersetzen, bis eine Kalibrierung vorliegt, und die
+   Ausgabe entsprechend anpassen.
+3. Die veralteten PDF-Texte mit `CONF=0.7` neu erzeugen.

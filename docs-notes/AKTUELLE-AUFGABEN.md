@@ -902,7 +902,7 @@ Vollstaendige Herkunft/Abnahmekriterien:
 | A38-08 | T/O/D | Multi-Output/Modellketten, Settings/Handoff/Cancel; kein neuer LCD-Ketteneditor. |
 | A38-09 | T/O | .107ac: konservativer Modal-/Arc-Vertrag und Zeilenorakel fuer Scale/Twist/Mirror; uebrige Parserpfade und Makroeffekte bleiben offen. |
 | A38-10 | T/O/R | Rollen/Pattern/Support/Events/UNKNOWN mit realen versionierten Slicer-/Negativfaellen. |
-| A38-11 | O/R | Ground-Truth, kalibrierte Konfidenz/Metriken/Ablation/Fehlerbudget statt 100%-Claim. |
+| A38-11 | T/O | Konfidenz gemessen (25.12.2026): `CONF` ist eine Formel, im synthetischen Korpus (300 Drucke) steht bei allen Dateien `CONF=1.0`, exakt richtig sind 65.7 %; Ein-Wand-Drucke 162/162, Zwei-Wand-Drucke 35/138 (Innenwand-Recall 0.28); Lücke 3.0 mm Grenzfall. Die alte Angabe „fest 0.7“ ist veraltet (Docstring korrigiert, PDFs nicht neu erzeugt). Offen: reales Ground-Truth-Korpus, kalibrierte Konfidenz, Innenwand-Regel, Fehlerbudget. [Bericht](KONFIDENZ-MESSUNG-A38-11.md) |
 | A38-12 | T/O/F | Pass-0..11-Erhalt/Schema/Truncation, Host/Pi-Ressourcen; Sidecar ist keine Live-Abnahme. |
 | A38-13 | T/O/F | Ganze Kalibrierungs-/Ergebnis-/Persistenzmatrix; .96 Retract-Prioritaet, .97 Smooth-, .98 PA-, .99 Retract-Kontext. |
 | A38-14 | T/O/F | Maschinenbereiche/Probe/Park/Z/Dual-Z je Helfer; E1/E4 nur mit Test-Go. |
