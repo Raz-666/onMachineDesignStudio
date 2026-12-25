@@ -5,6 +5,21 @@ Quell-/Dokumentenabgleich, keine Prüfung auf einem installierten Drucker.
 `python3 tools/r165_doc_check.py` meldet 18 Befunde; sie sind nicht pauschal
 unterdrückt oder als gelöst markiert.
 
+## Aktueller Stand (25.12.2026, überholt die Zahlen unten)
+
+- `python3 tools/r165_doc_check.py`: **0 Befunde, Exit 0**. Die Korrektur
+  erfolgte nach Reproduktion (Alias-Namen aus `rename_existing`, G-Code-Wörter,
+  durch Literal oder Benutzermeldung belegte Werte, Parameter über
+  `{rawparams}`-Weiterleitung). Gegenprobe: eingeschleuste Fake-Befehle in
+  `MANUAL.md` werden weiterhin mit Exit 1 gemeldet. Negativtests
+  `tools/test_r165_heuristics.py`: 13/13.
+- `python3 tools/r275_docs_mold_pdf_check.py`: **15/15, Exit 0**. A4 war der
+  einzige frühere Fehler und hängt an R165.
+- Das ist ein statischer Dokumentabgleich. Kein Gerätetest, keine LCD-Prüfung.
+
+Historische Angaben in den folgenden Abschnitten (18 bzw. 17 Befunde, R275
+14/15) beschreiben frühere Stände.
+
 ## Nachtrag: tatsächlicher Bedienkonflikt behoben
 
 Nach dem unten festgehaltenen Ausgangsstand wurde `__originals` in

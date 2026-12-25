@@ -26,8 +26,7 @@ Der echte doppelte LCD-Name wurde behoben: das Quellset-Menü heißt jetzt
 `Botanicals Sets`, der Entwurfs-Generator weiterhin `Botanicals`; Befehle und
 Aktivierung bleiben unverändert. Webexport, eingebettete Seite und Handbuch
 inklusive PDF sind aktualisiert. 99 betroffene Tests und Menü-Sync bestanden;
-R165 weiterhin 17 heuristisch erklärte Meldungen und Exit 1, R275 14/15 und
-Exit 1. Keine reale LCD-/Hardwareprüfung. Abschluss-CI nach Push prüfen.
+(Historisch, überholt durch den Stand unten: R165 damals 17 Meldungen, R275 14/15.) Keine reale LCD-/Hardwareprüfung. Abschluss-CI nach Push prüfen.
 
 **Stand nach R165-Korrektur (Arbeitsblock Dezember 25):** Die 17 zuvor reproduzierten
 R165-Fehlalarme sind behoben: `rename_existing`-Aliasse, G-Code-Wörter wie `S0`,
