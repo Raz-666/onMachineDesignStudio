@@ -102,8 +102,13 @@ e += 1.4
 lines.append('G1 X50 Y50 F2400 E%.3f' % e)
 feed(g, lines)
 g.finish()
-check('dense hatch layer 1 -> SURFACE-BOTTOM',
-      all(f == 'SURFACE-BOTTOM' for (_, _, f) in g.ranges) and g.ranges,
+# A38-11 follow-up contract: every hatch line is SURFACE-BOTTOM; the one
+# diagonal leftover the rules cannot group is CUSTOM (visible, selectable),
+# never a silent copy of the bottom type.
+check('dense hatch layer 1 -> SURFACE-BOTTOM (leftover = CUSTOM)',
+      all(f in ('SURFACE-BOTTOM', 'CUSTOM') for (_, _, f) in g.ranges)
+      and sum(f == 'SURFACE-BOTTOM' for (_, _, f) in g.ranges) == 7  # 7 hatch lines
+      and sum(f == 'CUSTOM' for (_, _, f) in g.ranges) == 1,
       g.ranges[:4])
 
 # ------------------------------------------------- 2) dense hatch last -------

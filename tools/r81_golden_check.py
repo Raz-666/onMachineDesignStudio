@@ -836,12 +836,16 @@ REF_MD5 = {'mr01': '482978aaeb819228725f12b6080b9f59',
 # A38-11 (2026-12-25) RE-FREEZE pr03/pr08: the ONLY change is the added key
 # CONF_CALIBRATED=0 on the _FILE_INFO line (diffed against HEAD; classification and
 # all other lines identical). Old md5 09e3fd7c58a6491fd66b3c5585ec1d1f.
- 'pr03': 'cf2dc104c6489feb0fe85682c15df659',
+# A38-11 follow-up re-freeze pr03/pr08: the derived APPLY_TYPE now stands
+# BEFORE its first extruding line (it used to stand after it, so that line
+# printed with the previous feature's type). Verified: sorted line multiset
+# identical to HEAD output (md5 5b6653d7...), only the marker moved.
+ 'pr03': 'f9027018b7344badbed800584562145a',
  'pr04': 'aa5a6f27d5a7e6576f57eeea93af63a5',
  'pr05': 'aa5a6f27d5a7e6576f57eeea93af63a5',
  'pr06': 'd9aacaa41daf5314ce72ae8564b34458',
  'pr07': '17fdc789395c2d6f83efc279bb751f21',
- 'pr08': 'cf2dc104c6489feb0fe85682c15df659',
+ 'pr08': 'f9027018b7344badbed800584562145a',
  'pr09': '5e90a1d42296412a0ea53e9d6ada0157',
  'pr10': '159ea58bb74bbf9adb377f1e733d152b'}
 REF_SUMMARY = {'mr01': {'nl': 8, 'size': 5257},

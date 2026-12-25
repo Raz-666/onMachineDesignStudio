@@ -172,3 +172,27 @@ Zeilenänderung ist `CONF_CALIBRATED=0`, Klassifikation identisch.
 2. `CONF` umbenennen oder ersetzen, bis eine Kalibrierung vorliegt, und die
    Ausgabe entsprechend anpassen.
 3. Die veralteten PDF-Texte mit `CONF=0.7` neu erzeugen.
+
+## Nachtrag: Marker-Versatz bei abgeleiteten Bereichen (A38-11 follow-up)
+
+Befund: Bei abgeleiteten Dateien stand der `APPLY_TYPE`-Marker nach dem
+ersten Extrusionszug des neuen Bereichs. Dieser Zug trug dadurch den Typ des
+vorherigen Bereichs. Behoben in `tools/r2_postproc.py`: der Marker steht jetzt
+vor dem ersten Zug. Getaggte Pfade bleiben unverändert.
+
+Nachweis: Für `pr03`/`pr08` ist der sortierte Zeileninhalt gegenüber `HEAD`
+identisch (md5 `5b6653d7…`), nur die Position des Markers wechselt. Die
+Goldens wurden daher neu eingefroren (`r81`: 23/23 byteidentisch).
+
+Messung nach dem Fix (gepoolt, 12 Korpusdateien):
+- WALL-OUTER: Recall 0.560 → 0.603, Präzision 0.637 → 0.686
+- WALL-INNER: Präzision 0.382 → 0.397
+- INFILL-SPARSE: Präzision 0.386 → 0.393
+- INFILL-SOLID: Recall 0.006 (unverändert schwach)
+- SURFACE-TOP: Recall 0.002 (unverändert schwach)
+- MAN_V3 WALL-OUTER: Präzision 0.257 → 0.259, Recall 0.715 → 0.721
+
+Ehrliche Lage: Die Verbesserung ist moderat. Stützen (0 % erkannt),
+Innenfüllung und Deckflächen sind weiterhin nicht erkannt. Das ist die
+eigentliche Arbeit der nächsten Runde und nicht durch einen Schreiber-Fix lösbar.
+Die synthetische 1.0 ist kein Beleg.

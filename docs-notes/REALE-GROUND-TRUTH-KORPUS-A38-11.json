@@ -1,32 +1,32 @@
 {
  "pooled": {
   "WALL-OUTER": {
-   "tp": 4503,
-   "fn": 3342,
-   "fp": 11646,
-   "precision": 0.279,
-   "recall": 0.574
+   "tp": 4728,
+   "fn": 3117,
+   "fp": 2169,
+   "precision": 0.686,
+   "recall": 0.603
   },
   "WALL-INNER": {
-   "tp": 6866,
-   "fn": 1860,
-   "fp": 19590,
-   "precision": 0.26,
-   "recall": 0.787
+   "tp": 6893,
+   "fn": 1833,
+   "fp": 10490,
+   "precision": 0.397,
+   "recall": 0.79
   },
   "INFILL-SPARSE": {
-   "tp": 4496,
-   "fn": 5799,
-   "fp": 8754,
-   "precision": 0.339,
-   "recall": 0.437
+   "tp": 4137,
+   "fn": 6158,
+   "fp": 6393,
+   "precision": 0.393,
+   "recall": 0.402
   },
   "INFILL-SOLID": {
-   "tp": 141,
-   "fn": 13244,
-   "fp": 114,
-   "precision": 0.553,
-   "recall": 0.011
+   "tp": 76,
+   "fn": 13309,
+   "fp": 104,
+   "precision": 0.422,
+   "recall": 0.006
   },
   "SURFACE-BOTTOM": {
    "tp": 0,
@@ -36,8 +36,8 @@
    "recall": null
   },
   "SURFACE-TOP": {
-   "tp": 3,
-   "fn": 1787,
+   "tp": 4,
+   "fn": 1786,
    "fp": 0,
    "precision": 1.0,
    "recall": 0.002
@@ -53,54 +53,44 @@
    "moves_truth": 5907,
    "moves_got": 5907,
    "confusion": {
-    "INFILL-SPARSE -> WALL-INNER": 908,
-    "INFILL-SOLID -> WALL-OUTER": 871,
-    "INFILL-SOLID -> WALL-INNER": 758,
-    "INFILL-SPARSE -> WALL-OUTER": 592,
-    "WALL-OUTER -> WALL-INNER": 499,
-    "WALL-INNER -> WALL-INNER": 294,
-    "WALL-INNER -> WALL-OUTER": 284,
-    "WALL-OUTER -> WALL-OUTER": 254,
-    "INFILL-SOLID -> OVERHANG-PERIM": 191,
-    "INFILL-SOLID -> INFILL-SPARSE": 160,
-    "INFILL-SPARSE -> INFILL-SPARSE": 156,
-    "SURFACE-TOP -> WALL-OUTER": 155,
-    "WALL-OUTER -> OVERHANG-PERIM": 151,
-    "SUPPORT -> WALL-INNER": 150,
-    "WALL-INNER -> OVERHANG-PERIM": 141,
-    "BRIDGE -> WALL-OUTER": 136,
-    "BRIM -> WALL-OUTER": 65,
-    "BRIDGE -> WALL-INNER": 51,
-    "BRIM -> OVERHANG-PERIM": 33,
-    "SUPPORT -> WALL-OUTER": 24,
-    "INFILL-SPARSE -> OVERHANG-PERIM": 13,
-    "SUPPORT -> OVERHANG-PERIM": 12,
-    "WALL-INNER -> INFILL-SPARSE": 4,
-    "CUSTOM -> None": 2,
-    "BRIM -> WALL-INNER": 2,
-    "BRIM -> None": 1
+    "INFILL-SOLID -> CUSTOM": 1980,
+    "INFILL-SPARSE -> WALL-INNER": 931,
+    "INFILL-SPARSE -> CUSTOM": 578,
+    "WALL-OUTER -> WALL-INNER": 480,
+    "WALL-INNER -> WALL-INNER": 293,
+    "WALL-INNER -> WALL-OUTER": 290,
+    "WALL-OUTER -> WALL-OUTER": 260,
+    "BRIDGE -> CUSTOM": 187,
+    "SUPPORT -> CUSTOM": 186,
+    "WALL-OUTER -> OVERHANG-PERIM": 164,
+    "INFILL-SPARSE -> INFILL-SPARSE": 160,
+    "SURFACE-TOP -> CUSTOM": 155,
+    "WALL-INNER -> OVERHANG-PERIM": 140,
+    "BRIM -> WALL-OUTER": 67,
+    "BRIM -> OVERHANG-PERIM": 34,
+    "CUSTOM -> CUSTOM": 2
    },
    "per_feature": {
     "WALL-OUTER": {
-     "tp": 254,
-     "fn": 650,
-     "fp": 2127,
-     "precision": 0.107,
-     "recall": 0.281
+     "tp": 260,
+     "fn": 644,
+     "fp": 357,
+     "precision": 0.421,
+     "recall": 0.288
     },
     "WALL-INNER": {
-     "tp": 294,
-     "fn": 429,
-     "fp": 2368,
-     "precision": 0.11,
-     "recall": 0.407
+     "tp": 293,
+     "fn": 430,
+     "fp": 1411,
+     "precision": 0.172,
+     "recall": 0.405
     },
     "INFILL-SPARSE": {
-     "tp": 156,
-     "fn": 1513,
-     "fp": 164,
-     "precision": 0.487,
-     "recall": 0.093
+     "tp": 160,
+     "fn": 1509,
+     "fp": 0,
+     "precision": 1.0,
+     "recall": 0.096
     },
     "INFILL-SOLID": {
      "tp": 0,
@@ -126,25 +116,25 @@
    },
    "per_feature_without_support_truth": {
     "WALL-OUTER": {
-     "tp": 254,
-     "fn": 650,
-     "fp": 2103,
-     "precision": 0.108,
-     "recall": 0.281
+     "tp": 260,
+     "fn": 644,
+     "fp": 357,
+     "precision": 0.421,
+     "recall": 0.288
     },
     "WALL-INNER": {
-     "tp": 294,
-     "fn": 429,
-     "fp": 2218,
-     "precision": 0.117,
-     "recall": 0.407
+     "tp": 293,
+     "fn": 430,
+     "fp": 1411,
+     "precision": 0.172,
+     "recall": 0.405
     },
     "INFILL-SPARSE": {
-     "tp": 156,
-     "fn": 1513,
-     "fp": 164,
-     "precision": 0.487,
-     "recall": 0.093
+     "tp": 160,
+     "fn": 1509,
+     "fp": 0,
+     "precision": 1.0,
+     "recall": 0.096
     },
     "INFILL-SOLID": {
      "tp": 0,
@@ -168,7 +158,7 @@
      "recall": 0.0
     }
    },
-   "feature_moves_exact": 704,
+   "feature_moves_exact": 713,
    "feature_moves_truth": 5431
   },
   {
@@ -180,67 +170,58 @@
    "moves_truth": 5085,
    "moves_got": 5085,
    "confusion": {
-    "WALL-INNER -> WALL-INNER": 1015,
-    "WALL-OUTER -> WALL-OUTER": 849,
-    "SUPPORT -> INFILL-SPARSE": 787,
-    "SUPPORT -> WALL-INNER": 349,
-    "INFILL-SPARSE -> INFILL-SPARSE": 312,
-    "INFILL-SOLID -> WALL-INNER": 306,
-    "WALL-OUTER -> OVERHANG-PERIM": 300,
-    "INFILL-SOLID -> INFILL-SPARSE": 266,
-    "WALL-OUTER -> WALL-INNER": 182,
-    "BRIDGE -> OVERHANG-PERIM": 117,
-    "INFILL-SPARSE -> WALL-INNER": 102,
-    "SURFACE-TOP -> INFILL-SOLID": 84,
-    "BRIM -> WALL-OUTER": 63,
-    "OVERHANG-PERIM -> OVERHANG-PERIM": 54,
+    "WALL-INNER -> WALL-INNER": 1048,
+    "WALL-OUTER -> WALL-OUTER": 865,
+    "SUPPORT -> CUSTOM": 802,
+    "INFILL-SPARSE -> INFILL-SPARSE": 332,
+    "WALL-OUTER -> OVERHANG-PERIM": 312,
+    "INFILL-SOLID -> WALL-INNER": 276,
+    "INFILL-SOLID -> CUSTOM": 252,
+    "SUPPORT -> INFILL-SPARSE": 237,
+    "WALL-OUTER -> WALL-INNER": 122,
+    "BRIDGE -> CUSTOM": 117,
+    "INFILL-SPARSE -> WALL-INNER": 108,
+    "SUPPORT -> WALL-INNER": 100,
+    "SURFACE-TOP -> INFILL-SOLID": 85,
+    "INFILL-SOLID -> INFILL-SPARSE": 73,
+    "BRIM -> WALL-OUTER": 65,
     "OVERHANG-PERIM -> WALL-INNER": 54,
-    "SUPPORT -> WALL-OUTER": 50,
-    "BRIM -> OVERHANG-PERIM": 32,
-    "WALL-INNER -> INFILL-SPARSE": 25,
-    "SURFACE-TOP -> OVERHANG-PERIM": 24,
-    "INFILL-SOLID -> OVERHANG-PERIM": 21,
-    "INFILL-SPARSE -> OVERHANG-PERIM": 21,
-    "INFILL-SPARSE -> WALL-OUTER": 21,
-    "WALL-INNER -> WALL-OUTER": 18,
-    "INFILL-SOLID -> WALL-OUTER": 8,
-    "WALL-OUTER -> INFILL-SPARSE": 7,
-    "WALL-INNER -> OVERHANG-PERIM": 5,
-    "SURFACE-TOP -> SURFACE-TOP": 3,
-    "CUSTOM -> None": 2,
-    "BRIM -> INFILL-SPARSE": 2,
-    "SURFACE-TOP -> WALL-OUTER": 2,
-    "BRIM -> None": 1,
-    "SUPPORT -> OVERHANG-PERIM": 1,
-    "WALL-INNER -> INFILL-SOLID": 1,
-    "WALL-OUTER -> INFILL-SOLID": 1
+    "OVERHANG-PERIM -> OVERHANG-PERIM": 54,
+    "SUPPORT -> WALL-OUTER": 48,
+    "WALL-OUTER -> CUSTOM": 40,
+    "BRIM -> OVERHANG-PERIM": 33,
+    "SURFACE-TOP -> CUSTOM": 24,
+    "INFILL-SPARSE -> CUSTOM": 16,
+    "WALL-INNER -> CUSTOM": 16,
+    "SURFACE-TOP -> SURFACE-TOP": 4,
+    "CUSTOM -> CUSTOM": 2
    },
    "per_feature": {
     "WALL-OUTER": {
-     "tp": 849,
-     "fn": 490,
-     "fp": 162,
-     "precision": 0.84,
-     "recall": 0.634
+     "tp": 865,
+     "fn": 474,
+     "fp": 113,
+     "precision": 0.884,
+     "recall": 0.646
     },
     "WALL-INNER": {
-     "tp": 1015,
-     "fn": 49,
-     "fp": 993,
-     "precision": 0.505,
-     "recall": 0.954
+     "tp": 1048,
+     "fn": 16,
+     "fp": 660,
+     "precision": 0.614,
+     "recall": 0.985
     },
     "INFILL-SPARSE": {
-     "tp": 312,
-     "fn": 144,
-     "fp": 1087,
-     "precision": 0.223,
-     "recall": 0.684
+     "tp": 332,
+     "fn": 124,
+     "fp": 310,
+     "precision": 0.517,
+     "recall": 0.728
     },
     "INFILL-SOLID": {
      "tp": 0,
      "fn": 601,
-     "fp": 86,
+     "fp": 85,
      "precision": 0.0,
      "recall": 0.0
     },
@@ -252,39 +233,39 @@
      "recall": null
     },
     "SURFACE-TOP": {
-     "tp": 3,
-     "fn": 110,
+     "tp": 4,
+     "fn": 109,
      "fp": 0,
      "precision": 1.0,
-     "recall": 0.027
+     "recall": 0.035
     }
    },
    "per_feature_without_support_truth": {
     "WALL-OUTER": {
-     "tp": 849,
-     "fn": 490,
-     "fp": 112,
-     "precision": 0.883,
-     "recall": 0.634
+     "tp": 865,
+     "fn": 474,
+     "fp": 65,
+     "precision": 0.93,
+     "recall": 0.646
     },
     "WALL-INNER": {
-     "tp": 1015,
-     "fn": 49,
-     "fp": 644,
-     "precision": 0.612,
-     "recall": 0.954
+     "tp": 1048,
+     "fn": 16,
+     "fp": 560,
+     "precision": 0.652,
+     "recall": 0.985
     },
     "INFILL-SPARSE": {
-     "tp": 312,
-     "fn": 144,
-     "fp": 300,
-     "precision": 0.51,
-     "recall": 0.684
+     "tp": 332,
+     "fn": 124,
+     "fp": 73,
+     "precision": 0.82,
+     "recall": 0.728
     },
     "INFILL-SOLID": {
      "tp": 0,
      "fn": 601,
-     "fp": 86,
+     "fp": 85,
      "precision": 0.0,
      "recall": 0.0
     },
@@ -296,14 +277,14 @@
      "recall": null
     },
     "SURFACE-TOP": {
-     "tp": 3,
-     "fn": 110,
+     "tp": 4,
+     "fn": 109,
      "fp": 0,
      "precision": 1.0,
-     "recall": 0.027
+     "recall": 0.035
     }
    },
-   "feature_moves_exact": 2179,
+   "feature_moves_exact": 2249,
    "feature_moves_truth": 3573
   },
   {
@@ -315,61 +296,57 @@
    "moves_truth": 4282,
    "moves_got": 4282,
    "confusion": {
-    "WALL-INNER -> WALL-INNER": 948,
-    "INFILL-SOLID -> INFILL-SPARSE": 589,
-    "WALL-OUTER -> WALL-INNER": 506,
-    "SUPPORT -> INFILL-SPARSE": 417,
-    "SUPPORT -> WALL-INNER": 319,
-    "WALL-OUTER -> OVERHANG-PERIM": 188,
-    "SKIRT -> OVERHANG-PERIM": 172,
-    "GAPS -> WALL-OUTER": 169,
+    "WALL-INNER -> WALL-INNER": 954,
+    "WALL-OUTER -> WALL-INNER": 488,
+    "SUPPORT -> INFILL-SPARSE": 416,
+    "INFILL-SOLID -> INFILL-SPARSE": 404,
+    "SUPPORT -> WALL-INNER": 322,
+    "INFILL-SOLID -> CUSTOM": 211,
+    "WALL-OUTER -> OVERHANG-PERIM": 206,
+    "SKIRT -> OVERHANG-PERIM": 174,
+    "GAPS -> WALL-OUTER": 168,
     "WALL-OUTER -> WALL-OUTER": 164,
-    "WALL-INNER -> WALL-OUTER": 151,
+    "WALL-INNER -> WALL-OUTER": 154,
     "WALL-INNER -> OVERHANG-PERIM": 92,
-    "SKIRT -> WALL-OUTER": 86,
-    "INFILL-SOLID -> WALL-INNER": 82,
-    "SURFACE-TOP -> WALL-OUTER": 67,
-    "SUPPORT -> WALL-OUTER": 64,
-    "SURFACE-TOP -> INFILL-SPARSE": 43,
-    "GAPS -> INFILL-SPARSE": 41,
-    "WALL-INNER -> INFILL-SPARSE": 29,
-    "OVERHANG-PERIM -> INFILL-SPARSE": 25,
-    "INFILL-SOLID -> WALL-OUTER": 24,
-    "GAPS -> OVERHANG-PERIM": 21,
-    "GAPS -> WALL-INNER": 19,
-    "BRIDGE -> WALL-OUTER": 17,
-    "WALL-OUTER -> INFILL-SPARSE": 13,
-    "OVERHANG-PERIM -> WALL-INNER": 10,
-    "INFILL-SOLID -> OVERHANG-PERIM": 9,
-    "SUPPORT -> OVERHANG-PERIM": 7,
-    "INFILL-SPARSE -> WALL-OUTER": 3,
-    "CUSTOM -> None": 2,
-    "SKIRT -> WALL-INNER": 2,
-    "SKIRT -> None": 1,
-    "SURFACE-TOP -> OVERHANG-PERIM": 1,
-    "INFILL-SPARSE -> INFILL-SPARSE": 1
+    "INFILL-SOLID -> WALL-INNER": 89,
+    "SKIRT -> WALL-OUTER": 87,
+    "SURFACE-TOP -> CUSTOM": 66,
+    "GAPS -> CUSTOM": 62,
+    "SUPPORT -> CUSTOM": 53,
+    "SURFACE-TOP -> INFILL-SPARSE": 45,
+    "GAPS -> INFILL-SPARSE": 20,
+    "OVERHANG-PERIM -> CUSTOM": 20,
+    "BRIDGE -> CUSTOM": 17,
+    "SUPPORT -> WALL-OUTER": 16,
+    "OVERHANG-PERIM -> INFILL-SPARSE": 15,
+    "WALL-INNER -> INFILL-SPARSE": 13,
+    "WALL-OUTER -> INFILL-SPARSE": 10,
+    "WALL-INNER -> CUSTOM": 7,
+    "INFILL-SPARSE -> CUSTOM": 4,
+    "WALL-OUTER -> CUSTOM": 3,
+    "CUSTOM -> CUSTOM": 2
    },
    "per_feature": {
     "WALL-OUTER": {
      "tp": 164,
      "fn": 707,
-     "fp": 581,
-     "precision": 0.22,
+     "fp": 425,
+     "precision": 0.278,
      "recall": 0.188
     },
     "WALL-INNER": {
-     "tp": 948,
-     "fn": 272,
-     "fp": 938,
-     "precision": 0.503,
-     "recall": 0.777
+     "tp": 954,
+     "fn": 266,
+     "fp": 899,
+     "precision": 0.515,
+     "recall": 0.782
     },
     "INFILL-SPARSE": {
-     "tp": 1,
-     "fn": 3,
-     "fp": 1157,
-     "precision": 0.001,
-     "recall": 0.25
+     "tp": 0,
+     "fn": 4,
+     "fp": 923,
+     "precision": 0.0,
+     "recall": 0.0
     },
     "INFILL-SOLID": {
      "tp": 0,
@@ -397,23 +374,23 @@
     "WALL-OUTER": {
      "tp": 164,
      "fn": 707,
-     "fp": 517,
-     "precision": 0.241,
+     "fp": 409,
+     "precision": 0.286,
      "recall": 0.188
     },
     "WALL-INNER": {
-     "tp": 948,
-     "fn": 272,
-     "fp": 619,
-     "precision": 0.605,
-     "recall": 0.777
+     "tp": 954,
+     "fn": 266,
+     "fp": 577,
+     "precision": 0.623,
+     "recall": 0.782
     },
     "INFILL-SPARSE": {
-     "tp": 1,
-     "fn": 3,
-     "fp": 740,
-     "precision": 0.001,
-     "recall": 0.25
+     "tp": 0,
+     "fn": 4,
+     "fp": 507,
+     "precision": 0.0,
+     "recall": 0.0
     },
     "INFILL-SOLID": {
      "tp": 0,
@@ -437,7 +414,7 @@
      "recall": 0.0
     }
    },
-   "feature_moves_exact": 1113,
+   "feature_moves_exact": 1118,
    "feature_moves_truth": 2910
   },
   {
@@ -449,53 +426,49 @@
    "moves_truth": 3970,
    "moves_got": 3970,
    "confusion": {
-    "WALL-INNER -> WALL-INNER": 1348,
-    "INFILL-SOLID -> WALL-INNER": 638,
-    "SUPPORT -> WALL-INNER": 422,
-    "WALL-OUTER -> WALL-INNER": 276,
-    "WALL-OUTER -> WALL-OUTER": 254,
-    "INFILL-SPARSE -> WALL-INNER": 153,
-    "INFILL-SOLID -> INFILL-SPARSE": 139,
-    "SUPPORT -> WALL-OUTER": 118,
-    "INFILL-SPARSE -> INFILL-SPARSE": 96,
-    "BRIDGE -> INFILL-SPARSE": 93,
-    "INFILL-SOLID -> WALL-OUTER": 69,
-    "SURFACE-TOP -> WALL-OUTER": 69,
-    "SURFACE-TOP -> WALL-INNER": 59,
-    "SURFACE-TOP -> INFILL-SPARSE": 56,
-    "BRIDGE -> WALL-INNER": 41,
-    "BRIDGE -> WALL-OUTER": 40,
-    "BRIM -> BRIM": 39,
-    "WALL-INNER -> WALL-OUTER": 22,
-    "WALL-INNER -> INFILL-SPARSE": 11,
-    "INFILL-SPARSE -> WALL-OUTER": 8,
-    "OVERHANG-PERIM -> WALL-INNER": 7,
-    "SUPPORT -> INFILL-SPARSE": 5,
-    "OVERHANG-PERIM -> WALL-OUTER": 5,
-    "BRIM -> None": 1,
-    "SUPPORT -> BRIM": 1
+    "WALL-INNER -> WALL-INNER": 1182,
+    "INFILL-SOLID -> WALL-INNER": 491,
+    "SUPPORT -> WALL-INNER": 428,
+    "INFILL-SOLID -> CUSTOM": 329,
+    "WALL-OUTER -> WALL-OUTER": 262,
+    "WALL-OUTER -> WALL-INNER": 256,
+    "SURFACE-TOP -> CUSTOM": 184,
+    "WALL-INNER -> CUSTOM": 175,
+    "BRIDGE -> CUSTOM": 174,
+    "INFILL-SPARSE -> WALL-INNER": 152,
+    "INFILL-SPARSE -> INFILL-SPARSE": 102,
+    "SUPPORT -> WALL-OUTER": 85,
+    "BRIM -> BRIM": 40,
+    "SUPPORT -> CUSTOM": 33,
+    "INFILL-SOLID -> INFILL-SPARSE": 26,
+    "WALL-INNER -> WALL-OUTER": 24,
+    "WALL-OUTER -> CUSTOM": 12,
+    "OVERHANG-PERIM -> CUSTOM": 7,
+    "OVERHANG-PERIM -> WALL-INNER": 4,
+    "INFILL-SPARSE -> CUSTOM": 3,
+    "OVERHANG-PERIM -> WALL-OUTER": 1
    },
    "per_feature": {
     "WALL-OUTER": {
-     "tp": 254,
-     "fn": 276,
-     "fp": 331,
-     "precision": 0.434,
-     "recall": 0.479
+     "tp": 262,
+     "fn": 268,
+     "fp": 110,
+     "precision": 0.704,
+     "recall": 0.494
     },
     "WALL-INNER": {
-     "tp": 1348,
-     "fn": 33,
-     "fp": 1596,
-     "precision": 0.458,
-     "recall": 0.976
+     "tp": 1182,
+     "fn": 199,
+     "fp": 1331,
+     "precision": 0.47,
+     "recall": 0.856
     },
     "INFILL-SPARSE": {
-     "tp": 96,
-     "fn": 161,
-     "fp": 304,
-     "precision": 0.24,
-     "recall": 0.374
+     "tp": 102,
+     "fn": 155,
+     "fp": 26,
+     "precision": 0.797,
+     "recall": 0.397
     },
     "INFILL-SOLID": {
      "tp": 0,
@@ -521,25 +494,25 @@
    },
    "per_feature_without_support_truth": {
     "WALL-OUTER": {
-     "tp": 254,
-     "fn": 276,
-     "fp": 213,
-     "precision": 0.544,
-     "recall": 0.479
+     "tp": 262,
+     "fn": 268,
+     "fp": 25,
+     "precision": 0.913,
+     "recall": 0.494
     },
     "WALL-INNER": {
-     "tp": 1348,
-     "fn": 33,
-     "fp": 1174,
-     "precision": 0.534,
-     "recall": 0.976
+     "tp": 1182,
+     "fn": 199,
+     "fp": 903,
+     "precision": 0.567,
+     "recall": 0.856
     },
     "INFILL-SPARSE": {
-     "tp": 96,
-     "fn": 161,
-     "fp": 299,
-     "precision": 0.243,
-     "recall": 0.374
+     "tp": 102,
+     "fn": 155,
+     "fp": 26,
+     "precision": 0.797,
+     "recall": 0.397
     },
     "INFILL-SOLID": {
      "tp": 0,
@@ -563,7 +536,7 @@
      "recall": 0.0
     }
    },
-   "feature_moves_exact": 1698,
+   "feature_moves_exact": 1546,
    "feature_moves_truth": 3198
   },
   {
@@ -575,50 +548,45 @@
    "moves_truth": 5299,
    "moves_got": 5299,
    "confusion": {
-    "INFILL-SPARSE -> WALL-OUTER": 2990,
-    "INFILL-SPARSE -> INFILL-SPARSE": 465,
-    "INFILL-SPARSE -> WALL-INNER": 372,
-    "INFILL-SOLID -> WALL-OUTER": 330,
-    "SUPPORT -> INFILL-SPARSE": 299,
-    "WALL-OUTER -> WALL-OUTER": 151,
-    "INFILL-SOLID -> WALL-INNER": 145,
-    "WALL-INNER -> WALL-INNER": 138,
-    "SURFACE-TOP -> INFILL-SPARSE": 132,
-    "SUPPORT -> WALL-INNER": 97,
-    "WALL-INNER -> WALL-OUTER": 50,
-    "BRIM -> WALL-OUTER": 47,
-    "WALL-OUTER -> WALL-INNER": 45,
-    "INFILL-SOLID -> INFILL-SPARSE": 14,
+    "INFILL-SPARSE -> CUSTOM": 3358,
+    "INFILL-SPARSE -> INFILL-SPARSE": 469,
+    "INFILL-SOLID -> CUSTOM": 319,
+    "SUPPORT -> INFILL-SPARSE": 281,
+    "WALL-OUTER -> WALL-OUTER": 180,
+    "INFILL-SOLID -> WALL-INNER": 159,
+    "WALL-INNER -> WALL-INNER": 155,
+    "SURFACE-TOP -> INFILL-SPARSE": 133,
+    "SUPPORT -> CUSTOM": 71,
+    "BRIM -> WALL-OUTER": 50,
+    "SUPPORT -> WALL-INNER": 50,
+    "WALL-INNER -> WALL-OUTER": 35,
+    "WALL-OUTER -> WALL-INNER": 17,
+    "INFILL-SOLID -> INFILL-SPARSE": 11,
     "OVERHANG-PERIM -> WALL-INNER": 7,
-    "SUPPORT -> WALL-OUTER": 6,
-    "WALL-INNER -> INFILL-SPARSE": 4,
-    "CUSTOM -> None": 2,
-    "BRIM -> WALL-INNER": 2,
-    "BRIM -> None": 1,
-    "SURFACE-TOP -> WALL-OUTER": 1,
-    "WALL-OUTER -> INFILL-SPARSE": 1
+    "CUSTOM -> CUSTOM": 2,
+    "WALL-INNER -> CUSTOM": 2
    },
    "per_feature": {
     "WALL-OUTER": {
-     "tp": 151,
-     "fn": 46,
-     "fp": 3424,
-     "precision": 0.042,
-     "recall": 0.766
+     "tp": 180,
+     "fn": 17,
+     "fp": 85,
+     "precision": 0.679,
+     "recall": 0.914
     },
     "WALL-INNER": {
-     "tp": 138,
-     "fn": 54,
-     "fp": 668,
-     "precision": 0.171,
-     "recall": 0.719
+     "tp": 155,
+     "fn": 37,
+     "fp": 233,
+     "precision": 0.399,
+     "recall": 0.807
     },
     "INFILL-SPARSE": {
-     "tp": 465,
-     "fn": 3362,
-     "fp": 450,
-     "precision": 0.508,
-     "recall": 0.122
+     "tp": 469,
+     "fn": 3358,
+     "fp": 425,
+     "precision": 0.525,
+     "recall": 0.123
     },
     "INFILL-SOLID": {
      "tp": 0,
@@ -644,25 +612,25 @@
    },
    "per_feature_without_support_truth": {
     "WALL-OUTER": {
-     "tp": 151,
-     "fn": 46,
-     "fp": 3418,
-     "precision": 0.042,
-     "recall": 0.766
+     "tp": 180,
+     "fn": 17,
+     "fp": 85,
+     "precision": 0.679,
+     "recall": 0.914
     },
     "WALL-INNER": {
-     "tp": 138,
-     "fn": 54,
-     "fp": 571,
-     "precision": 0.195,
-     "recall": 0.719
+     "tp": 155,
+     "fn": 37,
+     "fp": 183,
+     "precision": 0.459,
+     "recall": 0.807
     },
     "INFILL-SPARSE": {
-     "tp": 465,
-     "fn": 3362,
-     "fp": 151,
-     "precision": 0.755,
-     "recall": 0.122
+     "tp": 469,
+     "fn": 3358,
+     "fp": 144,
+     "precision": 0.765,
+     "recall": 0.123
     },
     "INFILL-SOLID": {
      "tp": 0,
@@ -686,7 +654,7 @@
      "recall": 0.0
     }
    },
-   "feature_moves_exact": 754,
+   "feature_moves_exact": 804,
    "feature_moves_truth": 4838
   },
   {
@@ -698,67 +666,60 @@
    "moves_truth": 6685,
    "moves_got": 6685,
    "confusion": {
-    "IRONING -> WALL-INNER": 3136,
-    "INFILL-SOLID -> WALL-INNER": 886,
-    "SUPPORT -> INFILL-SPARSE": 410,
-    "IRONING -> INFILL-SPARSE": 339,
-    "WALL-INNER -> WALL-INNER": 248,
-    "SURFACE-TOP -> WALL-INNER": 247,
-    "BRIDGE -> WALL-INNER": 238,
-    "WALL-OUTER -> WALL-OUTER": 219,
-    "SURFACE-TOP -> INFILL-SPARSE": 216,
-    "INFILL-SPARSE -> INFILL-SPARSE": 150,
-    "BRIM -> WALL-OUTER": 88,
-    "WALL-INNER -> INFILL-SPARSE": 77,
-    "WALL-INNER -> WALL-OUTER": 73,
-    "WALL-OUTER -> INFILL-SPARSE": 67,
-    "BRIM -> WALL-INNER": 50,
-    "SUPPORT -> WALL-INNER": 37,
-    "SUPPORT -> WALL-OUTER": 31,
-    "GAPS -> INFILL-SPARSE": 27,
-    "GAPS -> WALL-OUTER": 26,
-    "GAPS -> WALL-INNER": 25,
-    "OVERHANG-PERIM -> INFILL-SPARSE": 19,
-    "OVERHANG-PERIM -> OVERHANG-PERIM": 16,
-    "WALL-OUTER -> INFILL-SOLID": 11,
-    "WALL-OUTER -> WALL-INNER": 10,
-    "INFILL-SOLID -> INFILL-SPARSE": 8,
-    "WALL-INNER -> OVERHANG-PERIM": 6,
-    "OVERHANG-PERIM -> WALL-INNER": 5,
-    "OVERHANG-PERIM -> WALL-OUTER": 4,
-    "INFILL-SPARSE -> WALL-INNER": 4,
-    "WALL-INNER -> INFILL-SOLID": 4,
-    "GAPS -> INFILL-SOLID": 4,
-    "SURFACE-TOP -> WALL-OUTER": 2,
-    "CUSTOM -> None": 1,
-    "BRIM -> None": 1
+    "IRONING -> CUSTOM": 3475,
+    "INFILL-SOLID -> CUSTOM": 868,
+    "SUPPORT -> INFILL-SPARSE": 385,
+    "WALL-INNER -> WALL-INNER": 259,
+    "SURFACE-TOP -> CUSTOM": 247,
+    "BRIDGE -> CUSTOM": 238,
+    "WALL-OUTER -> WALL-OUTER": 225,
+    "SURFACE-TOP -> INFILL-SPARSE": 218,
+    "INFILL-SPARSE -> INFILL-SPARSE": 154,
+    "BRIM -> WALL-OUTER": 90,
+    "WALL-INNER -> WALL-OUTER": 77,
+    "WALL-OUTER -> CUSTOM": 64,
+    "WALL-INNER -> CUSTOM": 59,
+    "SUPPORT -> CUSTOM": 57,
+    "BRIM -> WALL-INNER": 49,
+    "GAPS -> CUSTOM": 39,
+    "SUPPORT -> WALL-INNER": 36,
+    "GAPS -> INFILL-SPARSE": 32,
+    "OVERHANG-PERIM -> CUSTOM": 24,
+    "OVERHANG-PERIM -> OVERHANG-PERIM": 20,
+    "INFILL-SOLID -> WALL-INNER": 19,
+    "WALL-OUTER -> INFILL-SPARSE": 13,
+    "WALL-INNER -> INFILL-SPARSE": 13,
+    "GAPS -> INFILL-SOLID": 11,
+    "INFILL-SOLID -> INFILL-SPARSE": 7,
+    "WALL-OUTER -> WALL-INNER": 5,
+    "CUSTOM -> CUSTOM": 1
    },
    "per_feature": {
     "WALL-OUTER": {
-     "tp": 219,
-     "fn": 88,
-     "fp": 224,
-     "precision": 0.494,
-     "recall": 0.713
+     "tp": 225,
+     "fn": 82,
+     "fp": 167,
+     "precision": 0.574,
+     "recall": 0.733
     },
     "WALL-INNER": {
-     "tp": 248,
-     "fn": 160,
-     "fp": 4638,
-     "precision": 0.051,
-     "recall": 0.608
+     "tp": 259,
+     "fn": 149,
+     "fp": 109,
+     "precision": 0.704,
+     "recall": 0.635
     },
     "INFILL-SPARSE": {
-     "tp": 150,
-     "fn": 4,
-     "fp": 1163,
-     "precision": 0.114,
-     "recall": 0.974
+     "tp": 154,
+     "fn": 0,
+     "fp": 668,
+     "precision": 0.187,
+     "recall": 1.0
     },
     "INFILL-SOLID": {
      "tp": 0,
      "fn": 894,
-     "fp": 19,
+     "fp": 11,
      "precision": 0.0,
      "recall": 0.0
     },
@@ -779,30 +740,30 @@
    },
    "per_feature_without_support_truth": {
     "WALL-OUTER": {
-     "tp": 219,
-     "fn": 88,
-     "fp": 193,
-     "precision": 0.532,
-     "recall": 0.713
+     "tp": 225,
+     "fn": 82,
+     "fp": 167,
+     "precision": 0.574,
+     "recall": 0.733
     },
     "WALL-INNER": {
-     "tp": 248,
-     "fn": 160,
-     "fp": 4601,
-     "precision": 0.051,
-     "recall": 0.608
+     "tp": 259,
+     "fn": 149,
+     "fp": 73,
+     "precision": 0.78,
+     "recall": 0.635
     },
     "INFILL-SPARSE": {
-     "tp": 150,
-     "fn": 4,
-     "fp": 753,
-     "precision": 0.166,
-     "recall": 0.974
+     "tp": 154,
+     "fn": 0,
+     "fp": 283,
+     "precision": 0.352,
+     "recall": 1.0
     },
     "INFILL-SOLID": {
      "tp": 0,
      "fn": 894,
-     "fp": 19,
+     "fp": 11,
      "precision": 0.0,
      "recall": 0.0
     },
@@ -821,7 +782,7 @@
      "recall": 0.0
     }
    },
-   "feature_moves_exact": 617,
+   "feature_moves_exact": 638,
    "feature_moves_truth": 2228
   },
   {
@@ -841,11 +802,11 @@
    "moves_truth": 22,
    "moves_got": 22,
    "confusion": {
-    "WALL-OUTER -> WALL-OUTER": 5,
+    "WALL-OUTER -> WALL-OUTER": 4,
     "WALL-INNER -> WALL-OUTER": 4,
     "SUPPORT -> WALL-OUTER": 2,
-    "CUSTOM -> None": 1,
-    "WALL-OUTER -> None": 1,
+    "WALL-OUTER -> CUSTOM": 2,
+    "CUSTOM -> CUSTOM": 1,
     "INFILL-SPARSE -> WALL-OUTER": 1,
     "BRIM -> WALL-OUTER": 1,
     "INFILL-SOLID -> WALL-OUTER": 1,
@@ -858,11 +819,11 @@
    },
    "per_feature": {
     "WALL-OUTER": {
-     "tp": 5,
-     "fn": 1,
+     "tp": 4,
+     "fn": 2,
      "fp": 15,
-     "precision": 0.25,
-     "recall": 0.833
+     "precision": 0.211,
+     "recall": 0.667
     },
     "WALL-INNER": {
      "tp": 0,
@@ -902,11 +863,11 @@
    },
    "per_feature_without_support_truth": {
     "WALL-OUTER": {
-     "tp": 5,
-     "fn": 1,
+     "tp": 4,
+     "fn": 2,
      "fp": 13,
-     "precision": 0.278,
-     "recall": 0.833
+     "precision": 0.235,
+     "recall": 0.667
     },
     "WALL-INNER": {
      "tp": 0,
@@ -944,7 +905,7 @@
      "recall": 0.0
     }
    },
-   "feature_moves_exact": 5,
+   "feature_moves_exact": 4,
    "feature_moves_truth": 13
   },
   {
@@ -956,62 +917,53 @@
    "moves_truth": 4091,
    "moves_got": 4091,
    "confusion": {
-    "WALL-OUTER -> WALL-OUTER": 885,
-    "INFILL-SOLID -> INFILL-SPARSE": 594,
-    "SUPPORT -> INFILL-SPARSE": 584,
-    "WALL-INNER -> WALL-INNER": 562,
-    "WALL-OUTER -> WALL-INNER": 415,
-    "WALL-INNER -> WALL-OUTER": 319,
-    "SKIRT -> WALL-OUTER": 110,
-    "SURFACE-TOP -> INFILL-SPARSE": 74,
-    "GAPS -> WALL-OUTER": 73,
-    "WALL-INNER -> INFILL-SPARSE": 56,
-    "SKIRT -> OVERHANG-PERIM": 55,
-    "INFILL-SPARSE -> INFILL-SPARSE": 54,
+    "WALL-OUTER -> WALL-OUTER": 971,
+    "WALL-INNER -> WALL-INNER": 667,
+    "INFILL-SOLID -> INFILL-SPARSE": 620,
+    "SUPPORT -> INFILL-SPARSE": 442,
+    "WALL-OUTER -> WALL-INNER": 310,
+    "WALL-INNER -> WALL-OUTER": 168,
+    "SUPPORT -> CUSTOM": 161,
+    "GAPS -> CUSTOM": 127,
+    "SKIRT -> WALL-OUTER": 112,
+    "WALL-INNER -> CUSTOM": 88,
+    "SURFACE-TOP -> INFILL-SPARSE": 77,
+    "INFILL-SPARSE -> INFILL-SPARSE": 60,
+    "SKIRT -> OVERHANG-PERIM": 56,
     "BRIDGE -> INFILL-SPARSE": 44,
-    "WALL-OUTER -> OVERHANG-PERIM": 37,
-    "INFILL-SOLID -> WALL-OUTER": 32,
-    "GAPS -> INFILL-SPARSE": 30,
-    "WALL-OUTER -> INFILL-SPARSE": 28,
-    "GAPS -> WALL-INNER": 24,
-    "OVERHANG-PERIM -> INFILL-SPARSE": 24,
-    "INFILL-SOLID -> WALL-INNER": 20,
-    "SUPPORT -> WALL-OUTER": 18,
-    "OVERHANG-PERIM -> WALL-INNER": 18,
-    "OVERHANG-PERIM -> WALL-OUTER": 8,
-    "INFILL-SPARSE -> WALL-OUTER": 6,
-    "INFILL-SOLID -> OVERHANG-PERIM": 5,
-    "OVERHANG-PERIM -> OVERHANG-PERIM": 5,
-    "CUSTOM -> None": 2,
-    "WALL-INNER -> OVERHANG-PERIM": 2,
-    "SURFACE-TOP -> WALL-INNER": 2,
-    "SKIRT -> None": 1,
-    "SKIRT -> WALL-INNER": 1,
-    "SKIRT -> INFILL-SPARSE": 1,
-    "SUPPORT -> WALL-INNER": 1,
-    "SURFACE-TOP -> WALL-OUTER": 1
+    "WALL-OUTER -> OVERHANG-PERIM": 36,
+    "WALL-OUTER -> CUSTOM": 34,
+    "OVERHANG-PERIM -> CUSTOM": 19,
+    "INFILL-SOLID -> WALL-INNER": 19,
+    "OVERHANG-PERIM -> WALL-INNER": 16,
+    "WALL-INNER -> INFILL-SPARSE": 16,
+    "WALL-OUTER -> INFILL-SPARSE": 14,
+    "OVERHANG-PERIM -> INFILL-SPARSE": 14,
+    "INFILL-SOLID -> CUSTOM": 12,
+    "OVERHANG-PERIM -> OVERHANG-PERIM": 6,
+    "CUSTOM -> CUSTOM": 2
    },
    "per_feature": {
     "WALL-OUTER": {
-     "tp": 885,
-     "fn": 480,
-     "fp": 567,
-     "precision": 0.61,
-     "recall": 0.648
+     "tp": 971,
+     "fn": 394,
+     "fp": 280,
+     "precision": 0.776,
+     "recall": 0.711
     },
     "WALL-INNER": {
-     "tp": 562,
-     "fn": 377,
-     "fp": 481,
-     "precision": 0.539,
-     "recall": 0.599
+     "tp": 667,
+     "fn": 272,
+     "fp": 345,
+     "precision": 0.659,
+     "recall": 0.71
     },
     "INFILL-SPARSE": {
-     "tp": 54,
-     "fn": 6,
-     "fp": 1435,
-     "precision": 0.036,
-     "recall": 0.9
+     "tp": 60,
+     "fn": 0,
+     "fp": 1227,
+     "precision": 0.047,
+     "recall": 1.0
     },
     "INFILL-SOLID": {
      "tp": 0,
@@ -1037,25 +989,25 @@
    },
    "per_feature_without_support_truth": {
     "WALL-OUTER": {
-     "tp": 885,
-     "fn": 480,
-     "fp": 549,
-     "precision": 0.617,
-     "recall": 0.648
+     "tp": 971,
+     "fn": 394,
+     "fp": 280,
+     "precision": 0.776,
+     "recall": 0.711
     },
     "WALL-INNER": {
-     "tp": 562,
-     "fn": 377,
-     "fp": 480,
-     "precision": 0.539,
-     "recall": 0.599
+     "tp": 667,
+     "fn": 272,
+     "fp": 345,
+     "precision": 0.659,
+     "recall": 0.71
     },
     "INFILL-SPARSE": {
-     "tp": 54,
-     "fn": 6,
-     "fp": 851,
-     "precision": 0.06,
-     "recall": 0.9
+     "tp": 60,
+     "fn": 0,
+     "fp": 785,
+     "precision": 0.071,
+     "recall": 1.0
     },
     "INFILL-SOLID": {
      "tp": 0,
@@ -1079,7 +1031,7 @@
      "recall": 0.0
     }
    },
-   "feature_moves_exact": 1501,
+   "feature_moves_exact": 1698,
    "feature_moves_truth": 3092
   },
   {
@@ -1091,57 +1043,54 @@
    "moves_truth": 5184,
    "moves_got": 5184,
    "confusion": {
-    "INFILL-SOLID -> WALL-OUTER": 1110,
-    "WALL-INNER -> WALL-INNER": 618,
-    "INFILL-SPARSE -> INFILL-SPARSE": 598,
-    "BRIM -> WALL-INNER": 532,
-    "INFILL-SOLID -> WALL-INNER": 493,
-    "SURFACE-TOP -> WALL-OUTER": 341,
-    "INFILL-SOLID -> OVERHANG-PERIM": 316,
-    "WALL-OUTER -> WALL-OUTER": 310,
-    "BRIDGE -> WALL-OUTER": 189,
-    "WALL-OUTER -> WALL-INNER": 175,
-    "INFILL-SPARSE -> WALL-OUTER": 123,
-    "INFILL-SPARSE -> WALL-INNER": 110,
-    "WALL-INNER -> WALL-OUTER": 74,
+    "INFILL-SOLID -> CUSTOM": 1654,
+    "WALL-INNER -> WALL-INNER": 613,
+    "INFILL-SPARSE -> CUSTOM": 538,
+    "BRIM -> WALL-INNER": 533,
+    "SURFACE-TOP -> CUSTOM": 340,
+    "WALL-OUTER -> WALL-OUTER": 336,
+    "INFILL-SOLID -> WALL-INNER": 264,
+    "INFILL-SPARSE -> INFILL-SPARSE": 233,
+    "BRIDGE -> CUSTOM": 188,
+    "WALL-OUTER -> WALL-INNER": 138,
+    "WALL-INNER -> WALL-OUTER": 70,
+    "INFILL-SPARSE -> WALL-INNER": 60,
     "BRIM -> WALL-OUTER": 46,
-    "WALL-OUTER -> OVERHANG-PERIM": 36,
-    "SUPPORT -> WALL-INNER": 34,
-    "SUPPORT -> WALL-OUTER": 15,
-    "WALL-INNER -> INFILL-SPARSE": 15,
-    "SURFACE-TOP -> INFILL-SPARSE": 14,
-    "WALL-OUTER -> INFILL-SPARSE": 8,
-    "BRIDGE -> INFILL-SPARSE": 8,
-    "WALL-OUTER -> INFILL-SOLID": 6,
-    "INFILL-SOLID -> INFILL-SPARSE": 5,
-    "CUSTOM -> None": 2,
+    "WALL-OUTER -> OVERHANG-PERIM": 38,
+    "SUPPORT -> WALL-INNER": 32,
+    "WALL-INNER -> CUSTOM": 25,
+    "WALL-OUTER -> CUSTOM": 16,
+    "SUPPORT -> WALL-OUTER": 16,
+    "SURFACE-TOP -> INFILL-SPARSE": 15,
+    "BRIDGE -> INFILL-SPARSE": 9,
+    "WALL-OUTER -> INFILL-SOLID": 7,
+    "INFILL-SOLID -> INFILL-SPARSE": 6,
+    "CUSTOM -> CUSTOM": 2,
+    "SUPPORT -> CUSTOM": 2,
     "OVERHANG-PERIM -> WALL-INNER": 2,
-    "BRIM -> None": 1,
-    "SUPPORT -> INFILL-SPARSE": 1,
-    "SUPPORT -> INFILL-SOLID": 1,
-    "WALL-INNER -> INFILL-SOLID": 1
+    "SUPPORT -> INFILL-SOLID": 1
    },
    "per_feature": {
     "WALL-OUTER": {
-     "tp": 310,
-     "fn": 225,
-     "fp": 1898,
-     "precision": 0.14,
-     "recall": 0.579
+     "tp": 336,
+     "fn": 199,
+     "fp": 132,
+     "precision": 0.718,
+     "recall": 0.628
     },
     "WALL-INNER": {
-     "tp": 618,
-     "fn": 90,
-     "fp": 1346,
-     "precision": 0.315,
-     "recall": 0.873
+     "tp": 613,
+     "fn": 95,
+     "fp": 1029,
+     "precision": 0.373,
+     "recall": 0.866
     },
     "INFILL-SPARSE": {
-     "tp": 598,
-     "fn": 233,
-     "fp": 51,
-     "precision": 0.921,
-     "recall": 0.72
+     "tp": 233,
+     "fn": 598,
+     "fp": 30,
+     "precision": 0.886,
+     "recall": 0.28
     },
     "INFILL-SOLID": {
      "tp": 0,
@@ -1167,25 +1116,25 @@
    },
    "per_feature_without_support_truth": {
     "WALL-OUTER": {
-     "tp": 310,
-     "fn": 225,
-     "fp": 1883,
-     "precision": 0.141,
-     "recall": 0.579
+     "tp": 336,
+     "fn": 199,
+     "fp": 116,
+     "precision": 0.743,
+     "recall": 0.628
     },
     "WALL-INNER": {
-     "tp": 618,
-     "fn": 90,
-     "fp": 1312,
-     "precision": 0.32,
-     "recall": 0.873
+     "tp": 613,
+     "fn": 95,
+     "fp": 997,
+     "precision": 0.381,
+     "recall": 0.866
     },
     "INFILL-SPARSE": {
-     "tp": 598,
-     "fn": 233,
-     "fp": 50,
-     "precision": 0.923,
-     "recall": 0.72
+     "tp": 233,
+     "fn": 598,
+     "fp": 30,
+     "precision": 0.886,
+     "recall": 0.28
     },
     "INFILL-SOLID": {
      "tp": 0,
@@ -1209,7 +1158,7 @@
      "recall": 0.0
     }
    },
-   "feature_moves_exact": 1526,
+   "feature_moves_exact": 1182,
    "feature_moves_truth": 4353
   },
   {
@@ -1221,53 +1170,48 @@
    "moves_truth": 9875,
    "moves_got": 9875,
    "confusion": {
-    "SUPPORT -> WALL-INNER": 2721,
-    "INFILL-SPARSE -> INFILL-SPARSE": 2379,
-    "INFILL-SOLID -> INFILL-SPARSE": 1552,
-    "INFILL-SOLID -> WALL-OUTER": 1378,
-    "SUPPORT -> INFILL-SPARSE": 796,
-    "WALL-INNER -> WALL-INNER": 391,
-    "BRIDGE -> WALL-INNER": 217,
-    "WALL-OUTER -> WALL-OUTER": 136,
-    "SKIRT -> WALL-OUTER": 80,
-    "WALL-OUTER -> WALL-INNER": 58,
-    "WALL-OUTER -> OVERHANG-PERIM": 47,
-    "WALL-INNER -> INFILL-SPARSE": 25,
-    "WALL-INNER -> WALL-OUTER": 21,
-    "INFILL-SPARSE -> WALL-OUTER": 19,
-    "OVERHANG-PERIM -> WALL-INNER": 12,
-    "WALL-INNER -> OVERHANG-PERIM": 11,
-    "GAPS -> WALL-OUTER": 10,
-    "GAPS -> OVERHANG-PERIM": 7,
-    "SUPPORT -> WALL-OUTER": 6,
-    "SUPPORT -> OVERHANG-PERIM": 3,
-    "INFILL-SOLID -> WALL-INNER": 2,
-    "CUSTOM -> None": 1,
-    "SKIRT -> None": 1,
-    "WALL-OUTER -> INFILL-SPARSE": 1,
-    "OVERHANG-PERIM -> WALL-OUTER": 1
+    "INFILL-SPARSE -> INFILL-SPARSE": 2398,
+    "INFILL-SOLID -> INFILL-SPARSE": 1555,
+    "SUPPORT -> WALL-INNER": 1415,
+    "INFILL-SOLID -> CUSTOM": 1377,
+    "SUPPORT -> CUSTOM": 1362,
+    "SUPPORT -> INFILL-SPARSE": 749,
+    "WALL-INNER -> WALL-INNER": 426,
+    "BRIDGE -> CUSTOM": 217,
+    "WALL-OUTER -> WALL-OUTER": 172,
+    "SKIRT -> WALL-OUTER": 81,
+    "WALL-OUTER -> OVERHANG-PERIM": 56,
+    "GAPS -> CUSTOM": 17,
+    "WALL-INNER -> WALL-OUTER": 12,
+    "OVERHANG-PERIM -> WALL-INNER": 9,
+    "WALL-OUTER -> WALL-INNER": 8,
+    "WALL-INNER -> CUSTOM": 6,
+    "WALL-OUTER -> CUSTOM": 6,
+    "WALL-INNER -> OVERHANG-PERIM": 4,
+    "OVERHANG-PERIM -> CUSTOM": 4,
+    "CUSTOM -> CUSTOM": 1
    },
    "per_feature": {
     "WALL-OUTER": {
-     "tp": 136,
-     "fn": 106,
-     "fp": 1515,
-     "precision": 0.082,
-     "recall": 0.562
+     "tp": 172,
+     "fn": 70,
+     "fp": 93,
+     "precision": 0.649,
+     "recall": 0.711
     },
     "WALL-INNER": {
-     "tp": 391,
-     "fn": 57,
-     "fp": 3010,
-     "precision": 0.115,
-     "recall": 0.873
+     "tp": 426,
+     "fn": 22,
+     "fp": 1432,
+     "precision": 0.229,
+     "recall": 0.951
     },
     "INFILL-SPARSE": {
-     "tp": 2379,
-     "fn": 19,
-     "fp": 2374,
-     "precision": 0.501,
-     "recall": 0.992
+     "tp": 2398,
+     "fn": 0,
+     "fp": 2304,
+     "precision": 0.51,
+     "recall": 1.0
     },
     "INFILL-SOLID": {
      "tp": 0,
@@ -1293,25 +1237,25 @@
    },
    "per_feature_without_support_truth": {
     "WALL-OUTER": {
-     "tp": 136,
-     "fn": 106,
-     "fp": 1509,
-     "precision": 0.083,
-     "recall": 0.562
+     "tp": 172,
+     "fn": 70,
+     "fp": 93,
+     "precision": 0.649,
+     "recall": 0.711
     },
     "WALL-INNER": {
-     "tp": 391,
-     "fn": 57,
-     "fp": 289,
-     "precision": 0.575,
-     "recall": 0.873
+     "tp": 426,
+     "fn": 22,
+     "fp": 17,
+     "precision": 0.962,
+     "recall": 0.951
     },
     "INFILL-SPARSE": {
-     "tp": 2379,
-     "fn": 19,
-     "fp": 1578,
-     "precision": 0.601,
-     "recall": 0.992
+     "tp": 2398,
+     "fn": 0,
+     "fp": 1555,
+     "precision": 0.607,
+     "recall": 1.0
     },
     "INFILL-SOLID": {
      "tp": 0,
@@ -1335,7 +1279,7 @@
      "recall": null
     }
    },
-   "feature_moves_exact": 2906,
+   "feature_moves_exact": 2996,
    "feature_moves_truth": 6020
   },
   {
@@ -1347,64 +1291,63 @@
    "moves_truth": 7933,
    "moves_got": 7933,
    "confusion": {
-    "INFILL-SOLID -> WALL-INNER": 1873,
-    "WALL-INNER -> WALL-INNER": 1304,
-    "WALL-OUTER -> WALL-OUTER": 1276,
+    "INFILL-SOLID -> WALL-INNER": 1441,
+    "WALL-INNER -> WALL-INNER": 1296,
+    "WALL-OUTER -> WALL-OUTER": 1289,
     "BRIM -> WALL-INNER": 763,
-    "SUPPORT -> WALL-INNER": 382,
-    "INFILL-SOLID -> INFILL-SPARSE": 342,
-    "INFILL-SPARSE -> WALL-INNER": 311,
-    "INFILL-SPARSE -> INFILL-SPARSE": 285,
-    "WALL-INNER -> WALL-OUTER": 267,
-    "WALL-OUTER -> WALL-INNER": 204,
-    "SURFACE-TOP -> WALL-OUTER": 189,
-    "BRIDGE -> WALL-OUTER": 159,
-    "INFILL-SOLID -> INFILL-SOLID": 141,
-    "BRIM -> WALL-OUTER": 99,
-    "WALL-OUTER -> INFILL-SPARSE": 69,
-    "WALL-INNER -> INFILL-SPARSE": 67,
-    "SUPPORT -> INFILL-SPARSE": 57,
-    "INFILL-SPARSE -> WALL-OUTER": 42,
-    "SUPPORT -> WALL-OUTER": 39,
-    "OVERHANG-PERIM -> INFILL-SPARSE": 20,
-    "OVERHANG-PERIM -> WALL-INNER": 18,
-    "INFILL-SOLID -> WALL-OUTER": 7,
-    "SURFACE-TOP -> INFILL-SPARSE": 7,
-    "BRIDGE -> INFILL-SPARSE": 6,
-    "CUSTOM -> None": 2,
-    "BRIM -> None": 1,
-    "BRIM -> INFILL-SPARSE": 1,
-    "BRIDGE -> WALL-INNER": 1,
-    "WALL-INNER -> INFILL-SOLID": 1
+    "INFILL-SOLID -> CUSTOM": 552,
+    "SUPPORT -> WALL-INNER": 318,
+    "INFILL-SPARSE -> WALL-INNER": 309,
+    "INFILL-SOLID -> INFILL-SPARSE": 294,
+    "WALL-INNER -> WALL-OUTER": 270,
+    "INFILL-SPARSE -> INFILL-SPARSE": 229,
+    "WALL-OUTER -> WALL-INNER": 191,
+    "SURFACE-TOP -> CUSTOM": 188,
+    "BRIDGE -> CUSTOM": 159,
+    "BRIM -> WALL-OUTER": 101,
+    "INFILL-SPARSE -> CUSTOM": 100,
+    "SUPPORT -> CUSTOM": 91,
+    "INFILL-SOLID -> INFILL-SOLID": 76,
+    "WALL-INNER -> INFILL-SPARSE": 65,
+    "WALL-OUTER -> INFILL-SPARSE": 58,
+    "SUPPORT -> INFILL-SPARSE": 48,
+    "SUPPORT -> WALL-OUTER": 21,
+    "OVERHANG-PERIM -> WALL-INNER": 19,
+    "OVERHANG-PERIM -> CUSTOM": 19,
+    "WALL-OUTER -> CUSTOM": 11,
+    "WALL-INNER -> CUSTOM": 8,
+    "SURFACE-TOP -> INFILL-SPARSE": 8,
+    "BRIDGE -> INFILL-SPARSE": 7,
+    "CUSTOM -> CUSTOM": 2
    },
    "per_feature": {
     "WALL-OUTER": {
-     "tp": 1276,
-     "fn": 273,
-     "fp": 802,
-     "precision": 0.614,
-     "recall": 0.824
+     "tp": 1289,
+     "fn": 260,
+     "fp": 392,
+     "precision": 0.767,
+     "recall": 0.832
     },
     "WALL-INNER": {
-     "tp": 1304,
-     "fn": 335,
-     "fp": 3552,
-     "precision": 0.269,
-     "recall": 0.796
+     "tp": 1296,
+     "fn": 343,
+     "fp": 3041,
+     "precision": 0.299,
+     "recall": 0.791
     },
     "INFILL-SPARSE": {
-     "tp": 285,
-     "fn": 353,
-     "fp": 569,
-     "precision": 0.334,
-     "recall": 0.447
+     "tp": 229,
+     "fn": 409,
+     "fp": 480,
+     "precision": 0.323,
+     "recall": 0.359
     },
     "INFILL-SOLID": {
-     "tp": 141,
-     "fn": 2222,
-     "fp": 1,
-     "precision": 0.993,
-     "recall": 0.06
+     "tp": 76,
+     "fn": 2287,
+     "fp": 0,
+     "precision": 1.0,
+     "recall": 0.032
     },
     "SURFACE-BOTTOM": {
      "tp": 0,
@@ -1423,32 +1366,32 @@
    },
    "per_feature_without_support_truth": {
     "WALL-OUTER": {
-     "tp": 1276,
-     "fn": 273,
-     "fp": 763,
-     "precision": 0.626,
-     "recall": 0.824
+     "tp": 1289,
+     "fn": 260,
+     "fp": 371,
+     "precision": 0.777,
+     "recall": 0.832
     },
     "WALL-INNER": {
-     "tp": 1304,
-     "fn": 335,
-     "fp": 3170,
-     "precision": 0.291,
-     "recall": 0.796
+     "tp": 1296,
+     "fn": 343,
+     "fp": 2723,
+     "precision": 0.322,
+     "recall": 0.791
     },
     "INFILL-SPARSE": {
-     "tp": 285,
-     "fn": 353,
-     "fp": 512,
-     "precision": 0.358,
-     "recall": 0.447
+     "tp": 229,
+     "fn": 409,
+     "fp": 432,
+     "precision": 0.346,
+     "recall": 0.359
     },
     "INFILL-SOLID": {
-     "tp": 141,
-     "fn": 2222,
-     "fp": 1,
-     "precision": 0.993,
-     "recall": 0.06
+     "tp": 76,
+     "fn": 2287,
+     "fp": 0,
+     "precision": 1.0,
+     "recall": 0.032
     },
     "SURFACE-BOTTOM": {
      "tp": 0,
@@ -1465,7 +1408,7 @@
      "recall": 0.0
     }
    },
-   "feature_moves_exact": 3006,
+   "feature_moves_exact": 2890,
    "feature_moves_truth": 6385
   },
   {

@@ -54,8 +54,10 @@ class MeasuredPins(unittest.TestCase):
         self.assertEqual(self.rec['moves_truth'], self.rec['moves_got'])
 
     def test_man_v3_wall_outer_precision_pin(self):
+        # history: 0.258 (silent inheritance) -> 0.257 (unclassified now CUSTOM)
+        # -> 0.259 (derived APPLY_TYPE placed before its first extruding line)
         self.assertAlmostEqual(self.rec['per_feature']['WALL-OUTER']['precision'],
-                               0.258, places=3)
+                               0.259, places=3)
 
     def test_man_v3_support_is_mislabelled_as_walls(self):
         conf = self.rec['confusion']

@@ -10,13 +10,13 @@ oder Sicherheit. Nur was der Slicer taggt, ist Wahrheit.
 
 - Schichten 106, Typ-Tags 383, Tags pro Schicht 3.61
 - Extrusionszüge 5907 (Wahrheit = Ausgabe, Sequenz identisch)
-- Derivierte Feature-Züge richtig: 704 von 5431
+- Derivierte Feature-Züge richtig: 713 von 5431
 
 | Feature | Recall | Precision | tp | fn | fp |
 |---|---|---|---|---|---|
-| WALL-OUTER | 0.281 | 0.107 | 254 | 650 | 2127 |
-| WALL-INNER | 0.407 | 0.11 | 294 | 429 | 2368 |
-| INFILL-SPARSE | 0.093 | 0.487 | 156 | 1513 | 164 |
+| WALL-OUTER | 0.288 | 0.421 | 260 | 644 | 357 |
+| WALL-INNER | 0.405 | 0.172 | 293 | 430 | 1411 |
+| INFILL-SPARSE | 0.096 | 1.0 | 160 | 1509 | 0 |
 | INFILL-SOLID | 0.0 | None | 0 | 1980 | 0 |
 | SURFACE-BOTTOM | None | None | 0 | 0 | 0 |
 | SURFACE-TOP | 0.0 | None | 0 | 155 | 0 |
@@ -25,80 +25,80 @@ Diagnose ohne SUPPORT-Wahrheitszüge (nur zur Einordnung, keine Abstimmung):
 
 | Feature | Recall | Precision |
 |---|---|---|
-| WALL-OUTER | 0.281 | 0.108 |
-| WALL-INNER | 0.407 | 0.117 |
-| INFILL-SPARSE | 0.093 | 0.487 |
+| WALL-OUTER | 0.288 | 0.421 |
+| WALL-INNER | 0.405 | 0.172 |
+| INFILL-SPARSE | 0.096 | 1.0 |
 | INFILL-SOLID | 0.0 | None |
 | SURFACE-BOTTOM | None | None |
 | SURFACE-TOP | 0.0 | None |
 
 Häufigste Verwechslungen (Wahrheit -> Ableitung):
 
-- `INFILL-SPARSE -> WALL-INNER`: 908
-- `INFILL-SOLID -> WALL-OUTER`: 871
-- `INFILL-SOLID -> WALL-INNER`: 758
-- `INFILL-SPARSE -> WALL-OUTER`: 592
-- `WALL-OUTER -> WALL-INNER`: 499
-- `WALL-INNER -> WALL-INNER`: 294
-- `WALL-INNER -> WALL-OUTER`: 284
-- `WALL-OUTER -> WALL-OUTER`: 254
-- `INFILL-SOLID -> OVERHANG-PERIM`: 191
-- `INFILL-SOLID -> INFILL-SPARSE`: 160
-- `INFILL-SPARSE -> INFILL-SPARSE`: 156
-- `SURFACE-TOP -> WALL-OUTER`: 155
+- `INFILL-SOLID -> CUSTOM`: 1980
+- `INFILL-SPARSE -> WALL-INNER`: 931
+- `INFILL-SPARSE -> CUSTOM`: 578
+- `WALL-OUTER -> WALL-INNER`: 480
+- `WALL-INNER -> WALL-INNER`: 293
+- `WALL-INNER -> WALL-OUTER`: 290
+- `WALL-OUTER -> WALL-OUTER`: 260
+- `BRIDGE -> CUSTOM`: 187
+- `SUPPORT -> CUSTOM`: 186
+- `WALL-OUTER -> OVERHANG-PERIM`: 164
+- `INFILL-SPARSE -> INFILL-SPARSE`: 160
+- `SURFACE-TOP -> CUSTOM`: 155
 
 ## AddiPii_CAD__STAND_gcode_plate_walls_0.6n_0.4mm_PLA_MK3S_15m.gcode
 
 - Schichten 44, Typ-Tags 186, Tags pro Schicht 4.23
 - Extrusionszüge 5085 (Wahrheit = Ausgabe, Sequenz identisch)
-- Derivierte Feature-Züge richtig: 2179 von 3573
+- Derivierte Feature-Züge richtig: 2249 von 3573
 
 | Feature | Recall | Precision | tp | fn | fp |
 |---|---|---|---|---|---|
-| WALL-OUTER | 0.634 | 0.84 | 849 | 490 | 162 |
-| WALL-INNER | 0.954 | 0.505 | 1015 | 49 | 993 |
-| INFILL-SPARSE | 0.684 | 0.223 | 312 | 144 | 1087 |
-| INFILL-SOLID | 0.0 | 0.0 | 0 | 601 | 86 |
+| WALL-OUTER | 0.646 | 0.884 | 865 | 474 | 113 |
+| WALL-INNER | 0.985 | 0.614 | 1048 | 16 | 660 |
+| INFILL-SPARSE | 0.728 | 0.517 | 332 | 124 | 310 |
+| INFILL-SOLID | 0.0 | 0.0 | 0 | 601 | 85 |
 | SURFACE-BOTTOM | None | None | 0 | 0 | 0 |
-| SURFACE-TOP | 0.027 | 1.0 | 3 | 110 | 0 |
+| SURFACE-TOP | 0.035 | 1.0 | 4 | 109 | 0 |
 
 Diagnose ohne SUPPORT-Wahrheitszüge (nur zur Einordnung, keine Abstimmung):
 
 | Feature | Recall | Precision |
 |---|---|---|
-| WALL-OUTER | 0.634 | 0.883 |
-| WALL-INNER | 0.954 | 0.612 |
-| INFILL-SPARSE | 0.684 | 0.51 |
+| WALL-OUTER | 0.646 | 0.93 |
+| WALL-INNER | 0.985 | 0.652 |
+| INFILL-SPARSE | 0.728 | 0.82 |
 | INFILL-SOLID | 0.0 | 0.0 |
 | SURFACE-BOTTOM | None | None |
-| SURFACE-TOP | 0.027 | 1.0 |
+| SURFACE-TOP | 0.035 | 1.0 |
 
 Häufigste Verwechslungen (Wahrheit -> Ableitung):
 
-- `WALL-INNER -> WALL-INNER`: 1015
-- `WALL-OUTER -> WALL-OUTER`: 849
-- `SUPPORT -> INFILL-SPARSE`: 787
-- `SUPPORT -> WALL-INNER`: 349
-- `INFILL-SPARSE -> INFILL-SPARSE`: 312
-- `INFILL-SOLID -> WALL-INNER`: 306
-- `WALL-OUTER -> OVERHANG-PERIM`: 300
-- `INFILL-SOLID -> INFILL-SPARSE`: 266
-- `WALL-OUTER -> WALL-INNER`: 182
-- `BRIDGE -> OVERHANG-PERIM`: 117
-- `INFILL-SPARSE -> WALL-INNER`: 102
-- `SURFACE-TOP -> INFILL-SOLID`: 84
+- `WALL-INNER -> WALL-INNER`: 1048
+- `WALL-OUTER -> WALL-OUTER`: 865
+- `SUPPORT -> CUSTOM`: 802
+- `INFILL-SPARSE -> INFILL-SPARSE`: 332
+- `WALL-OUTER -> OVERHANG-PERIM`: 312
+- `INFILL-SOLID -> WALL-INNER`: 276
+- `INFILL-SOLID -> CUSTOM`: 252
+- `SUPPORT -> INFILL-SPARSE`: 237
+- `WALL-OUTER -> WALL-INNER`: 122
+- `BRIDGE -> CUSTOM`: 117
+- `INFILL-SPARSE -> WALL-INNER`: 108
+- `SUPPORT -> WALL-INNER`: 100
 
 ## Ben-F111_Ben-F18-Sim-Pit__x-PRINTED_.55_SQ_Indicator_Actuator-0.5mm_0.25n_0.15mm_PETG_MK3S_17m.gcode
 
 - Schichten 65, Typ-Tags 262, Tags pro Schicht 4.03
 - Extrusionszüge 4282 (Wahrheit = Ausgabe, Sequenz identisch)
-- Derivierte Feature-Züge richtig: 1113 von 2910
+- Derivierte Feature-Züge richtig: 1118 von 2910
 
 | Feature | Recall | Precision | tp | fn | fp |
 |---|---|---|---|---|---|
-| WALL-OUTER | 0.188 | 0.22 | 164 | 707 | 581 |
-| WALL-INNER | 0.777 | 0.503 | 948 | 272 | 938 |
-| INFILL-SPARSE | 0.25 | 0.001 | 1 | 3 | 1157 |
+| WALL-OUTER | 0.188 | 0.278 | 164 | 707 | 425 |
+| WALL-INNER | 0.782 | 0.515 | 954 | 266 | 899 |
+| INFILL-SPARSE | 0.0 | 0.0 | 0 | 4 | 923 |
 | INFILL-SOLID | 0.0 | None | 0 | 704 | 0 |
 | SURFACE-BOTTOM | None | None | 0 | 0 | 0 |
 | SURFACE-TOP | 0.0 | None | 0 | 111 | 0 |
@@ -107,39 +107,39 @@ Diagnose ohne SUPPORT-Wahrheitszüge (nur zur Einordnung, keine Abstimmung):
 
 | Feature | Recall | Precision |
 |---|---|---|
-| WALL-OUTER | 0.188 | 0.241 |
-| WALL-INNER | 0.777 | 0.605 |
-| INFILL-SPARSE | 0.25 | 0.001 |
+| WALL-OUTER | 0.188 | 0.286 |
+| WALL-INNER | 0.782 | 0.623 |
+| INFILL-SPARSE | 0.0 | 0.0 |
 | INFILL-SOLID | 0.0 | None |
 | SURFACE-BOTTOM | None | None |
 | SURFACE-TOP | 0.0 | None |
 
 Häufigste Verwechslungen (Wahrheit -> Ableitung):
 
-- `WALL-INNER -> WALL-INNER`: 948
-- `INFILL-SOLID -> INFILL-SPARSE`: 589
-- `WALL-OUTER -> WALL-INNER`: 506
-- `SUPPORT -> INFILL-SPARSE`: 417
-- `SUPPORT -> WALL-INNER`: 319
-- `WALL-OUTER -> OVERHANG-PERIM`: 188
-- `SKIRT -> OVERHANG-PERIM`: 172
-- `GAPS -> WALL-OUTER`: 169
+- `WALL-INNER -> WALL-INNER`: 954
+- `WALL-OUTER -> WALL-INNER`: 488
+- `SUPPORT -> INFILL-SPARSE`: 416
+- `INFILL-SOLID -> INFILL-SPARSE`: 404
+- `SUPPORT -> WALL-INNER`: 322
+- `INFILL-SOLID -> CUSTOM`: 211
+- `WALL-OUTER -> OVERHANG-PERIM`: 206
+- `SKIRT -> OVERHANG-PERIM`: 174
+- `GAPS -> WALL-OUTER`: 168
 - `WALL-OUTER -> WALL-OUTER`: 164
-- `WALL-INNER -> WALL-OUTER`: 151
+- `WALL-INNER -> WALL-OUTER`: 154
 - `WALL-INNER -> OVERHANG-PERIM`: 92
-- `SKIRT -> WALL-OUTER`: 86
 
 ## DorvanFavre_dorvan__Babydoll_Produits_Babybot-01_Mechanical-01_Design_hexapod_FreeCAD_FreeCAD_ScrewTest.gcode
 
 - Schichten 33, Typ-Tags 193, Tags pro Schicht 5.85
 - Extrusionszüge 3970 (Wahrheit = Ausgabe, Sequenz identisch)
-- Derivierte Feature-Züge richtig: 1698 von 3198
+- Derivierte Feature-Züge richtig: 1546 von 3198
 
 | Feature | Recall | Precision | tp | fn | fp |
 |---|---|---|---|---|---|
-| WALL-OUTER | 0.479 | 0.434 | 254 | 276 | 331 |
-| WALL-INNER | 0.976 | 0.458 | 1348 | 33 | 1596 |
-| INFILL-SPARSE | 0.374 | 0.24 | 96 | 161 | 304 |
+| WALL-OUTER | 0.494 | 0.704 | 262 | 268 | 110 |
+| WALL-INNER | 0.856 | 0.47 | 1182 | 199 | 1331 |
+| INFILL-SPARSE | 0.397 | 0.797 | 102 | 155 | 26 |
 | INFILL-SOLID | 0.0 | None | 0 | 846 | 0 |
 | SURFACE-BOTTOM | None | None | 0 | 0 | 0 |
 | SURFACE-TOP | 0.0 | None | 0 | 184 | 0 |
@@ -148,39 +148,39 @@ Diagnose ohne SUPPORT-Wahrheitszüge (nur zur Einordnung, keine Abstimmung):
 
 | Feature | Recall | Precision |
 |---|---|---|
-| WALL-OUTER | 0.479 | 0.544 |
-| WALL-INNER | 0.976 | 0.534 |
-| INFILL-SPARSE | 0.374 | 0.243 |
+| WALL-OUTER | 0.494 | 0.913 |
+| WALL-INNER | 0.856 | 0.567 |
+| INFILL-SPARSE | 0.397 | 0.797 |
 | INFILL-SOLID | 0.0 | None |
 | SURFACE-BOTTOM | None | None |
 | SURFACE-TOP | 0.0 | None |
 
 Häufigste Verwechslungen (Wahrheit -> Ableitung):
 
-- `WALL-INNER -> WALL-INNER`: 1348
-- `INFILL-SOLID -> WALL-INNER`: 638
-- `SUPPORT -> WALL-INNER`: 422
-- `WALL-OUTER -> WALL-INNER`: 276
-- `WALL-OUTER -> WALL-OUTER`: 254
-- `INFILL-SPARSE -> WALL-INNER`: 153
-- `INFILL-SOLID -> INFILL-SPARSE`: 139
-- `SUPPORT -> WALL-OUTER`: 118
-- `INFILL-SPARSE -> INFILL-SPARSE`: 96
-- `BRIDGE -> INFILL-SPARSE`: 93
-- `INFILL-SOLID -> WALL-OUTER`: 69
-- `SURFACE-TOP -> WALL-OUTER`: 69
+- `WALL-INNER -> WALL-INNER`: 1182
+- `INFILL-SOLID -> WALL-INNER`: 491
+- `SUPPORT -> WALL-INNER`: 428
+- `INFILL-SOLID -> CUSTOM`: 329
+- `WALL-OUTER -> WALL-OUTER`: 262
+- `WALL-OUTER -> WALL-INNER`: 256
+- `SURFACE-TOP -> CUSTOM`: 184
+- `WALL-INNER -> CUSTOM`: 175
+- `BRIDGE -> CUSTOM`: 174
+- `INFILL-SPARSE -> WALL-INNER`: 152
+- `INFILL-SPARSE -> INFILL-SPARSE`: 102
+- `SUPPORT -> WALL-OUTER`: 85
 
 ## EliasGajo_Machine_sauce_tomate__gcode_machinePince-pinceBarre_0.2mm_PLA_MK3S_14m.gcode
 
 - Schichten 40, Typ-Tags 167, Tags pro Schicht 4.17
 - Extrusionszüge 5299 (Wahrheit = Ausgabe, Sequenz identisch)
-- Derivierte Feature-Züge richtig: 754 von 4838
+- Derivierte Feature-Züge richtig: 804 von 4838
 
 | Feature | Recall | Precision | tp | fn | fp |
 |---|---|---|---|---|---|
-| WALL-OUTER | 0.766 | 0.042 | 151 | 46 | 3424 |
-| WALL-INNER | 0.719 | 0.171 | 138 | 54 | 668 |
-| INFILL-SPARSE | 0.122 | 0.508 | 465 | 3362 | 450 |
+| WALL-OUTER | 0.914 | 0.679 | 180 | 17 | 85 |
+| WALL-INNER | 0.807 | 0.399 | 155 | 37 | 233 |
+| INFILL-SPARSE | 0.123 | 0.525 | 469 | 3358 | 425 |
 | INFILL-SOLID | 0.0 | None | 0 | 489 | 0 |
 | SURFACE-BOTTOM | None | None | 0 | 0 | 0 |
 | SURFACE-TOP | 0.0 | None | 0 | 133 | 0 |
@@ -189,40 +189,40 @@ Diagnose ohne SUPPORT-Wahrheitszüge (nur zur Einordnung, keine Abstimmung):
 
 | Feature | Recall | Precision |
 |---|---|---|
-| WALL-OUTER | 0.766 | 0.042 |
-| WALL-INNER | 0.719 | 0.195 |
-| INFILL-SPARSE | 0.122 | 0.755 |
+| WALL-OUTER | 0.914 | 0.679 |
+| WALL-INNER | 0.807 | 0.459 |
+| INFILL-SPARSE | 0.123 | 0.765 |
 | INFILL-SOLID | 0.0 | None |
 | SURFACE-BOTTOM | None | None |
 | SURFACE-TOP | 0.0 | None |
 
 Häufigste Verwechslungen (Wahrheit -> Ableitung):
 
-- `INFILL-SPARSE -> WALL-OUTER`: 2990
-- `INFILL-SPARSE -> INFILL-SPARSE`: 465
-- `INFILL-SPARSE -> WALL-INNER`: 372
-- `INFILL-SOLID -> WALL-OUTER`: 330
-- `SUPPORT -> INFILL-SPARSE`: 299
-- `WALL-OUTER -> WALL-OUTER`: 151
-- `INFILL-SOLID -> WALL-INNER`: 145
-- `WALL-INNER -> WALL-INNER`: 138
-- `SURFACE-TOP -> INFILL-SPARSE`: 132
-- `SUPPORT -> WALL-INNER`: 97
-- `WALL-INNER -> WALL-OUTER`: 50
-- `BRIM -> WALL-OUTER`: 47
+- `INFILL-SPARSE -> CUSTOM`: 3358
+- `INFILL-SPARSE -> INFILL-SPARSE`: 469
+- `INFILL-SOLID -> CUSTOM`: 319
+- `SUPPORT -> INFILL-SPARSE`: 281
+- `WALL-OUTER -> WALL-OUTER`: 180
+- `INFILL-SOLID -> WALL-INNER`: 159
+- `WALL-INNER -> WALL-INNER`: 155
+- `SURFACE-TOP -> INFILL-SPARSE`: 133
+- `SUPPORT -> CUSTOM`: 71
+- `BRIM -> WALL-OUTER`: 50
+- `SUPPORT -> WALL-INNER`: 50
+- `WALL-INNER -> WALL-OUTER`: 35
 
 ## I2oman_Smart_Heating__Smart_Heating_3DModels_G-code_Anycubic_Kobra_2_0.4mm_nozzle_Smart_Heating_Wall_-0.2-17m.gcode
 
 - Schichten 15, Typ-Tags 189, Tags pro Schicht 12.6
 - Extrusionszüge 6685 (Wahrheit = Ausgabe, Sequenz identisch)
-- Derivierte Feature-Züge richtig: 617 von 2228
+- Derivierte Feature-Züge richtig: 638 von 2228
 
 | Feature | Recall | Precision | tp | fn | fp |
 |---|---|---|---|---|---|
-| WALL-OUTER | 0.713 | 0.494 | 219 | 88 | 224 |
-| WALL-INNER | 0.608 | 0.051 | 248 | 160 | 4638 |
-| INFILL-SPARSE | 0.974 | 0.114 | 150 | 4 | 1163 |
-| INFILL-SOLID | 0.0 | 0.0 | 0 | 894 | 19 |
+| WALL-OUTER | 0.733 | 0.574 | 225 | 82 | 167 |
+| WALL-INNER | 0.635 | 0.704 | 259 | 149 | 109 |
+| INFILL-SPARSE | 1.0 | 0.187 | 154 | 0 | 668 |
+| INFILL-SOLID | 0.0 | 0.0 | 0 | 894 | 11 |
 | SURFACE-BOTTOM | None | None | 0 | 0 | 0 |
 | SURFACE-TOP | 0.0 | None | 0 | 465 | 0 |
 
@@ -230,27 +230,27 @@ Diagnose ohne SUPPORT-Wahrheitszüge (nur zur Einordnung, keine Abstimmung):
 
 | Feature | Recall | Precision |
 |---|---|---|
-| WALL-OUTER | 0.713 | 0.532 |
-| WALL-INNER | 0.608 | 0.051 |
-| INFILL-SPARSE | 0.974 | 0.166 |
+| WALL-OUTER | 0.733 | 0.574 |
+| WALL-INNER | 0.635 | 0.78 |
+| INFILL-SPARSE | 1.0 | 0.352 |
 | INFILL-SOLID | 0.0 | 0.0 |
 | SURFACE-BOTTOM | None | None |
 | SURFACE-TOP | 0.0 | None |
 
 Häufigste Verwechslungen (Wahrheit -> Ableitung):
 
-- `IRONING -> WALL-INNER`: 3136
-- `INFILL-SOLID -> WALL-INNER`: 886
-- `SUPPORT -> INFILL-SPARSE`: 410
-- `IRONING -> INFILL-SPARSE`: 339
-- `WALL-INNER -> WALL-INNER`: 248
-- `SURFACE-TOP -> WALL-INNER`: 247
-- `BRIDGE -> WALL-INNER`: 238
-- `WALL-OUTER -> WALL-OUTER`: 219
-- `SURFACE-TOP -> INFILL-SPARSE`: 216
-- `INFILL-SPARSE -> INFILL-SPARSE`: 150
-- `BRIM -> WALL-OUTER`: 88
-- `WALL-INNER -> INFILL-SPARSE`: 77
+- `IRONING -> CUSTOM`: 3475
+- `INFILL-SOLID -> CUSTOM`: 868
+- `SUPPORT -> INFILL-SPARSE`: 385
+- `WALL-INNER -> WALL-INNER`: 259
+- `SURFACE-TOP -> CUSTOM`: 247
+- `BRIDGE -> CUSTOM`: 238
+- `WALL-OUTER -> WALL-OUTER`: 225
+- `SURFACE-TOP -> INFILL-SPARSE`: 218
+- `INFILL-SPARSE -> INFILL-SPARSE`: 154
+- `BRIM -> WALL-OUTER`: 90
+- `WALL-INNER -> WALL-OUTER`: 77
+- `WALL-OUTER -> CUSTOM`: 64
 
 ## JPChurchouse_Capstone__4__HelmetLights_SolidWorks_Shell-Lid-REV-P1.6_0.2mm_PLA_MINI_23m.gcode
 
@@ -261,11 +261,11 @@ Häufigste Verwechslungen (Wahrheit -> Ableitung):
 
 - Schichten 3, Typ-Tags 16, Tags pro Schicht 5.33
 - Extrusionszüge 22 (Wahrheit = Ausgabe, Sequenz identisch)
-- Derivierte Feature-Züge richtig: 5 von 13
+- Derivierte Feature-Züge richtig: 4 von 13
 
 | Feature | Recall | Precision | tp | fn | fp |
 |---|---|---|---|---|---|
-| WALL-OUTER | 0.833 | 0.25 | 5 | 1 | 15 |
+| WALL-OUTER | 0.667 | 0.211 | 4 | 2 | 15 |
 | WALL-INNER | 0.0 | None | 0 | 4 | 0 |
 | INFILL-SPARSE | 0.0 | None | 0 | 1 | 0 |
 | INFILL-SOLID | 0.0 | None | 0 | 1 | 0 |
@@ -276,7 +276,7 @@ Diagnose ohne SUPPORT-Wahrheitszüge (nur zur Einordnung, keine Abstimmung):
 
 | Feature | Recall | Precision |
 |---|---|---|
-| WALL-OUTER | 0.833 | 0.278 |
+| WALL-OUTER | 0.667 | 0.235 |
 | WALL-INNER | 0.0 | None |
 | INFILL-SPARSE | 0.0 | None |
 | INFILL-SOLID | 0.0 | None |
@@ -285,11 +285,11 @@ Diagnose ohne SUPPORT-Wahrheitszüge (nur zur Einordnung, keine Abstimmung):
 
 Häufigste Verwechslungen (Wahrheit -> Ableitung):
 
-- `WALL-OUTER -> WALL-OUTER`: 5
+- `WALL-OUTER -> WALL-OUTER`: 4
 - `WALL-INNER -> WALL-OUTER`: 4
 - `SUPPORT -> WALL-OUTER`: 2
-- `CUSTOM -> None`: 1
-- `WALL-OUTER -> None`: 1
+- `WALL-OUTER -> CUSTOM`: 2
+- `CUSTOM -> CUSTOM`: 1
 - `INFILL-SPARSE -> WALL-OUTER`: 1
 - `BRIM -> WALL-OUTER`: 1
 - `INFILL-SOLID -> WALL-OUTER`: 1
@@ -302,13 +302,13 @@ Häufigste Verwechslungen (Wahrheit -> Ableitung):
 
 - Schichten 90, Typ-Tags 616, Tags pro Schicht 6.84
 - Extrusionszüge 4091 (Wahrheit = Ausgabe, Sequenz identisch)
-- Derivierte Feature-Züge richtig: 1501 von 3092
+- Derivierte Feature-Züge richtig: 1698 von 3092
 
 | Feature | Recall | Precision | tp | fn | fp |
 |---|---|---|---|---|---|
-| WALL-OUTER | 0.648 | 0.61 | 885 | 480 | 567 |
-| WALL-INNER | 0.599 | 0.539 | 562 | 377 | 481 |
-| INFILL-SPARSE | 0.9 | 0.036 | 54 | 6 | 1435 |
+| WALL-OUTER | 0.711 | 0.776 | 971 | 394 | 280 |
+| WALL-INNER | 0.71 | 0.659 | 667 | 272 | 345 |
+| INFILL-SPARSE | 1.0 | 0.047 | 60 | 0 | 1227 |
 | INFILL-SOLID | 0.0 | None | 0 | 651 | 0 |
 | SURFACE-BOTTOM | None | None | 0 | 0 | 0 |
 | SURFACE-TOP | 0.0 | None | 0 | 77 | 0 |
@@ -317,39 +317,39 @@ Diagnose ohne SUPPORT-Wahrheitszüge (nur zur Einordnung, keine Abstimmung):
 
 | Feature | Recall | Precision |
 |---|---|---|
-| WALL-OUTER | 0.648 | 0.617 |
-| WALL-INNER | 0.599 | 0.539 |
-| INFILL-SPARSE | 0.9 | 0.06 |
+| WALL-OUTER | 0.711 | 0.776 |
+| WALL-INNER | 0.71 | 0.659 |
+| INFILL-SPARSE | 1.0 | 0.071 |
 | INFILL-SOLID | 0.0 | None |
 | SURFACE-BOTTOM | None | None |
 | SURFACE-TOP | 0.0 | None |
 
 Häufigste Verwechslungen (Wahrheit -> Ableitung):
 
-- `WALL-OUTER -> WALL-OUTER`: 885
-- `INFILL-SOLID -> INFILL-SPARSE`: 594
-- `SUPPORT -> INFILL-SPARSE`: 584
-- `WALL-INNER -> WALL-INNER`: 562
-- `WALL-OUTER -> WALL-INNER`: 415
-- `WALL-INNER -> WALL-OUTER`: 319
-- `SKIRT -> WALL-OUTER`: 110
-- `SURFACE-TOP -> INFILL-SPARSE`: 74
-- `GAPS -> WALL-OUTER`: 73
-- `WALL-INNER -> INFILL-SPARSE`: 56
-- `SKIRT -> OVERHANG-PERIM`: 55
-- `INFILL-SPARSE -> INFILL-SPARSE`: 54
+- `WALL-OUTER -> WALL-OUTER`: 971
+- `WALL-INNER -> WALL-INNER`: 667
+- `INFILL-SOLID -> INFILL-SPARSE`: 620
+- `SUPPORT -> INFILL-SPARSE`: 442
+- `WALL-OUTER -> WALL-INNER`: 310
+- `WALL-INNER -> WALL-OUTER`: 168
+- `SUPPORT -> CUSTOM`: 161
+- `GAPS -> CUSTOM`: 127
+- `SKIRT -> WALL-OUTER`: 112
+- `WALL-INNER -> CUSTOM`: 88
+- `SURFACE-TOP -> INFILL-SPARSE`: 77
+- `INFILL-SPARSE -> INFILL-SPARSE`: 60
 
 ## LeaGuyon_M1__Conception_circuit_ATCE_case_Couvercle_PCB-Body.gcode
 
 - Schichten 23, Typ-Tags 155, Tags pro Schicht 6.74
 - Extrusionszüge 5184 (Wahrheit = Ausgabe, Sequenz identisch)
-- Derivierte Feature-Züge richtig: 1526 von 4353
+- Derivierte Feature-Züge richtig: 1182 von 4353
 
 | Feature | Recall | Precision | tp | fn | fp |
 |---|---|---|---|---|---|
-| WALL-OUTER | 0.579 | 0.14 | 310 | 225 | 1898 |
-| WALL-INNER | 0.873 | 0.315 | 618 | 90 | 1346 |
-| INFILL-SPARSE | 0.72 | 0.921 | 598 | 233 | 51 |
+| WALL-OUTER | 0.628 | 0.718 | 336 | 199 | 132 |
+| WALL-INNER | 0.866 | 0.373 | 613 | 95 | 1029 |
+| INFILL-SPARSE | 0.28 | 0.886 | 233 | 598 | 30 |
 | INFILL-SOLID | 0.0 | 0.0 | 0 | 1924 | 8 |
 | SURFACE-BOTTOM | None | None | 0 | 0 | 0 |
 | SURFACE-TOP | 0.0 | None | 0 | 355 | 0 |
@@ -358,39 +358,39 @@ Diagnose ohne SUPPORT-Wahrheitszüge (nur zur Einordnung, keine Abstimmung):
 
 | Feature | Recall | Precision |
 |---|---|---|
-| WALL-OUTER | 0.579 | 0.141 |
-| WALL-INNER | 0.873 | 0.32 |
-| INFILL-SPARSE | 0.72 | 0.923 |
+| WALL-OUTER | 0.628 | 0.743 |
+| WALL-INNER | 0.866 | 0.381 |
+| INFILL-SPARSE | 0.28 | 0.886 |
 | INFILL-SOLID | 0.0 | 0.0 |
 | SURFACE-BOTTOM | None | None |
 | SURFACE-TOP | 0.0 | None |
 
 Häufigste Verwechslungen (Wahrheit -> Ableitung):
 
-- `INFILL-SOLID -> WALL-OUTER`: 1110
-- `WALL-INNER -> WALL-INNER`: 618
-- `INFILL-SPARSE -> INFILL-SPARSE`: 598
-- `BRIM -> WALL-INNER`: 532
-- `INFILL-SOLID -> WALL-INNER`: 493
-- `SURFACE-TOP -> WALL-OUTER`: 341
-- `INFILL-SOLID -> OVERHANG-PERIM`: 316
-- `WALL-OUTER -> WALL-OUTER`: 310
-- `BRIDGE -> WALL-OUTER`: 189
-- `WALL-OUTER -> WALL-INNER`: 175
-- `INFILL-SPARSE -> WALL-OUTER`: 123
-- `INFILL-SPARSE -> WALL-INNER`: 110
+- `INFILL-SOLID -> CUSTOM`: 1654
+- `WALL-INNER -> WALL-INNER`: 613
+- `INFILL-SPARSE -> CUSTOM`: 538
+- `BRIM -> WALL-INNER`: 533
+- `SURFACE-TOP -> CUSTOM`: 340
+- `WALL-OUTER -> WALL-OUTER`: 336
+- `INFILL-SOLID -> WALL-INNER`: 264
+- `INFILL-SPARSE -> INFILL-SPARSE`: 233
+- `BRIDGE -> CUSTOM`: 188
+- `WALL-OUTER -> WALL-INNER`: 138
+- `WALL-INNER -> WALL-OUTER`: 70
+- `INFILL-SPARSE -> WALL-INNER`: 60
 
 ## LucaTomei_FlyingBear-Gost-5__Projects_Copertura_plexiglass_Files_Struttura_gcode_ld_holder_50.gcode
 
 - Schichten 53, Typ-Tags 169, Tags pro Schicht 3.19
 - Extrusionszüge 9875 (Wahrheit = Ausgabe, Sequenz identisch)
-- Derivierte Feature-Züge richtig: 2906 von 6020
+- Derivierte Feature-Züge richtig: 2996 von 6020
 
 | Feature | Recall | Precision | tp | fn | fp |
 |---|---|---|---|---|---|
-| WALL-OUTER | 0.562 | 0.082 | 136 | 106 | 1515 |
-| WALL-INNER | 0.873 | 0.115 | 391 | 57 | 3010 |
-| INFILL-SPARSE | 0.992 | 0.501 | 2379 | 19 | 2374 |
+| WALL-OUTER | 0.711 | 0.649 | 172 | 70 | 93 |
+| WALL-INNER | 0.951 | 0.229 | 426 | 22 | 1432 |
+| INFILL-SPARSE | 1.0 | 0.51 | 2398 | 0 | 2304 |
 | INFILL-SOLID | 0.0 | None | 0 | 2932 | 0 |
 | SURFACE-BOTTOM | None | None | 0 | 0 | 0 |
 | SURFACE-TOP | None | None | 0 | 0 | 0 |
@@ -399,40 +399,40 @@ Diagnose ohne SUPPORT-Wahrheitszüge (nur zur Einordnung, keine Abstimmung):
 
 | Feature | Recall | Precision |
 |---|---|---|
-| WALL-OUTER | 0.562 | 0.083 |
-| WALL-INNER | 0.873 | 0.575 |
-| INFILL-SPARSE | 0.992 | 0.601 |
+| WALL-OUTER | 0.711 | 0.649 |
+| WALL-INNER | 0.951 | 0.962 |
+| INFILL-SPARSE | 1.0 | 0.607 |
 | INFILL-SOLID | 0.0 | None |
 | SURFACE-BOTTOM | None | None |
 | SURFACE-TOP | None | None |
 
 Häufigste Verwechslungen (Wahrheit -> Ableitung):
 
-- `SUPPORT -> WALL-INNER`: 2721
-- `INFILL-SPARSE -> INFILL-SPARSE`: 2379
-- `INFILL-SOLID -> INFILL-SPARSE`: 1552
-- `INFILL-SOLID -> WALL-OUTER`: 1378
-- `SUPPORT -> INFILL-SPARSE`: 796
-- `WALL-INNER -> WALL-INNER`: 391
-- `BRIDGE -> WALL-INNER`: 217
-- `WALL-OUTER -> WALL-OUTER`: 136
-- `SKIRT -> WALL-OUTER`: 80
-- `WALL-OUTER -> WALL-INNER`: 58
-- `WALL-OUTER -> OVERHANG-PERIM`: 47
-- `WALL-INNER -> INFILL-SPARSE`: 25
+- `INFILL-SPARSE -> INFILL-SPARSE`: 2398
+- `INFILL-SOLID -> INFILL-SPARSE`: 1555
+- `SUPPORT -> WALL-INNER`: 1415
+- `INFILL-SOLID -> CUSTOM`: 1377
+- `SUPPORT -> CUSTOM`: 1362
+- `SUPPORT -> INFILL-SPARSE`: 749
+- `WALL-INNER -> WALL-INNER`: 426
+- `BRIDGE -> CUSTOM`: 217
+- `WALL-OUTER -> WALL-OUTER`: 172
+- `SKIRT -> WALL-OUTER`: 81
+- `WALL-OUTER -> OVERHANG-PERIM`: 56
+- `GAPS -> CUSTOM`: 17
 
 ## MikeRatcliffe_3D-Printing__Pegboard_Hook_Hook_Small_PETG.gcode
 
 - Schichten 20, Typ-Tags 100, Tags pro Schicht 5.0
 - Extrusionszüge 7933 (Wahrheit = Ausgabe, Sequenz identisch)
-- Derivierte Feature-Züge richtig: 3006 von 6385
+- Derivierte Feature-Züge richtig: 2890 von 6385
 
 | Feature | Recall | Precision | tp | fn | fp |
 |---|---|---|---|---|---|
-| WALL-OUTER | 0.824 | 0.614 | 1276 | 273 | 802 |
-| WALL-INNER | 0.796 | 0.269 | 1304 | 335 | 3552 |
-| INFILL-SPARSE | 0.447 | 0.334 | 285 | 353 | 569 |
-| INFILL-SOLID | 0.06 | 0.993 | 141 | 2222 | 1 |
+| WALL-OUTER | 0.832 | 0.767 | 1289 | 260 | 392 |
+| WALL-INNER | 0.791 | 0.299 | 1296 | 343 | 3041 |
+| INFILL-SPARSE | 0.359 | 0.323 | 229 | 409 | 480 |
+| INFILL-SOLID | 0.032 | 1.0 | 76 | 2287 | 0 |
 | SURFACE-BOTTOM | None | None | 0 | 0 | 0 |
 | SURFACE-TOP | 0.0 | None | 0 | 196 | 0 |
 
@@ -440,27 +440,27 @@ Diagnose ohne SUPPORT-Wahrheitszüge (nur zur Einordnung, keine Abstimmung):
 
 | Feature | Recall | Precision |
 |---|---|---|
-| WALL-OUTER | 0.824 | 0.626 |
-| WALL-INNER | 0.796 | 0.291 |
-| INFILL-SPARSE | 0.447 | 0.358 |
-| INFILL-SOLID | 0.06 | 0.993 |
+| WALL-OUTER | 0.832 | 0.777 |
+| WALL-INNER | 0.791 | 0.322 |
+| INFILL-SPARSE | 0.359 | 0.346 |
+| INFILL-SOLID | 0.032 | 1.0 |
 | SURFACE-BOTTOM | None | None |
 | SURFACE-TOP | 0.0 | None |
 
 Häufigste Verwechslungen (Wahrheit -> Ableitung):
 
-- `INFILL-SOLID -> WALL-INNER`: 1873
-- `WALL-INNER -> WALL-INNER`: 1304
-- `WALL-OUTER -> WALL-OUTER`: 1276
+- `INFILL-SOLID -> WALL-INNER`: 1441
+- `WALL-INNER -> WALL-INNER`: 1296
+- `WALL-OUTER -> WALL-OUTER`: 1289
 - `BRIM -> WALL-INNER`: 763
-- `SUPPORT -> WALL-INNER`: 382
-- `INFILL-SOLID -> INFILL-SPARSE`: 342
-- `INFILL-SPARSE -> WALL-INNER`: 311
-- `INFILL-SPARSE -> INFILL-SPARSE`: 285
-- `WALL-INNER -> WALL-OUTER`: 267
-- `WALL-OUTER -> WALL-INNER`: 204
-- `SURFACE-TOP -> WALL-OUTER`: 189
-- `BRIDGE -> WALL-OUTER`: 159
+- `INFILL-SOLID -> CUSTOM`: 552
+- `SUPPORT -> WALL-INNER`: 318
+- `INFILL-SPARSE -> WALL-INNER`: 309
+- `INFILL-SOLID -> INFILL-SPARSE`: 294
+- `WALL-INNER -> WALL-OUTER`: 270
+- `INFILL-SPARSE -> INFILL-SPARSE`: 229
+- `WALL-OUTER -> WALL-INNER`: 191
+- `SURFACE-TOP -> CUSTOM`: 188
 
 ## PeicuBogdan_rotary-delta-simulator__examples_springycat_motion_test_first_layer_zplus40.gcode
 
@@ -494,9 +494,9 @@ Häufigste Verwechslungen (Wahrheit -> Ableitung):
 
 | Feature | Recall | Precision | tp | fn | fp |
 |---|---|---|---|---|---|
-| WALL-OUTER | 0.574 | 0.279 | 4503 | 3342 | 11646 |
-| WALL-INNER | 0.787 | 0.26 | 6866 | 1860 | 19590 |
-| INFILL-SPARSE | 0.437 | 0.339 | 4496 | 5799 | 8754 |
-| INFILL-SOLID | 0.011 | 0.553 | 141 | 13244 | 114 |
+| WALL-OUTER | 0.603 | 0.686 | 4728 | 3117 | 2169 |
+| WALL-INNER | 0.79 | 0.397 | 6893 | 1833 | 10490 |
+| INFILL-SPARSE | 0.402 | 0.393 | 4137 | 6158 | 6393 |
+| INFILL-SOLID | 0.006 | 0.422 | 76 | 13309 | 104 |
 | SURFACE-BOTTOM | None | None | 0 | 0 | 0 |
-| SURFACE-TOP | 0.002 | 1.0 | 3 | 1787 | 0 |
+| SURFACE-TOP | 0.002 | 1.0 | 4 | 1786 | 0 |

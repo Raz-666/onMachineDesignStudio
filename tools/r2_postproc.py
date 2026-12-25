@@ -28068,6 +28068,10 @@ def process(path, dry=False, verbose=False, retract_rewrite=False,
 
     type_at = {_aw(p): feat for p, feat in type_at.items()}   # -> apply world
     summary['types'] = len(type_at)
+    # A38-11 follow-up: a DERIVED range starts at its first extruding line.
+    # The marker must come BEFORE that line; the tagged path keeps its
+    # historical placement (after the ;TYPE: line) so tagged output is unchanged.
+    _apply_before = bool(summary.get('derived'))
 
     # R193 (.135) stage 5b: the SEQUENCE audit - impossibility rules S1-S4
     # over the feature stream (tagged ;TYPE:/;FEATURE: stream first, else
@@ -28235,10 +28239,12 @@ def process(path, dry=False, verbose=False, retract_rewrite=False,
                             or ls.startswith('APPLY_TYPE')):
                         continue
                 _pre(j)
+                if _apply_before and j in type_at:
+                    fo.write(f'\nAPPLY_TYPE TYPE={type_at[j]}')
                 fo.write('\n' + line)
                 if j in mark_set:
                     fo.write('\nLAYER_MARK')
-                if j in type_at:
+                if (not _apply_before) and j in type_at:
                     fo.write(f'\nAPPLY_TYPE TYPE={type_at[j]}')
                 j += 1
         # text.split('\n') appends a final '' cell when the file ends in '\n'
@@ -29313,6 +29319,21 @@ class _GeomScan:
                                     and _nb[0] < p['bbox'][2]
                                     and p['bbox'][1] < _nb[3]
                                     and _nb[1] < p['bbox'][3])]
+        # ---- A38-11 follow-up: nothing silently inherits a neighbour type ----
+        # Every extruding path of this layer must own an explicit range. A
+        # path the rules above left out (a short open arc the picture cannot
+        # read, a hatch line without a regular group, ...) previously got NO
+        # APPLY_TYPE and therefore printed and was labelled with the type of
+        # the path before it. Such a path is now CUSTOM: visible in the
+        # file, selectable in live tuning and the pre-print menu. It is NOT
+        # counted in cls_len, so COVER keeps saying how much was really read.
+        _owned = set((r[0], r[1]) for r in self.ranges[_r0:])
+        for (ij, speed, pts, plen) in polys:
+            if (ij[0], ij[1]) not in _owned:
+                self.ranges.append((ij[0], ij[1], 'CUSTOM'))
+                self.fstat.setdefault('CUSTOM', {})
+                self.fstat['CUSTOM'][round(speed, 1)] = \
+                    self.fstat['CUSTOM'].get(round(speed, 1), 0.0) + max(plen, 1e-4)
         self._prev_r0 = _r0
         # R193 (.135): the layer picture becomes 'the layer below' for the
         # next call - the air scan compares against it (kept only when
