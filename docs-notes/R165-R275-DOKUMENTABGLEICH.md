@@ -71,3 +71,33 @@ Lauf grün. Dies ist ausdrücklich **kein** vollständiger grüner R275-Check.
 Die vollständige GitHub-CI für den Ausgangscommit `89ad929e` lief separat
 erfolgreich (Run `51674861208`). Für den neuen PR-Stand mit dieser Korrektur
 ist ein eigener vollständiger CI-Lauf erforderlich.
+
+## Nachtrag 25.12.2026: R165-Fehlalarme nachweislich korrigiert
+
+Reproduktion vor der Änderung: `python3 tools/r165_doc_check.py` meldete **17**
+Befunde, Exit 1; R275 A4 scheiterte deshalb (14/15). Jeder Befund wurde gegen
+den Quellcode geprüft:
+
+| Klasse | Befunde | Beleg | Regel nach Korrektur |
+|---|---|---|---|
+| Wrapper-Weiterleitung | 7 Aufrufbeispiele (`FLOW_CAL MEASURE/TARGET/BASE`, `PA_SD_RESULT SEG`, `RETRACT_SD_RESULT BLOCK`, `TEMP_SD_RESULT BLOCK`, `IRON_SD_RESULT CARD`) | Die Wrapper prüfen die Schlüssel und geben `{rawparams}` an `_..._CONTEXT` weiter, das die `params` liest. | Parameter zählen als gelesen, wenn das Makro sie über `{rawparams}` an ein Makro weitergibt, das sie liest (transitiv, zyklussicher). |
+| Alias | `BASE_SET_VELOCITY_LIMIT` | `rename_existing: BASE_SET_VELOCITY_LIMIT` in `macros/10_live_tuning.cfg` | `rename_existing`-Namen sind bekannte Befehle. |
+| G-Code-Wort | `S0` | Parameterwert eines Heizbefehls, kein Makroname | Buchstabe plus Ziffern wird als G-Code-Wort gewertet. |
+| Modus-Wert | `ADAPTIVE`, `LINEAR`, `ADAPTIVE_CONTOUR`, `HATCH`, `SPRAY`, `COLLAGE`, `INDEX` | Als Literal im Quellcode (`'HATCH'`, `stamp_algorithm`-Vergleiche, `'INDEX'`-Parameter). | Ein Großbuchstabenwort gilt nur als Wert, wenn es als Literal im Quellcode steht. |
+| Status-Wort | `SAVED` | Wort in einer `RESPOND MSG` der Makros | Wort innerhalb einer Benutzermeldung gilt als Status. |
+
+Ergebnis: `python3 tools/r165_doc_check.py` meldet **0** Befunde, Exit 0.
+`python3 tools/r275_docs_mold_pdf_check.py` meldet **15/15**, Exit 0.
+
+**Negative Gegenproben** (`tools/test_r165_heuristics.py`, 13/13): erfundene Tokens
+bleiben Befunde; Wörter nur in Prosa ohne Literal bleiben Befunde; ein
+weitergereichter Schlüssel, den das Ziel nicht liest, bleibt Befund; ein Wrapper
+ohne Weiterleitung erbt keine Schlüssel; zyklische Weiterleitung terminiert;
+unbekannte Ziele werden ignoriert. Die Tests laufen in der CI-Liste
+(`.github/workflows/tests.yml`).
+
+**Grenzen:** Das ist ein statischer Dokumentabgleich. Er beweist weder, dass
+dynamische `enable`-Bedingungen, Includes oder das LCD auf dem Drucker funktionieren,
+noch dass die Befehle im laufenden Klipper ausgeführt werden. Die Heuristik ist
+absichtlich eng: neue unbelegte Werte und unbekannte Befehle werden weiterhin gemeldet.
+Keine Hardwareänderung.

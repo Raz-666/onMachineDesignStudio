@@ -84,6 +84,76 @@ def load_macro_sections():
     return secs
 
 
+def load_rename_aliases():
+    """command names bound by `rename_existing:` - a native Klipper command
+    renamed to an alias (e.g. BASE_SET_VELOCITY_LIMIT in macros/10_live_tuning.cfg)
+    is a real command, not a missing macro"""
+    out = set()
+    if os.path.isdir(MAC_DIR):
+        for fn in sorted(os.listdir(MAC_DIR)):
+            if fn.endswith('.cfg'):
+                for line in open(os.path.join(MAC_DIR, fn), encoding='utf-8'):
+                    m = re.match(r'\s*rename_existing:\s*([A-Z_][A-Z0-9_]*)\s*$', line)
+                    if m:
+                        out.add(m.group(1))
+    return out
+
+
+def load_value_evidence():
+    """(source_text, macro_text) used to check documented VALUE tokens.
+    Source = macros, menus and non-test tools; the R165/R275 checkers are
+    excluded so that they cannot vouch for themselves."""
+    src, mac = [], []
+    for d in (MAC_DIR, os.path.join(ROOT, 'menus')):
+        if os.path.isdir(d):
+            for fn in sorted(os.listdir(d)):
+                if fn.endswith('.cfg'):
+                    with open(os.path.join(d, fn), encoding='utf-8') as fh:
+                        t = fh.read()
+                    src.append(t)
+                    if d == MAC_DIR:
+                        mac.append(t)
+    tdir = os.path.join(ROOT, 'tools')
+    for fn in sorted(os.listdir(tdir)):
+        if (fn.endswith('.py') and not fn.startswith('test_')
+                and not fn.startswith('r165') and not fn.startswith('r275')):
+            with open(os.path.join(tdir, fn), encoding='utf-8') as fh:
+                src.append(fh.read())
+    return '\n'.join(src), '\n'.join(mac)
+
+
+def is_documented_value(tok, src_text, macro_text):
+    """A documented ALL-CAPS token is an accepted VALUE only with evidence:
+    a G-code parameter word (S0), a quoted literal in the sources
+    ('ADAPTIVE', 'HATCH', ...) or a word inside a user-facing RESPOND MSG
+    (SAVED). A token without such evidence stays a finding."""
+    if re.match(r'^[A-Z]\d+$', tok):          # G-code parameter word, e.g. S0
+        return True
+    if re.search(r"['\"]%s['\"]" % re.escape(tok), src_text):
+        return True
+    if re.search(r'RESPOND\s+(?:MSG|TEXT)\s*=\s*"[^"\n]*\b%s\b' % re.escape(tok),
+                 macro_text):
+        return True
+    return False
+
+
+def readable_params(name, macros, _seen=None):
+    """params keys a macro reads itself PLUS those of the macros it forwards
+    its raw parameters to (wrapper pattern `_X_CONTEXT {rawparams}`).
+    Transitive and cycle-safe; a forwarded key the callee never reads is
+    NOT counted."""
+    seen = set() if _seen is None else _seen
+    if name in seen or name not in macros:
+        return set()
+    seen.add(name)
+    body = macros[name]
+    keys = set(re.findall(r'\bparams\.([A-Z][A-Z0-9_]*)\b', body))
+    keys |= set(re.findall(r"\bparams\[['\"]([A-Z][A-Z0-9_]*)['\"]\]", body))
+    for callee in re.findall(r'\b([A-Z_][A-Z0-9_]*)\s+\{rawparams\}', body):
+        keys |= readable_params(callee, macros, seen)
+    return keys
+
+
 def load_user_facing_strings():
     out = []
     pat_resp = re.compile(r'(?:RESPOND|NOTIFY)\s+(?:MSG|TEXT)\s*=\s*"([^"]*)"')
@@ -235,6 +305,8 @@ def manual_lines():
 
 def main():
     macros = load_macro_sections()
+    ALIASES = load_rename_aliases()
+    SRC_TEXT, MAC_TEXT = load_value_evidence()
     strings = load_user_facing_strings()
     nodes, children = load_menu_tree()
     mpaths = menu_paths(nodes, children)
@@ -250,6 +322,8 @@ def main():
             seen.setdefault(tok, ln)
     for tok, ln in sorted(seen.items()):
         if re.match(r'^[GM]\d+$', tok) or tok in KLIPPER or tok in DOC_ONLY:
+            continue
+        if tok in ALIASES or is_documented_value(tok, SRC_TEXT, MAC_TEXT):
             continue
         if tok not in macros:
             findings.append(('macro token', ln,
@@ -267,9 +341,9 @@ def main():
             if name not in macros or name in KLIPPER:
                 continue
             keys = re.findall(r'([A-Z_][A-Z0-9_]*)=', argstr)
-            body = macros[name]
+            readable = readable_params(name, macros)
             for k in keys:
-                if ('params.' + k) not in body:
+                if k not in readable:
                     findings.append(('call example', ln,
                                      '`%s %s=...`: macro %s never reads '
                                      'params.%s' % (name, k, name, k)))

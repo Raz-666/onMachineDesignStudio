@@ -29,10 +29,14 @@ inklusive PDF sind aktualisiert. 99 betroffene Tests und Menü-Sync bestanden;
 R165 weiterhin 17 heuristisch erklärte Meldungen und Exit 1, R275 14/15 und
 Exit 1. Keine reale LCD-/Hardwareprüfung. Abschluss-CI nach Push prüfen.
 
-Nächste Aufgaben: R165-Heuristik nur nach reproduzierter Prüfung robust und mit
-negativen Regressionstests verbessern (insbesondere Wrapper-Weiterleitung und
-Token-Kontext); keine Warnungen pauschal unterdrücken. Dann R165 und R275 erneut
-wirklich ausführen. Weitere offene Arbeiten und Vergleiche aus dieser Liste,
+**Stand nach R165-Korrektur (Arbeitsblock Dezember 25):** Die 17 zuvor reproduzierten
+R165-Fehlalarme sind behoben: `rename_existing`-Aliasse, G-Code-Wörter wie `S0`,
+durch Literal bzw. Benutzermeldung belegte Modus-Werte (`ADAPTIVE`, `LINEAR`, `HATCH`,
+`SPRAY`, `COLLAGE`, `INDEX`, `SAVED`) und Parameter, die ein Wrapper per `{rawparams}`
+an ein Makro weiterreicht, das sie tatsächlich liest. Jede Ausnahme hat eine
+negative Gegenprobe in `tools/test_r165_heuristics.py` (13/13). R165 meldet 0 Befunde,
+Exit 0; R275 15/15, Exit 0. Das ist ein statischer Dokumentabgleich, kein Gerätetest.
+Nächste Aufgaben: die übrigen Punkte aus dieser Liste priorisieren. Weitere offene Arbeiten und Vergleiche aus dieser Liste,
 `QUELLENINTEGRITAET-ABGLEICH.md` und `BRANCH-ABGLEICH-UND-ORDNUNG.md`
 priorisieren: sieben nicht byte-identifizierte historische Quellen, abweichende
 Branches/Referenzen, gesamter Anforderungseinzelabgleich und dokumentierte
