@@ -1538,3 +1538,6 @@ Isolierte Makroprüfung `macro-manual-final-candidate.log` 2090/2090 bestanden. 
 - `_subdivide_poly`, `_gear_tooth289`, `_cross_poly289` sind jeweils zweimal definiert und paarweise AST-identisch. Die zweite Definition überschreibt die erste; dies ist Wartungsrisiko, nicht allein ein belegter Laufzeitfehler. Bereinigung und Duplikatschutz nach dem Testkandidaten gesondert prüfen.
 - Der historische externe Auftrag beschreibt ein anderes vollständiges Quellbundle; die später bewusst kompakte Produkt-ZIP enthält weder Manifest/`source/` noch `docs-notes/` oder `analyse/`. Das darin enthaltene `AGENTS.md` verweist teilweise auf fehlende Dateien. Die beiden Aufträge sind nun in den Notizen ausdrücklich getrennt; daraus keine vollständige unabhängige Prüfung ableiten.
 - Kritik zu schneller Folge historischer Zwischenversionen ist als Prozessrisiko plausibel, beweist aber allein weder fehlende Tests noch konkrete Regressionen. Release-Stabilisierung/Abnahme und ausdrücklich ungeprüfte Komponenten bleiben offen.
+
+
+- A38-11 Hinweis: MAN_V3 ist ein Sonderfall (einwandige Testhülle, fast vollständig mit Stützen gefüllt) und kein Maßstab. Referenz sind gängige Slicer-Abläufe und der Korpus.

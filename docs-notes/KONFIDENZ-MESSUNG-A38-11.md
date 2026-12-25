@@ -196,3 +196,16 @@ Ehrliche Lage: Die Verbesserung ist moderat. Stützen (0 % erkannt),
 Innenfüllung und Deckflächen sind weiterhin nicht erkannt. Das ist die
 eigentliche Arbeit der nächsten Runde und nicht durch einen Schreiber-Fix lösbar.
 Die synthetische 1.0 ist kein Beleg.
+
+## Einordnung MAN_V3 (Nutzerhinweis, A38-11 follow-up)
+
+MAN_V3 ist ein Sonderfall und kein Maßstab. Es ist eine der ersten
+Testdateien des Nutzers: eine einwandige Hülle (vasenartig, kaum Deckschichten,
+keine Füllung), deren Innenraum fast vollständig mit Stützmaterial gefüllt ist.
+Das Modell war so nicht gedacht und ist nicht stabil gedruckt worden.
+
+Konsequenz:
+- MAN_V3 wird nicht mehr als Referenz für Regeln, Schwellen oder Stützen-Kriterien herangezogen.
+- Entscheidungen orientieren sich an gängigen Slicer-Abläufen und am Korpus
+  (öffentliche Dateien mit üblichem Aufbau).
+- Die MAN_V3-Werte bleiben nur als Messung dokumentiert, nicht als Ziel.
