@@ -140,6 +140,16 @@ class FeedCapacity(unittest.TestCase):
             with self.assertRaises(ValueError):db.enqueue_plate_batch([('f'*32,{})])
 
 class FeedDisplay(unittest.TestCase):
+    def test_retained_invalid_saved_jobs_are_counted_and_labelled(self):
+        import threading
+        import r2_postproc as pp
+        state=dict(lock=threading.Lock(),queue=[('Plate 1',)],durable_invalid_ready=2)
+        commands=[]
+        with patch.object(pp,'_JOB_STATE',state),patch.object(pp,'_GENQ_PUSHED',[None]),patch.object(pp,'_GENQ_VIEW_PUSHED',[None]),patch.object(pp,'_genbusy_selfheal'),patch.object(pp,'_moonraker_gcode',side_effect=lambda s,**k:commands.append(s) or True):
+            pp._genq_push()
+        self.assertTrue(any('gen_queue_cnt VALUE=3' in x for x in commands))
+        self.assertTrue(any('Defekte Auftraege: 2' in x and 'Plate 1' in x for x in commands))
+
     def test_unimported_parts_are_labelled_not_counted_as_plate_jobs(self):
         import threading
         import r2_postproc as pp

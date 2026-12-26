@@ -13,6 +13,58 @@ markieren, bevor sie einzeln abgeglichen sind.
 Warnungen:** [Agentenübergabe 18.12.](AGENTEN-UEBERGABE-2026-12-18.md).
 [Prompt zum Kopieren](PROMPT-NAECHSTER-AGENT.md).
 
+## Aktueller Fortsetzungsstand: PR #69, Botanicals und Übergabe
+
+Vor Merge ist `origin/arena/bc75814b-onmachinedesignstudio` die vollständige
+Arbeitsgrundlage, nicht `main`. Exakten HEAD, PR und CI live prüfen; siehe
+[aktueller Einstieg](AGENTEN-START-AKTUELL.md). Vorherige Zeit-/CI-Aussagen
+unten sind historische Momentaufnahmen. Die Quelle von PR #69 ist vor einem
+neuen Agentenstart zu kopieren bzw. unter den jeweils geltenden Arena-Regeln
+sicher in dessen Branch zu übernehmen.
+
+Der echte doppelte LCD-Name wurde behoben: das Quellset-Menü heißt jetzt
+`Botanicals Sets`, der Entwurfs-Generator weiterhin `Botanicals`; Befehle und
+Aktivierung bleiben unverändert. Webexport, eingebettete Seite und Handbuch
+inklusive PDF sind aktualisiert. 99 betroffene Tests und Menü-Sync bestanden;
+(Historisch, überholt durch den Stand unten: R165 damals 17 Meldungen, R275 14/15.) Keine reale LCD-/Hardwareprüfung. Abschluss-CI nach Push prüfen.
+
+**Stand nach R165-Korrektur (Arbeitsblock Dezember 25):** Die 17 zuvor reproduzierten
+R165-Fehlalarme sind behoben: `rename_existing`-Aliasse, G-Code-Wörter wie `S0`,
+durch Literal bzw. Benutzermeldung belegte Modus-Werte (`ADAPTIVE`, `LINEAR`, `HATCH`,
+`SPRAY`, `COLLAGE`, `INDEX`, `SAVED`) und Parameter, die ein Wrapper per `{rawparams}`
+an ein Makro weiterreicht, das sie tatsächlich liest. Jede Ausnahme hat eine
+negative Gegenprobe in `tools/test_r165_heuristics.py` (13/13). R165 meldet 0 Befunde,
+Exit 0; R275 15/15, Exit 0. Das ist ein statischer Dokumentabgleich, kein Gerätetest.
+Nächste Aufgaben: die übrigen Punkte aus dieser Liste priorisieren. Weitere offene Arbeiten und Vergleiche aus dieser Liste,
+`QUELLENINTEGRITAET-ABGLEICH.md` und `BRANCH-ABGLEICH-UND-ORDNUNG.md`
+priorisieren: sieben nicht byte-identifizierte historische Quellen, abweichende
+Branches/Referenzen, gesamter Anforderungseinzelabgleich und dokumentierte
+Sicherheitsrisiken (Mesh-Velocity und FORCE-Gantry-Guard). Keine pauschale
+Branchlöschung; keine Hardwareeingriffe ohne separates Go. Release-Kandidat
+`.110` enthält nicht die späteren PR-69-Änderungen und ist keine Endfreigabe.
+
+## Historische Ergänzung: R165 und R275 getrennt abgeglichen
+
+Die 18 aktuellen R165-Funde sind einzeln eingeordnet: 17 statische
+Erkennungsfehler und ein tatsächlich möglicher Bedienkonflikt durch zwei
+gleich benannte Botanicals-Menüs. Die veraltete R275-Erwartung zu 13 statt
+14 Handbuchgeneratoren und zum Mold-Pfad ist korrigiert und regressionsgeprüft.
+R275 meldet nun **14/15, Exit 1**; die verbleibenden R165-Funde sind weder
+unterdrückt noch als erledigt ausgegeben. Details und Grenzen:
+[R165/R275-Dokumentabgleich](R165-R275-DOKUMENTABGLEICH.md).
+
+## Ergänzung: beschädigte Queue-Einträge und Wiederaufnahme
+
+PR #69 enthält neben der FIFO-Absicherung einen zusammenhängenden Offline-Block
+für beschädigte gespeicherte Queue-Einträge: defekte fällige Einzelbelege bleiben
+mit ihren Eingängen erhalten und sichtbar, während gültige Folgeaufträge weiter
+bearbeitet werden können. Neustart, Abbruch und CLI-Inspektion wurden ebenfalls
+abgeglichen; eine kaputte Datenbank als Ganzes bleibt eine Grenze. 155 betroffene
+Tests und danach 56 PDF-/Queue-Tests bestanden. Der historische R275-Dokumenttest
+meldet weiter 13/15 statt grün. Details, Anzeige und Sicherungshinweise:
+[Automatische Fortsetzung](QUEUE-AUTOMATISCHE-FORTSETZUNG.md). Keine Änderung am
+Drucker; vollständige CI des neuen PR-Stands ausstehend.
+
 ## Ergänzung: Quellenintegrität nach PR #67
 
 Das historische Quellmanifest meldet an seinen ursprünglichen Pfaden weiter acht
@@ -849,7 +901,7 @@ Vollstaendige Herkunft/Abnahmekriterien:
 | A38-08 | T/O/D | Multi-Output/Modellketten, Settings/Handoff/Cancel; kein neuer LCD-Ketteneditor. |
 | A38-09 | T/O | .107ac: konservativer Modal-/Arc-Vertrag und Zeilenorakel fuer Scale/Twist/Mirror; uebrige Parserpfade und Makroeffekte bleiben offen. |
 | A38-10 | T/O/R | Rollen/Pattern/Support/Events/UNKNOWN mit realen versionierten Slicer-/Negativfaellen. |
-| A38-11 | O/R | Ground-Truth, kalibrierte Konfidenz/Metriken/Ablation/Fehlerbudget statt 100%-Claim. |
+| A38-11 | T/O | Reale Prüfung erweitert (25.12.2026): 12 öffentliche Slicer-Dateien (Manifest `KORPUS-A38-11.json`, Abruf `tools/r2_fetch_real_corpus.py`, nicht im Repo). Gepoolt: WALL-OUTER Precision 0.28, INFILL-SOLID Recall 0.01, SURFACE-TOP Recall 0.00. Stützmaterial (8 266 Züge) wird zu 0 % als SUPPORT erkannt. Keine Stützregel eingebaut: Stützsignale sind nicht über Dateien konsistent. Offen: Stützerkennung, Füll- und Deckflächen-Erkennung; eigene Entscheidung nötig. Befunde: `REALE-GROUND-TRUTH-KORPUS-A38-11.md`, `REALE-GROUND-TRUTH-A38-11.md`. |
 | A38-12 | T/O/F | Pass-0..11-Erhalt/Schema/Truncation, Host/Pi-Ressourcen; Sidecar ist keine Live-Abnahme. |
 | A38-13 | T/O/F | Ganze Kalibrierungs-/Ergebnis-/Persistenzmatrix; .96 Retract-Prioritaet, .97 Smooth-, .98 PA-, .99 Retract-Kontext. |
 | A38-14 | T/O/F | Maschinenbereiche/Probe/Park/Z/Dual-Z je Helfer; E1/E4 nur mit Test-Go. |
@@ -1486,3 +1538,6 @@ Isolierte Makroprüfung `macro-manual-final-candidate.log` 2090/2090 bestanden. 
 - `_subdivide_poly`, `_gear_tooth289`, `_cross_poly289` sind jeweils zweimal definiert und paarweise AST-identisch. Die zweite Definition überschreibt die erste; dies ist Wartungsrisiko, nicht allein ein belegter Laufzeitfehler. Bereinigung und Duplikatschutz nach dem Testkandidaten gesondert prüfen.
 - Der historische externe Auftrag beschreibt ein anderes vollständiges Quellbundle; die später bewusst kompakte Produkt-ZIP enthält weder Manifest/`source/` noch `docs-notes/` oder `analyse/`. Das darin enthaltene `AGENTS.md` verweist teilweise auf fehlende Dateien. Die beiden Aufträge sind nun in den Notizen ausdrücklich getrennt; daraus keine vollständige unabhängige Prüfung ableiten.
 - Kritik zu schneller Folge historischer Zwischenversionen ist als Prozessrisiko plausibel, beweist aber allein weder fehlende Tests noch konkrete Regressionen. Release-Stabilisierung/Abnahme und ausdrücklich ungeprüfte Komponenten bleiben offen.
+
+
+- A38-11 Hinweis: MAN_V3 ist ein Sonderfall (einwandige Testhülle, fast vollständig mit Stützen gefüllt) und kein Maßstab. Referenz sind gängige Slicer-Abläufe und der Korpus.

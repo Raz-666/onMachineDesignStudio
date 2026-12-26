@@ -73,3 +73,67 @@ Tests bestanden vor Ergänzung des parallelen Tests, anschließend 16 direkte
 Publikations- und Replaytests einschließlich des neuen Tests. Die oben
 beschriebenen Gruppen-, Crash- und Fremdwritergrenzen bleiben bestehen; der
 Digest ersetzt keine vollständige lesbare Historie und ist kein Identitätsbeweis.
+
+## FIFO-Sonderdateien bei Annahme und Wiederaufnahme
+
+Auf dem integrierten Stand war reproduzierbar, dass eine FIFO ohne Schreiber an
+Stelle einer erwarteten regulären Datei vor der Typprüfung blockieren konnte:
+beim Kopieren einer dauerhaften Einzel-/Gruppenausgabe, beim Lesen ihres
+Receipts, beim Hashen von Baumdateien/-assets, beim Replay strenger Bricks-
+Manifeste und Platten sowie beim Laden einer Queue-Snapshot-Prüfsumme oder der
+Rahmenliste. Auch ein Austausch der Quelle gegen eine FIFO zwischen
+Revisionsprüfung und Öffnen blockierte die Queue-Annahme. Neun echte
+Unterprozess-Gegenproben mit Zeitlimit reproduzierten die Fälle vor der Korrektur.
+
+Die betroffenen Pfade öffnen nichtblockierend und prüfen den geöffneten
+Dateityp vor dem Lesen; die Quelle wird weiterhin auf ihre Revision geprüft.
+Das Gruppen-Receipt wird zusätzlich begrenzt über den geprüften Deskriptor
+mit Revisionsvergleich gelesen. Unerwartete Dateien werden abgelehnt und nicht
+als Ausgabe veröffentlicht. Dies ist keine Garantie gegen langsame oder
+hängende reguläre Dateisystemzugriffe und keine vollständige Prüfung aller
+anderen Dateizugriffe; insbesondere bleiben die oben beschriebenen Grenzen
+bei konkurrierenden Fremdprozessen und Hardware bestehen.
+
+Ein vorhandener Snapshot-Aufräumtest wartete noch auf `shutil.copyfileobj`,
+obwohl der Kopierpfad inzwischen `_snapshot_chunks` verwendet. Der Test wurde
+auf den aktuellen Kopierpunkt umgestellt; er prüft weiterhin echte parallele
+Annahme/Aufräumung. Zunächst schlug der alte Test im 115-Test-Lauf fehl;
+nach Korrektur bestanden der gezielte gemeinsame Lauf mit 43 Tests und die
+FIFO-Unterprozesse. Ein früherer Wiederaufnahme-/Queue-Block bestand 133 Tests.
+Die neuen Fälle und die zugehörigen Integritätstests sind explizit in CI.
+
+### Ergänzung: Katalog- und Berichtswege
+
+Der anschließende Abgleich fand denselben Hänger auch bei Katalogberichten,
+Zeigern und Manifesten der Seitenansicht, beim strikten Berichtsupdate und bei
+Katalog-Snapshot-Dateien. Vier FIFO-Gegenproben schlugen vor der Korrektur per
+Zeitlimit fehl. Die noch betroffenen `O_NOFOLLOW`-Lesezugriffe der
+Queue-Annahme/Anzeige öffnen nun ebenfalls nichtblockierend und prüfen den
+geöffneten Dateityp; beim bereits vorhandenen privaten Korb wird zusätzlich
+seine Größe und Eigentumsform geprüft. Tests enthalten auch einen simulierten
+Austausch nach der Pfadprüfung. 143 kombinierte FIFO-, Queue-, Katalog-,
+Snapshot-, Anzeige- und Integritätstests bestanden; die FIFO- und betroffenen
+Katalogtests sind in CI ausgewählt. Andere Module und Zugriffe sind damit
+nicht pauschal abgedeckt, ebenso keine beliebigen blockierenden Dateisysteme.
+
+Der vollständige GitHub-CI-Lauf 51662259691 für den vorherigen PR-Head
+`f518f443` war erfolgreich; für den ergänzten Stand ist ein neuer vollständiger
+Lauf erforderlich. Keine Geräteänderung oder Hardwareprüfung.
+
+### Ergänzung: Wiederanlauf-Zeiger und Vorschau-Spool
+
+Auch die Wiederherstellung des aktuellen Katalogzeigers konnte bei einer FIFO
+anstelle des Zeigers warten; beim Kollisionswechsel einer dauerhaften Gruppe
+konnte dies nach Austausch der privaten Vorschau-Spooldatei geschehen. Beide
+Fälle wurden mit zeitbegrenzten echten FIFOs vor der Korrektur reproduziert.
+Die Öffnung erfolgt jetzt nichtblockierend mit Prüfung der geöffneten regulären
+Datei und ihrer Revision. Ein Test ersetzt den Zeiger während des Lesens und
+prüft, dass er erhalten bleibt. Normale Wiederherstellung, Kollisionen,
+Gruppen, Queue und Seitenanzeige bestanden zusammen 93 Tests; nach Ergänzung
+des Zeiger-Renntests bestanden weitere 48 gezielte Tests. Die Tests sind in
+CI ausgewählt.
+
+Die Prüfung macht den gesamten Lese-/Schreibablauf nicht atomar: insbesondere
+kann ein unkooperativer Fremdprozess einen Zeiger nach seiner Prüfung und vor
+`os.replace` austauschen. Für Dateisystemhänger, alle übrigen Lesewege und
+Hardwareverhalten wird keine pauschale Garantie behauptet.

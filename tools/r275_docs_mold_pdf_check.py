@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """R275 check: D3/D6 scientific MOLDS.pdf + post-J2 documentation parity
 (MANUAL.md §5.22 + §25 index, MANUAL.pdf §5.17-5.22, GENERATORS_TOOLS.pdf
-13 generators + real LCD paths, TOOLS_INVENTORY.md). Pure stdlib so it
+14 generators + real LCD paths, TOOLS_INVENTORY.md). Pure stdlib so it
 runs in every test container without reportlab installed.
 """
 import ast
@@ -53,13 +53,61 @@ def _pdf_text_and_pages(pdf_path):
 
 
 def _eval_gen_list(py_path):
-    tree = ast.parse(open(py_path, encoding='utf-8').read())
+    with open(py_path, encoding='utf-8') as stream:
+        tree = ast.parse(stream.read())
     for node in tree.body:
         if isinstance(node, ast.Assign):
             for t in node.targets:
                 if isinstance(t, ast.Name) and t.id == 'GEN':
                     return ast.literal_eval(node.value)
     return []
+
+
+def _generator_contract(gen_list, menu_src):
+    """Check current documented identities and their actual LCD branches.
+
+    Casting molds moved to Pre-Print > Tools; Bricks describes two children
+    in one overview entry. Check exact known paths, not just a shared prefix.
+    """
+    expected = {
+        '__litho': 'Tools &gt; Lithophane',
+        '__cpic': 'Tools &gt; ColorPicture',
+        '__bricks': 'Tools &gt; Bricks &gt; Katalog / Botanicals',
+        '__rc': 'Tools &gt; RC Modellbau',
+        '__labels': 'Tools &gt; Labels',
+        '__plot': 'Tools &gt; Plotter',
+        '__stringart': 'Tools &gt; ArtisticStrings',
+        '__frame': 'Tools &gt; Frames',
+        '__angle': 'Tools &gt; Angles+Flat',
+        '__cable': 'Tools &gt; Cable ties',
+        '__stencil': 'Tools &gt; Stencil',
+        '__mold': 'Pre-Print &gt; Tools &gt; Casting molds',
+        '__seal': 'Tools &gt; Gaskets',
+        '__shape': 'Tools &gt; Geometry',
+    }
+    from html import unescape
+    problems = []
+    if any(not isinstance(row, (tuple, list)) or len(row) < 3 or
+           not isinstance(row[0], str) or not isinstance(row[2], str) for row in gen_list):
+        return ['invalid generator entry']
+    keys = [row[0] for row in gen_list]
+    if len(keys) != len(expected) or set(keys) != set(expected):
+        problems.append('generator identities/count differ: %r' % keys)
+    for key, _, path, *_ in gen_list:
+        if expected.get(key) != path:
+            problems.append('unexpected documented path for %s: %s' % (key, path))
+        branch = '__main __preprint __mods __mold' if key == '__mold' else '__main __gen ' + key
+        match = re.search(r'^\[menu ' + re.escape(branch) + r'\][ \t]*\n([^\[]*)', menu_src, re.M)
+        if not match:
+            problems.append('missing menu branch: ' + branch)
+            continue
+        # Ignore nested branches and dynamic rows: this verifies only the
+        # literal title of the documented primary section.
+        label = re.search(r'^name:[ \t]*(.+?)[ \t]*$', match.group(1), re.M)
+        wanted = 'Bricks' if key == '__bricks' else unescape(expected.get(key, '')).split(' > ')[-1]
+        if not label or label.group(1) != wanted:
+            problems.append('unexpected menu title for %s' % branch)
+    return problems
 
 
 def main():
@@ -97,11 +145,10 @@ def main():
     # ---- B: GENERATORS_TOOLS.pdf -----------------------------------------
     mg_path = os.path.join(HERE, 'make_generators_pdf.py')
     gen_list = _eval_gen_list(mg_path)
-    gen_keys = [g[0] for g in gen_list]
-    bad_paths = [g[2] for g in gen_list if not g[2].startswith('Tools &gt; ')]
-    check('B1 make_generators_pdf has 13 generators incl. __mold under Tools >',
-          len(gen_list) == 13 and '__mold' in gen_keys and not bad_paths,
-          (len(gen_list), bad_paths))
+    with open(os.path.join(REPO, 'menus', 'lcd_menues.cfg'), encoding='utf8') as stream:
+        menu_src = stream.read()
+    gen_problems = _generator_contract(gen_list, menu_src)
+    check('B1 14 documented generators and current LCD branches', not gen_problems, gen_problems)
 
     gt_pdf = os.path.join(REPO, 'docs', 'handbuecher', 'GENERATORS_TOOLS.pdf')
     gt_pages, _, gt_blob = _pdf_text_and_pages(gt_pdf)

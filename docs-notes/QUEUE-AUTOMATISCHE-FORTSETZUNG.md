@@ -237,3 +237,39 @@ wenn ein Retry die bereits geschriebene Fassung vorfindet. HTTP 408/425 und
 vorübergehende DNS-Fehler gelten als vorübergehender Quellfehler; bestätigte
 fehlende Geometrie bleibt davon getrennt. Diese Prüfungen sind keine
 exklusive Fremdwriter-Sperre.
+
+## Einzelne beschädigte Queue-Einträge
+
+Ein zerstörter oder andersförmiger JSON-Eintrag in SQLite verhinderte auf dem
+aktuellen Stand nachweislich, dass `queued()` nachfolgende intakte Aufträge
+zurückgibt. Auch ein laufender strikter Plattenauftrag mit beschädigtem
+`data`-Typ konnte beim Neustart den Journalstart beenden; die schreibgeschützte
+CLI konnte an demselben Formatfehler scheitern. Die Fälle wurden vor der
+Korrektur einzeln reproduziert.
+
+Der Scan überspringt nur unlesbare, zu große oder strukturell ungültige
+**fällige** Einträge und gibt andere in ihrer bestehenden Reihenfolge zurück.
+Der beschädigte Datenbankeintrag bleibt `queued`, seine privaten Eingangsdaten
+bleiben erhalten und werden nicht automatisch repariert, ausgeführt oder
+entfernt. Die Queue zeigt `Defekte Auftraege: N`, zählt diese Einträge mit und
+protokolliert die ID einmal pro Scan-Lebenszyklus des Watchers. Wird ein
+Eintrag anderweitig wieder lesbar, wird er beim nächsten Scan normal behandelt.
+Der Zustand ist eine Diagnose, kein Integritätsnachweis für gültig aussehende
+Aufträge; tiefere fachliche Validierung folgt weiterhin bei der Ausführung.
+
+Tests decken JSON-Syntaxfehler, falsche Datentypen, übergroße und extrem tief
+verschachtelte Daten, Neustart, explizites Abbrechen, schreibgeschützte CLI,
+Anzeige und tatsächliche Ausführung eines intakten Folgejobs ab. Ein erster
+kombinierter Lauf bestand 144 Tests vor Ergänzung des CLI-Falls; der abschließende
+kombinierte Lauf bestand 155 Tests. Eine defekte/gesperrte SQLite-
+Datenbank oder ein blockierendes Dateisystem kann weiterhin die ganze Queue
+behindern. Explizites Leeren/Abbrechen darf die betroffenen privaten Kopien
+löschen; für eine spätere Untersuchung vorher sichern. `MANUAL.md` und der
+separat gepflegte PDF-Generator wurden ergänzt; das neu erzeugte `MANUAL.pdf`
+enthält den Hinweis auf Seite 153 (158 Seiten insgesamt). Der Test prüft den
+Hinweis auch im PDF, nicht die vollständige fachliche Übereinstimmung. Die
+PDF-/Queue-Auswahl bestand anschließend 56 Tests. Der zusätzliche historische
+R275-Dokumentcheck meldet 13/15: A4 wegen der bereits bekannten 18 R165-Funde
+und B1 wegen seiner alten Erwartung 13 statt heute 14 Generatoren und eines
+geänderten Menüpfads; `make_generators_pdf.py` ist gegenüber dem Ausgangscommit
+bytegleich. Der R275-Gesamtlauf ist daher nicht grün.

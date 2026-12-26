@@ -1,98 +1,25 @@
-# Agentenübergabe: aktueller Arbeitsstand
+# Einstieg für den nächsten Agenten — 12.12.2026
 
-## Zuerst lesen
+## Richtige Arbeitsgrundlage
 
-Dies ist eine Übergabe, kein Ersatz für den tatsächlichen Git-/CI-Zustand.
-Aktuellen Branch, `git status`, PR-Ziel und CI auf GitHub prüfen. Dann
-[`AGENTS.md`](../AGENTS.md), [`AKTUELLE-AUFGABEN.md`](AKTUELLE-AUFGABEN.md),
-[`GENERATOR-GRUNDREGELN.md`](GENERATOR-GRUNDREGELN.md) sowie den
-[Branch- und Repository-Wegweiser](BRANCHES-UND-REPOSITORY-ORDNUNG.md) sowie den
-[Branch-Abgleich und die künftige Arbeitsweise](BRANCH-ABGLEICH-UND-ORDNUNG.md) lesen.
-Bei widersprechenden älteren Notizen tatsächliche Dateien und Commit-Historie
-prüfen. Auf Arena-Vorgaben für den eigenen Arbeitsbranch achten; nicht ungefragt
-andere Branches verändern, löschen oder PRs zusammenführen.
+Solange [PR #69](https://github.com/Raz-666/onMachineDesignStudio/pull/69) offen ist, enthält **`origin/arena/bc75814b-onmachinedesignstudio`** die fortgesetzte Arbeit; `main` enthält sie noch nicht. Für einen neuen Arbeitsauftrag diesen aktuellen Remote-Branch als Ausgangspunkt/Kopie wählen, nicht den alten Arena-Basiscommit und nicht bloß `main`. Der genaue neueste Commit ergibt sich aus GitHub bzw. `git fetch origin` und `git rev-parse origin/arena/bc75814b-onmachinedesignstudio`. Falls PR #69 inzwischen gemergt wurde: zuerst tatsächlichen Merge und Inhalt des aktuellen `main` prüfen; bei Squash-Merge ist reine Commit-Abstammung kein ausreichender Inhaltsnachweis.
 
-## Ausgangspunkt
+Arena kann einen anderen festen Arbeitsbranch zuweisen. Die geltenden Plattformregeln gehen vor: keinen fremden Branch wechseln, erstellen, umbenennen oder beschreiben. Vor jeder Integration `git status --short --branch`, Remote-Refs und `gh pr view 69` prüfen; vorhandene uncommittete Arbeit niemals durch Reset/Checkout verlieren. Ist der zugewiesene Branch nicht auf dem aktuellen PR-Stand, unter Wahrung aller Änderungen und Plattformregeln den Stand in den eigenen Branch übernehmen; Konflikte sorgfältig lösen und bei Unklarheit nachfragen. Kein direkter Eingriff in `main`, keine Branchlöschung und kein Merge ohne geltende Nutzeranweisung und Plattformfreigabe.
 
-GitHub-Standardbranch und gemeinsamer Ausgangspunkt ist `main`. [PR #66](https://github.com/Raz-666/onMachineDesignStudio/pull/66)
-wurde mit Merge-Commit `47fc3e96e4e3aade37fef3cc01d5bf870a570594` nach
-`main` übernommen. Der aktuelle neue Arbeitsbranch `arena/bc75814b-onmachinedesignstudio`
-wurde von Arena zunächst auf dem älteren `d9d1c7b` angelegt und anschließend
-per Fast-Forward auf diesen Main-Commit gebracht; er enthält damit den Merge.
-Neue Agenten sollen vom aktuellen `main` starten und tatsächlichen Stand und
-CI prüfen. Laufende Änderungen dieses Arbeitszweigs sind vor dessen eigenem
-Merge nicht automatisch Teil von `main`.
+## Leseordnung
 
-## Stand und Nachweise
+1. `AGENTS.md`: Nutzerregeln, insbesondere ZIPs, Sicherheit und Tests.
+2. `docs-notes/AKTUELLE-AUFGABEN.md`: aktueller Stand und nächste Aufgaben.
+3. `docs-notes/R165-R275-DOKUMENTABGLEICH.md`: konkrete Prüfergebnisse, historische Klassifikation und neuer Stand.
+4. `docs-notes/BRANCH-ABGLEICH-UND-ORDNUNG.md`: historische Evidenz; dessen frühere Einstiegsempfehlung auf `main` ist eine Momentaufnahme, nicht die aktuelle Quelle vor PR-69-Merge.
+5. `docs-notes/PROMPT-NAECHSTER-AGENT.md`: kopierbarer Auftrag. Ältere Übergaben und Versionsnummern sind historische Momentaufnahmen.
 
-- Der [Quellenintegritätsabgleich](QUELLENINTEGRITAET-ABGLEICH.md) identifiziert
-  historische Git-Fassungen für vier abweichende Quelldateien und eine der acht
-  am alten Pfad fehlenden Dateien. Sieben weitere wurden in der begrenzten Suche
-  nicht bytegleich gefunden. Die historischen Fassungen sind keine aktuelle
-  Produkt- oder Hardwarefreigabe; Konfigurationsinhalt vertraulich behandeln.
-- [PR #67](https://github.com/Raz-666/onMachineDesignStudio/pull/67) führt
-  Handbuchordnung, Review-Bundle-Schutz, Warnungen für unvollständige OBJ-Vorschauen
-  und den geprüften Updateweg zusammen. GitHub-Status und Head-CI vor einem Merge
-  prüfen; ältere CI-Erfolge gelten nicht für nachfolgende Commits. Das temporär aus
-  `8debad6` gebaute `.110`-Paket bestand ZIP- und Preflight-Prüfung, ist aber kein
-  freigegebenes Release und ersetzt nicht den älteren Testkandidaten unten.
-- Die Offline-Prüfungen für eingefrorene Queue-Eingaben, Journal-Wiederaufnahme,
-  verlorene Bestätigungen und Nachholen warten nicht mehr nur auf manuelle Auswahl:
-  die zugehörigen Tests sind explizit in CI; der lokale Changed-Check prüft jetzt
-  zusätzlich Quelle/Snapshot/Journal und Update-Transaktion. Das sind simulierte
-  Fehlerfälle, keine Stromausfall-, Drucker- oder Sicherheitsfreigabe. Der
-  Updateweg und seine Grenzen stehen auch im Produkt unter
-  [`docs/UPDATE-TRANSAKTION.md`](../docs/UPDATE-TRANSAKTION.md).
-- Testkandidat `.110`: `releases/testkandidaten/ci-korrektur/klipper-e3-r2d2-UPDATE-R2-2026-12-12.110.zip`;
-  SHA-256 `51d522e4dfa41a21de1c6219b4cb923f928532f12badaaa8743268d3d35635c9`.
-  Quellcommit `b0c91a54e6803c1c11710722332ad4ce6a9ea61a`, CI-Lauf
-  [51415857763](https://github.com/Raz-666/onMachineDesignStudio/actions/runs/51415857763)
-  erfolgreich. Das belegt nicht spätere Änderungen. `TESTKANDIDAT.md` und
-  `docs/RELEASE_R2-2026-12-12.110_REPORT.md` enthalten Umfang und Grenzen.
-- Aktuellere Teststrategie: `make check-fast`, `make check-changed`, ausdrücklich
-  parametrisiertes `make check-release`; Details und Grenzen in
-  [TESTSTRATEGIE-WIP.md](TESTSTRATEGIE-WIP.md). Lokale Auswahltests und
-  Bundle-Kapazitätsprüfung waren erfolgreich; vollständige CI des neueren
-  Teststrategie-Stands war bei Übergabe noch nicht abgeschlossen. Den aktuellen
-  Laufstatus nachsehen, nicht einen älteren Erfolg übertragen.
-- Zum externen Review siehe [Abgleich an PR #66](https://github.com/Raz-666/onMachineDesignStudio/pull/66#issuecomment-8029650913).
-  Insbesondere bleiben FORCE-Umgehung bei Gantry-Sync/Z-Tilt und Wiederherstellung
-  des Mesh-Velocity-Caps im Fehlerfall zu untersuchen; keine Hardwarefreigabe.
-  `build_review_bundle.py` bricht bei unbekannten, nicht ignorierten untracked
-  Quellpfaden außerhalb der ausgewählten Verzeichnisse jetzt sichtbar ab.
-  Absichtlich ausgeschlossene Archive, Caches, Releases, Umgebungsdateien und
-  git-ignorierte Dateien sind nicht abgedeckt. Einige Review-Behauptungen waren
-  bereits veraltet oder widersprachen geprüftem Klipper-Upstream. Weitere Punkte
-  einzeln gegen den aktuellen Code prüfen statt pauschal übernehmen.
-- `tools/r165_doc_check.py` meldete 18 offene Befunde; mehrere sind vermutete
-  Heuristik-Fehlalarme, doppelte `Botanicals`-Anzeigen sind separat zu prüfen.
-  Nicht pauschal unterdrücken. Die breite lokale Releaseprüfung wurde nicht als
-  vollständig erfolgreich nachgewiesen.
-- Experimental: COIN-Geometrie ist nicht als zusammenhängender, passender oder
-  physisch benutzbarer Münzkanal nachgewiesen. Pi-Audio/systemd sowie reale
-  Installation und Druck wurden nicht hardwareseitig abgenommen. Bestehende
-  Sicherungen und Vergleichsaufträge sind noch nicht vollständig abgearbeitet.
-- Keine Hardwareänderungen ohne separate Zustimmung. Entfernte Recovery-Latch
-  nicht aus alten Backups wiederherstellen. Generierter G-Code kann real heizen,
-  homen und bewegen; Offline-Erfolg nie als Druckfreigabe ausgeben.
+## Wo gestoppt wurde
 
-## Nächste Schritte
+Nach PR-Stand `25beb6a724d6c91739318baaf34d284f21311006` wurde das zweite gleichnamige LCD-Menü unter Bricks in `Botanicals Sets` umbenannt; Generator `Botanicals`, Aktivierung und Katalogbefehl bleiben unverändert. Webexport, eingebettetes Webmenü, Benutzerhandbuch und erzeugtes Handbuch-PDF wurden aktualisiert. 99 betroffene Tests bestanden; Menü-Sync bestanden. R165 meldet nun 17 zuvor klassifizierte heuristische Befunde, Exit 1; R275 bleibt 14/15, Exit 1 (A4). Das ist kein Freibrief, diese Prüfungen als bestanden zu markieren.
 
-1. Aktuellen PR- und CI-Status nachsehen; Ziel ist nach Nutzerwunsch `main`.
-   Ohne gesonderte Entscheidung `main` nicht mergen oder umschreiben.
-2. Verbleibende Aufgaben und historischen Abgleich mit dem tatsächlichen Code
-   vergleichen; R165-Befunde differenziert untersuchen. In größeren inhaltlich
-   zusammenhängenden Blöcken arbeiten und zunächst gezielt testen.
-3. Historische Root-ZIPs liegen unter `releases/archiv/`, PDF-Handbücher unter
-   `docs/handbuecher/`. Generatoren und ausgewählte Tests wurden auf diese Pfade
-   umgestellt; der Paketbauer legt Kompatibilitätskopien im Paket-Root ab.
-   Vor Freigabe aktuelle Tests, Paketinhalt und alte Links prüfen; Root-URLs
-   auf beweglichen Git-Branches ändern sich, alte commitfeste Links bleiben.
-4. Vor Release vollständige CI für den **exakten** Commit, Paketprüfungen und
-   separat vereinbarte reale Validierung dokumentieren. Review-ZIPs, Freigaben,
-   Kandidaten und Sicherungen getrennt halten; veröffentlichte Archive unverändert.
+Nachtrag (Arbeitsblock 25.12.2026): R165 wurde nach reproduzierter Prüfung korrigiert, nicht unterdrückt. Die 17 Fehlalarme betrafen Wrapper-Weiterleitung (`{rawparams}`), `rename_existing`-Aliasse, G-Code-Wörter und belegte Werte. R165 meldet nun 0 Befunde (Exit 0), R275 15/15 (Exit 0). Negative Gegenproben: `tools/test_r165_heuristics.py` 13/13. Keine Hardware- oder Druckerprüfung. Siehe Aufgabenliste für nächste Schritte.
 
-Ein neuer Agent kann als Auftrag erhalten: „Starte vom aktuellen `main`, lies
-`docs-notes/AGENTEN-START-AKTUELL.md` und prüfe zuerst Git-, PR- und CI-Stand.“
-Falls Arena automatisch einen Arbeitsbranch erzeugt, dessen Ausgangspunkt mit
-`main` vergleichen und die dort geltenden Branch-Regeln beachten.
+Der letzte vor diesem Arbeitsblock erfolgreich beobachtete CI-Lauf für den damaligen exakten Kopf `25beb6a7` war `51680437956`; ein weiterer Lauf wurde abgebrochen und die PR-Zusammenfassung war zeitweise `UNSTABLE`. Der abschließende Push dieses Blocks startet automatisch neue CI; deren Ergebnis und den tatsächlich aktuellen HEAD live ermitteln, keine älteren Ergebnisse übertragen. Beispiel: `gh pr view 69 --json state,headRefOid,baseRefName,statusCheckRollup` und `gh run list --branch arena/bc75814b-onmachinedesignstudio --limit 10`.
+
+In großen zusammenhängenden Blöcken arbeiten, zunächst aktuelle Fehler reproduzieren und betroffene Tests ausführen; umfassende CI nach dem Arbeitsblock statt wiederholt mittendrin. Zum Schluss Aufgaben/Übergabe aktuell halten, eigene Arbeit committen und ausschließlich den zugewiesenen Branch pushen; exakten Kopf und CI ehrlich nennen. Keine Änderungen an echter Hardware ohne separates Go; Recovery-Latch nicht aus alten Sicherungen zurückholen. Kein Testlauf ist eine physische Freigabe.

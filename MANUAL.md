@@ -993,12 +993,14 @@ solid fill on layer 1 → bottom surface, solid fill on the last layer → top
 surface. Z-changes on travel moves count too (modal-Z: Z-hops never fake a
 layer change).
 
-**The system stays honest about it:** the file info says `DERIVED=1 CONF=0.7
-COVER=…%` — *detected, not assumed*. Curved open paths stay UNCLASSIFIED
+**The system stays honest about it:** the file info says `DERIVED=1 CONF=…
+CONF_CALIBRATED=0 COVER=…%` — *detected, not assumed*. Curved open paths stay UNCLASSIFIED
 (they simply print 1:1), bridges are never guessed (needs the layer below —
 documented limit), and a file WITH tags is never classified: the first
 `;TYPE:` wins, tagged data always beats the guess. Derived features carry
-the fixed confidence 0.7 and the console line explains it in plain words.
+a CONF value that is a formula (coverage minus conflicts), not a calibrated
+probability: the file marks it with `CONF_CALIBRATED=0`, and the console line
+shows the covered share and says the confidence is not calibrated.
 
 **.136n — stage 7 of the classifier: 3D infill + the layers check each
 other.** Two rules were refined:
@@ -1089,7 +1091,7 @@ also explains itself in the console when clicked.
 | You have… | The system… | You click… |
 |---|---|---|
 | a normal Klipper file from any of the 13 slicers | tags it, previews it, offers the start dialog | PRINT |
-| a file with NO `;TYPE:` tags at all | geometry classifier derives walls/infill/surfaces (marked DERIVED, 0.7 confidence) — live tuning works on it | PRINT |
+| a file with NO `;TYPE:` tags at all | geometry classifier derives walls/infill/surfaces (marked DERIVED, uncalibrated CONF) — live tuning works on it | PRINT |
 | a file asking more flow than your hotend does | file info shows MAXRATE + a hint | `Fix flow cap` with a sane cap |
 | a v4-tagged file (tagged before .86) | fully functional — but the info line predates MAXRATE/SEAM/CFG replay/retract verdict (file check lists it as STALE) | System > File check > `RETAG` (2×) — 20 files per run, verified original snapshot first, only when idle |
 | a Marlin-flavor file, no volumetric, normal retracts | same — LEGACY flow (mesh, purge, L1/L2) | AS LEGACY |
@@ -6017,8 +6019,10 @@ erscheint die Position als ungeklärte Zuordnung im Fehlteilbericht. Eine solche
 Alternative ist kein Nachweis, dass das Original fehlt oder die Passung stimmt.
 
 
-Im Display unter Bricks → Botanicals Pflanze, Haltung und Menge auswählen und
-„Teile erzeugen“ zweimal bestätigen. Verfügbare Teile werden als getrennte
+Im Display unter Bricks → Botanicals Pflanze, Haltung und Menge für den
+Entwurfs-Teileplan auswählen und „Teile erzeugen“ zweimal bestätigen. Der
+separate Menüpunkt Bricks → Botanicals Sets führt zum Laden der Quellset-Suche;
+deren Ergebnisse sind keine Montageanleitung. Verfügbare Teile werden als getrennte
 Plattenjobs vorbereitet. Wo geeignete praktische Alternativen vorhanden sind,
 werden angeforderte und verwendete Nummer im Manifest und im README als solche
 gekennzeichnet; nicht verfügbare Teile stehen
@@ -6100,6 +6104,18 @@ Katalogdienst keine Zuordnung liefert, kann ein vorhandenes LDraw-Teil mit
 gleicher Nummer genutzt werden; diese Zuordnung ist im Manifest als nicht
 verifiziert markiert.
 
+
+### Beschädigte gespeicherte Queue-Aufträge
+
+Ist ein gespeicherter Auftragseintrag nicht lesbar oder hat ein ungültiges
+Format, zeigt die Generatorqueue `Defekte Auftraege: N`. Der Eintrag und seine
+privaten Eingangsdaten bleiben zur Prüfung erhalten; andere gültige Aufträge
+können weiterlaufen. Die Auftrags-ID steht im Watcher-Protokoll. Die
+schreibgeschützte Übersicht `python3 tools/r2_durable_queue.py --data-dir ~/printer_data`
+zeigt höchstens die letzten 100 Einträge; sie repariert nichts.
+Eine vollständig defekte Datenbank kann weiterhin die ganze Queue blockieren.
+Ausdrückliches Leeren/Abbrechen kann auch diese Aufträge und ihre privaten
+Eingangskopien entfernen; vorher bei Bedarf sichern. Keine Druckfreigabe.
 
 ### Gespeicherte Maschineneinstellungen in der Queue
 

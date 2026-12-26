@@ -50,6 +50,11 @@ import shutil
 
 from math import cos, pi
 import sys
+# A38-11: ink band depth (mm) up to which a nested loop's material side counts
+# as an enclosing WALL (inner wall). Typical outer wall + one spacing ~1.2-1.6 mm;
+# a hole in a body has a band of several mm. Measured in
+# docs-notes/KONFIDENZ-MESSUNG-A38-11.md; not a physical tolerance.
+INNER_BAND_MAX_MM = 2.5
 # importlib.spec_from_file_location() does not add this file's directory to
 # sys.path (unlike running it as a script). Sibling generator/publication
 # modules must still resolve when the engine is embedded from any cwd, even
@@ -10915,8 +10920,9 @@ def _genq_push():
     _genbusy_selfheal()
     with _JOB_STATE['lock']:
         waiting_retry = max(0,int(_JOB_STATE.get('durable_retry_waiting',0)))
+        invalid_ready = max(0,int(_JOB_STATE.get('durable_invalid_ready',0)))
         finishing = len(_JOB_STATE.get('durable_finalization_pending',{}))
-        n = len(_JOB_STATE['queue']) + waiting_retry + finishing
+        n = len(_JOB_STATE['queue']) + waiting_retry + finishing + invalid_ready
         labels = [re.sub(r'[^A-Za-z0-9 .:/+-]', '_', str(item[0]))[:36]
                   for item in _JOB_STATE['queue'][:8]]
         unplanned, unknown = _JOB_STATE.get('durable_unfed_parts',(0,0))
@@ -10924,6 +10930,8 @@ def _genq_push():
             # These are parts awaiting planning, not yet known plate jobs.
             text='Bricks: %d Teile planen' % unplanned if not unknown else 'Bricks: Teile planen%s' % (' + %d' % unplanned if unplanned else '')
             labels.insert(0,text[:36]);labels=labels[:8]
+        if invalid_ready:
+            labels.insert(0,'Defekte Auftraege: %d' % invalid_ready);labels=labels[:8]
         if waiting_retry and len(labels)<8:
             labels.append('Wiederholung: %d' % waiting_retry)
         if finishing and len(labels)<8:
@@ -28060,6 +28068,10 @@ def process(path, dry=False, verbose=False, retract_rewrite=False,
 
     type_at = {_aw(p): feat for p, feat in type_at.items()}   # -> apply world
     summary['types'] = len(type_at)
+    # A38-11 follow-up: a DERIVED range starts at its first extruding line.
+    # The marker must come BEFORE that line; the tagged path keeps its
+    # historical placement (after the ;TYPE: line) so tagged output is unchanged.
+    _apply_before = bool(summary.get('derived'))
 
     # R193 (.135) stage 5b: the SEQUENCE audit - impossibility rules S1-S4
     # over the feature stream (tagged ;TYPE:/;FEATURE: stream first, else
@@ -28114,6 +28126,10 @@ def process(path, dry=False, verbose=False, retract_rewrite=False,
             cover_frac=(geom.cls_len / geom.tot_len) if geom.tot_len > 0 else 0.0,
             conflicts=len(summary.get('geom_conflicts') or []),
             tagged=False))
+        # A38-11: CONF is a formula (cover minus conflicts), not a calibrated
+        # probability. The flag says so in the file itself; the key name stays
+        # for the macros and tests that read it.
+        info.append('CONF_CALIBRATED=0')
         if geom.tot_len > 0:
             info.append('COVER=%d' % round(100.0 * geom.cls_len / geom.tot_len))
     if geom.max_rate > 0:
@@ -28223,10 +28239,12 @@ def process(path, dry=False, verbose=False, retract_rewrite=False,
                             or ls.startswith('APPLY_TYPE')):
                         continue
                 _pre(j)
+                if _apply_before and j in type_at:
+                    fo.write(f'\nAPPLY_TYPE TYPE={type_at[j]}')
                 fo.write('\n' + line)
                 if j in mark_set:
                     fo.write('\nLAYER_MARK')
-                if j in type_at:
+                if (not _apply_before) and j in type_at:
                     fo.write(f'\nAPPLY_TYPE TYPE={type_at[j]}')
                 j += 1
         # text.split('\n') appends a final '' cell when the file ends in '\n'
@@ -28533,6 +28551,34 @@ class _LayerBitmap:
             n += 1
         return (ia / n if n else 1.0, ib / n if n else 1.0, n)
 
+    def material_band(self, pts, sign, reach=6.0, step=0.2):
+        """A38-11: median depth (mm) of the continuous ink band that leaves
+        the path on side `sign` (+1 = left normal, -1 = right normal), sampled
+        at segment midpoints from 0.7 mm outward. A thin band (the enclosing
+        wall of an inner loop, ~1.2-1.6 mm) is distinguished from a thick body
+        (a hole in a plate, many mm). Returns None when no sample is usable."""
+        depths = []
+        for k in range(1, len(pts)):
+            (x0, y0), (x1, y1) = pts[k - 1], pts[k]
+            sl = math.hypot(x1 - x0, y1 - y0)
+            if sl < 0.25:
+                continue
+            tx, ty = (x1 - x0) / sl, (y1 - y0) / sl
+            lx, ly = -ty * sign, tx * sign
+            sx, sy = (x0 + x1) / 2.0, (y0 + y1) / 2.0
+            d = 0.7
+            if not self._ink_at(sx + lx * d, sy + ly * d):
+                depths.append(0.0)
+                continue
+            while d + step <= reach and self._ink_at(
+                    sx + lx * (d + step), sy + ly * (d + step)):
+                d += step
+            depths.append(d + step)
+        if not depths:
+            return None
+        depths.sort()
+        return depths[len(depths) // 2]
+
     def sides_ink_far(self, pts, reach=8.0):
         """R216 (.136n) stage 7: the FAR probe for open curved paths (3D
         infill). side_ink only looks 0.7/1.2mm out - the width of a
@@ -28653,8 +28699,11 @@ class _GeomScan:
         mean gap >= 3 mm -> INFILL-SPARSE, denser -> INFILL-SOLID
       - layer 1 solid fills -> SURFACE-BOTTOM; the LAST layer's -> SURFACE-TOP
       - curved/open non-hatch paths stay UNCLASSIFIED (no silent guessing)
-    Derived features carry a fixed confidence of 0.7 (DERIVED=1 CONF=0.7 in
-    _FILE_INFO, COVER=% of extrusion length classified). Bridges are NOT
+    Derived features report CONF from compute_conf() (extrusion-length cover
+    minus conflicts; DERIVED=1 CONF=<x> COVER=% in _FILE_INFO). This is NOT a
+    calibrated probability: a synthetic measurement (A38-11,
+    docs-notes/KONFIDENZ-MESSUNG-A38-11.md) found CONF=1.0 on every file while
+    only about 2/3 of the files had an exactly correct feature set. Bridges are NOT
     guessed (needs the layer below - documented limit).
     """
 
@@ -29070,6 +29119,22 @@ class _GeomScan:
                 if ns >= 3:
                     feat = ('WALL-OUTER' if (va >= 0.95 or vb >= 0.95)
                             else 'WALL-INNER')
+                    # A38-11: a loop nested in another loop of this layer
+                    # whose inner side reads as void may be sparse infill
+                    # (lines 3-6 mm apart miss the 0.7-1.2 mm probes). The
+                    # material side then is only the enclosing wall: a thin
+                    # band -> WALL-INNER. A hole in a thick body keeps a deep
+                    # band and stays WALL-OUTER (R181 hole rule).
+                    if feat == 'WALL-OUTER' and nesting_inner:
+                        _mat_sign = 1 if va < vb else -1
+                        _mat_void = min(va, vb)
+                        _band = grid.material_band(pts, _mat_sign)
+                        # the material side must be at least HALF inked (a freestanding
+                        # ring with a gap beside it has no band at all) and the
+                        # band must be a real wall, not a single stray cell
+                        if (_mat_void <= 0.5 and _band is not None
+                                and 0.8 <= _band <= INNER_BAND_MAX_MM):
+                            feat = 'WALL-INNER'
                 else:
                     feat = 'WALL-INNER' if nesting_inner else 'WALL-OUTER'
             else:
@@ -29160,7 +29225,9 @@ class _GeomScan:
                 mean_gap = sum(gaps) / len(gaps)
                 if min(gaps) <= 0.05:
                     continue          # overlapping lines - not a hatch
-                feat = 'INFILL-SPARSE' if mean_gap >= 3.0 else 'INFILL-SOLID'
+                # A38-11: a true 3.0 mm spacing computes as 2.9999999999999996;
+                # compare with a 1 um tolerance so the threshold is not a coin flip
+                feat = 'INFILL-SPARSE' if mean_gap >= 3.0 - 1e-3 else 'INFILL-SOLID'
                 _c216 = None             # R216 stage 7 pending candidate
                 _sq0216 = len(self.seq193)
                 if first_layer and feat == 'INFILL-SOLID':
@@ -29252,6 +29319,21 @@ class _GeomScan:
                                     and _nb[0] < p['bbox'][2]
                                     and p['bbox'][1] < _nb[3]
                                     and _nb[1] < p['bbox'][3])]
+        # ---- A38-11 follow-up: nothing silently inherits a neighbour type ----
+        # Every extruding path of this layer must own an explicit range. A
+        # path the rules above left out (a short open arc the picture cannot
+        # read, a hatch line without a regular group, ...) previously got NO
+        # APPLY_TYPE and therefore printed and was labelled with the type of
+        # the path before it. Such a path is now CUSTOM: visible in the
+        # file, selectable in live tuning and the pre-print menu. It is NOT
+        # counted in cls_len, so COVER keeps saying how much was really read.
+        _owned = set((r[0], r[1]) for r in self.ranges[_r0:])
+        for (ij, speed, pts, plen) in polys:
+            if (ij[0], ij[1]) not in _owned:
+                self.ranges.append((ij[0], ij[1], 'CUSTOM'))
+                self.fstat.setdefault('CUSTOM', {})
+                self.fstat['CUSTOM'][round(speed, 1)] = \
+                    self.fstat['CUSTOM'].get(round(speed, 1), 0.0) + max(plen, 1e-4)
         self._prev_r0 = _r0
         # R193 (.135): the layer picture becomes 'the layer below' for the
         # next call - the air scan compares against it (kept only when
@@ -37236,10 +37318,12 @@ def watch(directory, interval=5.0, once=False):
                 with _JOB_STATE['lock']:
                     _durable_seen.difference_update(_JOB_STATE.pop('durable_retry_forget',set()))
                     old_retry_waiting=_JOB_STATE.get('durable_retry_waiting',0)
+                    old_invalid=_JOB_STATE.get('durable_invalid_ready',0)
                     old_unfed=_JOB_STATE.get('durable_unfed_parts',(0,0))
                     _JOB_STATE['durable_retry_waiting']=journal.retry_waiting()
+                    _JOB_STATE['durable_invalid_ready']=journal.invalid_ready_count()
                     _JOB_STATE['durable_unfed_parts']=journal.unfed_parts()
-                    retry_count_changed=(old_retry_waiting != _JOB_STATE['durable_retry_waiting'] or old_unfed != _JOB_STATE['durable_unfed_parts'])
+                    retry_count_changed=(old_retry_waiting != _JOB_STATE['durable_retry_waiting'] or old_invalid != _JOB_STATE['durable_invalid_ready'] or old_unfed != _JOB_STATE['durable_unfed_parts'])
                 if retry_count_changed:_genq_push()
                 _durable_seen.intersection_update(row[0] for row in records)
                 for jid, kind, payload in records:

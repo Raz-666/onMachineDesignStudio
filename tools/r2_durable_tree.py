@@ -84,7 +84,7 @@ def _relative(base,path):
 
 
 def _digest(path,tick):
-    fd=os.open(path,os.O_RDONLY|getattr(os,'O_NOFOLLOW',0));h=hashlib.sha256()
+    fd=os.open(path,os.O_RDONLY|getattr(os,'O_NOFOLLOW',0)|getattr(os,'O_NONBLOCK',0));h=hashlib.sha256()
     with os.fdopen(fd,'rb') as stream:
         before=os.fstat(stream.fileno())
         if not stat.S_ISREG(before.st_mode):raise ValueError('not a regular directory output')

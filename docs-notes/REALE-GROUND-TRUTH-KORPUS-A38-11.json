@@ -1,0 +1,1515 @@
+{
+ "pooled": {
+  "WALL-OUTER": {
+   "tp": 4728,
+   "fn": 3117,
+   "fp": 2169,
+   "precision": 0.686,
+   "recall": 0.603
+  },
+  "WALL-INNER": {
+   "tp": 6893,
+   "fn": 1833,
+   "fp": 10490,
+   "precision": 0.397,
+   "recall": 0.79
+  },
+  "INFILL-SPARSE": {
+   "tp": 4137,
+   "fn": 6158,
+   "fp": 6393,
+   "precision": 0.393,
+   "recall": 0.402
+  },
+  "INFILL-SOLID": {
+   "tp": 76,
+   "fn": 13309,
+   "fp": 104,
+   "precision": 0.422,
+   "recall": 0.006
+  },
+  "SURFACE-BOTTOM": {
+   "tp": 0,
+   "fn": 0,
+   "fp": 0,
+   "precision": null,
+   "recall": null
+  },
+  "SURFACE-TOP": {
+   "tp": 4,
+   "fn": 1786,
+   "fp": 0,
+   "precision": 1.0,
+   "recall": 0.002
+  }
+ },
+ "files": [
+  {
+   "file": "AcubeSAT_imaging-system__gcodes_CameraBase.gcode",
+   "layers": 106,
+   "type_tags": 383,
+   "tags_per_layer": 3.61,
+   "scorable": true,
+   "moves_truth": 5907,
+   "moves_got": 5907,
+   "confusion": {
+    "INFILL-SOLID -> CUSTOM": 1980,
+    "INFILL-SPARSE -> WALL-INNER": 931,
+    "INFILL-SPARSE -> CUSTOM": 578,
+    "WALL-OUTER -> WALL-INNER": 480,
+    "WALL-INNER -> WALL-INNER": 293,
+    "WALL-INNER -> WALL-OUTER": 290,
+    "WALL-OUTER -> WALL-OUTER": 260,
+    "BRIDGE -> CUSTOM": 187,
+    "SUPPORT -> CUSTOM": 186,
+    "WALL-OUTER -> OVERHANG-PERIM": 164,
+    "INFILL-SPARSE -> INFILL-SPARSE": 160,
+    "SURFACE-TOP -> CUSTOM": 155,
+    "WALL-INNER -> OVERHANG-PERIM": 140,
+    "BRIM -> WALL-OUTER": 67,
+    "BRIM -> OVERHANG-PERIM": 34,
+    "CUSTOM -> CUSTOM": 2
+   },
+   "per_feature": {
+    "WALL-OUTER": {
+     "tp": 260,
+     "fn": 644,
+     "fp": 357,
+     "precision": 0.421,
+     "recall": 0.288
+    },
+    "WALL-INNER": {
+     "tp": 293,
+     "fn": 430,
+     "fp": 1411,
+     "precision": 0.172,
+     "recall": 0.405
+    },
+    "INFILL-SPARSE": {
+     "tp": 160,
+     "fn": 1509,
+     "fp": 0,
+     "precision": 1.0,
+     "recall": 0.096
+    },
+    "INFILL-SOLID": {
+     "tp": 0,
+     "fn": 1980,
+     "fp": 0,
+     "precision": null,
+     "recall": 0.0
+    },
+    "SURFACE-BOTTOM": {
+     "tp": 0,
+     "fn": 0,
+     "fp": 0,
+     "precision": null,
+     "recall": null
+    },
+    "SURFACE-TOP": {
+     "tp": 0,
+     "fn": 155,
+     "fp": 0,
+     "precision": null,
+     "recall": 0.0
+    }
+   },
+   "per_feature_without_support_truth": {
+    "WALL-OUTER": {
+     "tp": 260,
+     "fn": 644,
+     "fp": 357,
+     "precision": 0.421,
+     "recall": 0.288
+    },
+    "WALL-INNER": {
+     "tp": 293,
+     "fn": 430,
+     "fp": 1411,
+     "precision": 0.172,
+     "recall": 0.405
+    },
+    "INFILL-SPARSE": {
+     "tp": 160,
+     "fn": 1509,
+     "fp": 0,
+     "precision": 1.0,
+     "recall": 0.096
+    },
+    "INFILL-SOLID": {
+     "tp": 0,
+     "fn": 1980,
+     "fp": 0,
+     "precision": null,
+     "recall": 0.0
+    },
+    "SURFACE-BOTTOM": {
+     "tp": 0,
+     "fn": 0,
+     "fp": 0,
+     "precision": null,
+     "recall": null
+    },
+    "SURFACE-TOP": {
+     "tp": 0,
+     "fn": 155,
+     "fp": 0,
+     "precision": null,
+     "recall": 0.0
+    }
+   },
+   "feature_moves_exact": 713,
+   "feature_moves_truth": 5431
+  },
+  {
+   "file": "AddiPii_CAD__STAND_gcode_plate_walls_0.6n_0.4mm_PLA_MK3S_15m.gcode",
+   "layers": 44,
+   "type_tags": 186,
+   "tags_per_layer": 4.23,
+   "scorable": true,
+   "moves_truth": 5085,
+   "moves_got": 5085,
+   "confusion": {
+    "WALL-INNER -> WALL-INNER": 1048,
+    "WALL-OUTER -> WALL-OUTER": 865,
+    "SUPPORT -> CUSTOM": 802,
+    "INFILL-SPARSE -> INFILL-SPARSE": 332,
+    "WALL-OUTER -> OVERHANG-PERIM": 312,
+    "INFILL-SOLID -> WALL-INNER": 276,
+    "INFILL-SOLID -> CUSTOM": 252,
+    "SUPPORT -> INFILL-SPARSE": 237,
+    "WALL-OUTER -> WALL-INNER": 122,
+    "BRIDGE -> CUSTOM": 117,
+    "INFILL-SPARSE -> WALL-INNER": 108,
+    "SUPPORT -> WALL-INNER": 100,
+    "SURFACE-TOP -> INFILL-SOLID": 85,
+    "INFILL-SOLID -> INFILL-SPARSE": 73,
+    "BRIM -> WALL-OUTER": 65,
+    "OVERHANG-PERIM -> WALL-INNER": 54,
+    "OVERHANG-PERIM -> OVERHANG-PERIM": 54,
+    "SUPPORT -> WALL-OUTER": 48,
+    "WALL-OUTER -> CUSTOM": 40,
+    "BRIM -> OVERHANG-PERIM": 33,
+    "SURFACE-TOP -> CUSTOM": 24,
+    "INFILL-SPARSE -> CUSTOM": 16,
+    "WALL-INNER -> CUSTOM": 16,
+    "SURFACE-TOP -> SURFACE-TOP": 4,
+    "CUSTOM -> CUSTOM": 2
+   },
+   "per_feature": {
+    "WALL-OUTER": {
+     "tp": 865,
+     "fn": 474,
+     "fp": 113,
+     "precision": 0.884,
+     "recall": 0.646
+    },
+    "WALL-INNER": {
+     "tp": 1048,
+     "fn": 16,
+     "fp": 660,
+     "precision": 0.614,
+     "recall": 0.985
+    },
+    "INFILL-SPARSE": {
+     "tp": 332,
+     "fn": 124,
+     "fp": 310,
+     "precision": 0.517,
+     "recall": 0.728
+    },
+    "INFILL-SOLID": {
+     "tp": 0,
+     "fn": 601,
+     "fp": 85,
+     "precision": 0.0,
+     "recall": 0.0
+    },
+    "SURFACE-BOTTOM": {
+     "tp": 0,
+     "fn": 0,
+     "fp": 0,
+     "precision": null,
+     "recall": null
+    },
+    "SURFACE-TOP": {
+     "tp": 4,
+     "fn": 109,
+     "fp": 0,
+     "precision": 1.0,
+     "recall": 0.035
+    }
+   },
+   "per_feature_without_support_truth": {
+    "WALL-OUTER": {
+     "tp": 865,
+     "fn": 474,
+     "fp": 65,
+     "precision": 0.93,
+     "recall": 0.646
+    },
+    "WALL-INNER": {
+     "tp": 1048,
+     "fn": 16,
+     "fp": 560,
+     "precision": 0.652,
+     "recall": 0.985
+    },
+    "INFILL-SPARSE": {
+     "tp": 332,
+     "fn": 124,
+     "fp": 73,
+     "precision": 0.82,
+     "recall": 0.728
+    },
+    "INFILL-SOLID": {
+     "tp": 0,
+     "fn": 601,
+     "fp": 85,
+     "precision": 0.0,
+     "recall": 0.0
+    },
+    "SURFACE-BOTTOM": {
+     "tp": 0,
+     "fn": 0,
+     "fp": 0,
+     "precision": null,
+     "recall": null
+    },
+    "SURFACE-TOP": {
+     "tp": 4,
+     "fn": 109,
+     "fp": 0,
+     "precision": 1.0,
+     "recall": 0.035
+    }
+   },
+   "feature_moves_exact": 2249,
+   "feature_moves_truth": 3573
+  },
+  {
+   "file": "Ben-F111_Ben-F18-Sim-Pit__x-PRINTED_.55_SQ_Indicator_Actuator-0.5mm_0.25n_0.15mm_PETG_MK3S_17m.gcode",
+   "layers": 65,
+   "type_tags": 262,
+   "tags_per_layer": 4.03,
+   "scorable": true,
+   "moves_truth": 4282,
+   "moves_got": 4282,
+   "confusion": {
+    "WALL-INNER -> WALL-INNER": 954,
+    "WALL-OUTER -> WALL-INNER": 488,
+    "SUPPORT -> INFILL-SPARSE": 416,
+    "INFILL-SOLID -> INFILL-SPARSE": 404,
+    "SUPPORT -> WALL-INNER": 322,
+    "INFILL-SOLID -> CUSTOM": 211,
+    "WALL-OUTER -> OVERHANG-PERIM": 206,
+    "SKIRT -> OVERHANG-PERIM": 174,
+    "GAPS -> WALL-OUTER": 168,
+    "WALL-OUTER -> WALL-OUTER": 164,
+    "WALL-INNER -> WALL-OUTER": 154,
+    "WALL-INNER -> OVERHANG-PERIM": 92,
+    "INFILL-SOLID -> WALL-INNER": 89,
+    "SKIRT -> WALL-OUTER": 87,
+    "SURFACE-TOP -> CUSTOM": 66,
+    "GAPS -> CUSTOM": 62,
+    "SUPPORT -> CUSTOM": 53,
+    "SURFACE-TOP -> INFILL-SPARSE": 45,
+    "GAPS -> INFILL-SPARSE": 20,
+    "OVERHANG-PERIM -> CUSTOM": 20,
+    "BRIDGE -> CUSTOM": 17,
+    "SUPPORT -> WALL-OUTER": 16,
+    "OVERHANG-PERIM -> INFILL-SPARSE": 15,
+    "WALL-INNER -> INFILL-SPARSE": 13,
+    "WALL-OUTER -> INFILL-SPARSE": 10,
+    "WALL-INNER -> CUSTOM": 7,
+    "INFILL-SPARSE -> CUSTOM": 4,
+    "WALL-OUTER -> CUSTOM": 3,
+    "CUSTOM -> CUSTOM": 2
+   },
+   "per_feature": {
+    "WALL-OUTER": {
+     "tp": 164,
+     "fn": 707,
+     "fp": 425,
+     "precision": 0.278,
+     "recall": 0.188
+    },
+    "WALL-INNER": {
+     "tp": 954,
+     "fn": 266,
+     "fp": 899,
+     "precision": 0.515,
+     "recall": 0.782
+    },
+    "INFILL-SPARSE": {
+     "tp": 0,
+     "fn": 4,
+     "fp": 923,
+     "precision": 0.0,
+     "recall": 0.0
+    },
+    "INFILL-SOLID": {
+     "tp": 0,
+     "fn": 704,
+     "fp": 0,
+     "precision": null,
+     "recall": 0.0
+    },
+    "SURFACE-BOTTOM": {
+     "tp": 0,
+     "fn": 0,
+     "fp": 0,
+     "precision": null,
+     "recall": null
+    },
+    "SURFACE-TOP": {
+     "tp": 0,
+     "fn": 111,
+     "fp": 0,
+     "precision": null,
+     "recall": 0.0
+    }
+   },
+   "per_feature_without_support_truth": {
+    "WALL-OUTER": {
+     "tp": 164,
+     "fn": 707,
+     "fp": 409,
+     "precision": 0.286,
+     "recall": 0.188
+    },
+    "WALL-INNER": {
+     "tp": 954,
+     "fn": 266,
+     "fp": 577,
+     "precision": 0.623,
+     "recall": 0.782
+    },
+    "INFILL-SPARSE": {
+     "tp": 0,
+     "fn": 4,
+     "fp": 507,
+     "precision": 0.0,
+     "recall": 0.0
+    },
+    "INFILL-SOLID": {
+     "tp": 0,
+     "fn": 704,
+     "fp": 0,
+     "precision": null,
+     "recall": 0.0
+    },
+    "SURFACE-BOTTOM": {
+     "tp": 0,
+     "fn": 0,
+     "fp": 0,
+     "precision": null,
+     "recall": null
+    },
+    "SURFACE-TOP": {
+     "tp": 0,
+     "fn": 111,
+     "fp": 0,
+     "precision": null,
+     "recall": 0.0
+    }
+   },
+   "feature_moves_exact": 1118,
+   "feature_moves_truth": 2910
+  },
+  {
+   "file": "DorvanFavre_dorvan__Babydoll_Produits_Babybot-01_Mechanical-01_Design_hexapod_FreeCAD_FreeCAD_ScrewTest.gcode",
+   "layers": 33,
+   "type_tags": 193,
+   "tags_per_layer": 5.85,
+   "scorable": true,
+   "moves_truth": 3970,
+   "moves_got": 3970,
+   "confusion": {
+    "WALL-INNER -> WALL-INNER": 1182,
+    "INFILL-SOLID -> WALL-INNER": 491,
+    "SUPPORT -> WALL-INNER": 428,
+    "INFILL-SOLID -> CUSTOM": 329,
+    "WALL-OUTER -> WALL-OUTER": 262,
+    "WALL-OUTER -> WALL-INNER": 256,
+    "SURFACE-TOP -> CUSTOM": 184,
+    "WALL-INNER -> CUSTOM": 175,
+    "BRIDGE -> CUSTOM": 174,
+    "INFILL-SPARSE -> WALL-INNER": 152,
+    "INFILL-SPARSE -> INFILL-SPARSE": 102,
+    "SUPPORT -> WALL-OUTER": 85,
+    "BRIM -> BRIM": 40,
+    "SUPPORT -> CUSTOM": 33,
+    "INFILL-SOLID -> INFILL-SPARSE": 26,
+    "WALL-INNER -> WALL-OUTER": 24,
+    "WALL-OUTER -> CUSTOM": 12,
+    "OVERHANG-PERIM -> CUSTOM": 7,
+    "OVERHANG-PERIM -> WALL-INNER": 4,
+    "INFILL-SPARSE -> CUSTOM": 3,
+    "OVERHANG-PERIM -> WALL-OUTER": 1
+   },
+   "per_feature": {
+    "WALL-OUTER": {
+     "tp": 262,
+     "fn": 268,
+     "fp": 110,
+     "precision": 0.704,
+     "recall": 0.494
+    },
+    "WALL-INNER": {
+     "tp": 1182,
+     "fn": 199,
+     "fp": 1331,
+     "precision": 0.47,
+     "recall": 0.856
+    },
+    "INFILL-SPARSE": {
+     "tp": 102,
+     "fn": 155,
+     "fp": 26,
+     "precision": 0.797,
+     "recall": 0.397
+    },
+    "INFILL-SOLID": {
+     "tp": 0,
+     "fn": 846,
+     "fp": 0,
+     "precision": null,
+     "recall": 0.0
+    },
+    "SURFACE-BOTTOM": {
+     "tp": 0,
+     "fn": 0,
+     "fp": 0,
+     "precision": null,
+     "recall": null
+    },
+    "SURFACE-TOP": {
+     "tp": 0,
+     "fn": 184,
+     "fp": 0,
+     "precision": null,
+     "recall": 0.0
+    }
+   },
+   "per_feature_without_support_truth": {
+    "WALL-OUTER": {
+     "tp": 262,
+     "fn": 268,
+     "fp": 25,
+     "precision": 0.913,
+     "recall": 0.494
+    },
+    "WALL-INNER": {
+     "tp": 1182,
+     "fn": 199,
+     "fp": 903,
+     "precision": 0.567,
+     "recall": 0.856
+    },
+    "INFILL-SPARSE": {
+     "tp": 102,
+     "fn": 155,
+     "fp": 26,
+     "precision": 0.797,
+     "recall": 0.397
+    },
+    "INFILL-SOLID": {
+     "tp": 0,
+     "fn": 846,
+     "fp": 0,
+     "precision": null,
+     "recall": 0.0
+    },
+    "SURFACE-BOTTOM": {
+     "tp": 0,
+     "fn": 0,
+     "fp": 0,
+     "precision": null,
+     "recall": null
+    },
+    "SURFACE-TOP": {
+     "tp": 0,
+     "fn": 184,
+     "fp": 0,
+     "precision": null,
+     "recall": 0.0
+    }
+   },
+   "feature_moves_exact": 1546,
+   "feature_moves_truth": 3198
+  },
+  {
+   "file": "EliasGajo_Machine_sauce_tomate__gcode_machinePince-pinceBarre_0.2mm_PLA_MK3S_14m.gcode",
+   "layers": 40,
+   "type_tags": 167,
+   "tags_per_layer": 4.17,
+   "scorable": true,
+   "moves_truth": 5299,
+   "moves_got": 5299,
+   "confusion": {
+    "INFILL-SPARSE -> CUSTOM": 3358,
+    "INFILL-SPARSE -> INFILL-SPARSE": 469,
+    "INFILL-SOLID -> CUSTOM": 319,
+    "SUPPORT -> INFILL-SPARSE": 281,
+    "WALL-OUTER -> WALL-OUTER": 180,
+    "INFILL-SOLID -> WALL-INNER": 159,
+    "WALL-INNER -> WALL-INNER": 155,
+    "SURFACE-TOP -> INFILL-SPARSE": 133,
+    "SUPPORT -> CUSTOM": 71,
+    "BRIM -> WALL-OUTER": 50,
+    "SUPPORT -> WALL-INNER": 50,
+    "WALL-INNER -> WALL-OUTER": 35,
+    "WALL-OUTER -> WALL-INNER": 17,
+    "INFILL-SOLID -> INFILL-SPARSE": 11,
+    "OVERHANG-PERIM -> WALL-INNER": 7,
+    "CUSTOM -> CUSTOM": 2,
+    "WALL-INNER -> CUSTOM": 2
+   },
+   "per_feature": {
+    "WALL-OUTER": {
+     "tp": 180,
+     "fn": 17,
+     "fp": 85,
+     "precision": 0.679,
+     "recall": 0.914
+    },
+    "WALL-INNER": {
+     "tp": 155,
+     "fn": 37,
+     "fp": 233,
+     "precision": 0.399,
+     "recall": 0.807
+    },
+    "INFILL-SPARSE": {
+     "tp": 469,
+     "fn": 3358,
+     "fp": 425,
+     "precision": 0.525,
+     "recall": 0.123
+    },
+    "INFILL-SOLID": {
+     "tp": 0,
+     "fn": 489,
+     "fp": 0,
+     "precision": null,
+     "recall": 0.0
+    },
+    "SURFACE-BOTTOM": {
+     "tp": 0,
+     "fn": 0,
+     "fp": 0,
+     "precision": null,
+     "recall": null
+    },
+    "SURFACE-TOP": {
+     "tp": 0,
+     "fn": 133,
+     "fp": 0,
+     "precision": null,
+     "recall": 0.0
+    }
+   },
+   "per_feature_without_support_truth": {
+    "WALL-OUTER": {
+     "tp": 180,
+     "fn": 17,
+     "fp": 85,
+     "precision": 0.679,
+     "recall": 0.914
+    },
+    "WALL-INNER": {
+     "tp": 155,
+     "fn": 37,
+     "fp": 183,
+     "precision": 0.459,
+     "recall": 0.807
+    },
+    "INFILL-SPARSE": {
+     "tp": 469,
+     "fn": 3358,
+     "fp": 144,
+     "precision": 0.765,
+     "recall": 0.123
+    },
+    "INFILL-SOLID": {
+     "tp": 0,
+     "fn": 489,
+     "fp": 0,
+     "precision": null,
+     "recall": 0.0
+    },
+    "SURFACE-BOTTOM": {
+     "tp": 0,
+     "fn": 0,
+     "fp": 0,
+     "precision": null,
+     "recall": null
+    },
+    "SURFACE-TOP": {
+     "tp": 0,
+     "fn": 133,
+     "fp": 0,
+     "precision": null,
+     "recall": 0.0
+    }
+   },
+   "feature_moves_exact": 804,
+   "feature_moves_truth": 4838
+  },
+  {
+   "file": "I2oman_Smart_Heating__Smart_Heating_3DModels_G-code_Anycubic_Kobra_2_0.4mm_nozzle_Smart_Heating_Wall_-0.2-17m.gcode",
+   "layers": 15,
+   "type_tags": 189,
+   "tags_per_layer": 12.6,
+   "scorable": true,
+   "moves_truth": 6685,
+   "moves_got": 6685,
+   "confusion": {
+    "IRONING -> CUSTOM": 3475,
+    "INFILL-SOLID -> CUSTOM": 868,
+    "SUPPORT -> INFILL-SPARSE": 385,
+    "WALL-INNER -> WALL-INNER": 259,
+    "SURFACE-TOP -> CUSTOM": 247,
+    "BRIDGE -> CUSTOM": 238,
+    "WALL-OUTER -> WALL-OUTER": 225,
+    "SURFACE-TOP -> INFILL-SPARSE": 218,
+    "INFILL-SPARSE -> INFILL-SPARSE": 154,
+    "BRIM -> WALL-OUTER": 90,
+    "WALL-INNER -> WALL-OUTER": 77,
+    "WALL-OUTER -> CUSTOM": 64,
+    "WALL-INNER -> CUSTOM": 59,
+    "SUPPORT -> CUSTOM": 57,
+    "BRIM -> WALL-INNER": 49,
+    "GAPS -> CUSTOM": 39,
+    "SUPPORT -> WALL-INNER": 36,
+    "GAPS -> INFILL-SPARSE": 32,
+    "OVERHANG-PERIM -> CUSTOM": 24,
+    "OVERHANG-PERIM -> OVERHANG-PERIM": 20,
+    "INFILL-SOLID -> WALL-INNER": 19,
+    "WALL-OUTER -> INFILL-SPARSE": 13,
+    "WALL-INNER -> INFILL-SPARSE": 13,
+    "GAPS -> INFILL-SOLID": 11,
+    "INFILL-SOLID -> INFILL-SPARSE": 7,
+    "WALL-OUTER -> WALL-INNER": 5,
+    "CUSTOM -> CUSTOM": 1
+   },
+   "per_feature": {
+    "WALL-OUTER": {
+     "tp": 225,
+     "fn": 82,
+     "fp": 167,
+     "precision": 0.574,
+     "recall": 0.733
+    },
+    "WALL-INNER": {
+     "tp": 259,
+     "fn": 149,
+     "fp": 109,
+     "precision": 0.704,
+     "recall": 0.635
+    },
+    "INFILL-SPARSE": {
+     "tp": 154,
+     "fn": 0,
+     "fp": 668,
+     "precision": 0.187,
+     "recall": 1.0
+    },
+    "INFILL-SOLID": {
+     "tp": 0,
+     "fn": 894,
+     "fp": 11,
+     "precision": 0.0,
+     "recall": 0.0
+    },
+    "SURFACE-BOTTOM": {
+     "tp": 0,
+     "fn": 0,
+     "fp": 0,
+     "precision": null,
+     "recall": null
+    },
+    "SURFACE-TOP": {
+     "tp": 0,
+     "fn": 465,
+     "fp": 0,
+     "precision": null,
+     "recall": 0.0
+    }
+   },
+   "per_feature_without_support_truth": {
+    "WALL-OUTER": {
+     "tp": 225,
+     "fn": 82,
+     "fp": 167,
+     "precision": 0.574,
+     "recall": 0.733
+    },
+    "WALL-INNER": {
+     "tp": 259,
+     "fn": 149,
+     "fp": 73,
+     "precision": 0.78,
+     "recall": 0.635
+    },
+    "INFILL-SPARSE": {
+     "tp": 154,
+     "fn": 0,
+     "fp": 283,
+     "precision": 0.352,
+     "recall": 1.0
+    },
+    "INFILL-SOLID": {
+     "tp": 0,
+     "fn": 894,
+     "fp": 11,
+     "precision": 0.0,
+     "recall": 0.0
+    },
+    "SURFACE-BOTTOM": {
+     "tp": 0,
+     "fn": 0,
+     "fp": 0,
+     "precision": null,
+     "recall": null
+    },
+    "SURFACE-TOP": {
+     "tp": 0,
+     "fn": 465,
+     "fp": 0,
+     "precision": null,
+     "recall": 0.0
+    }
+   },
+   "feature_moves_exact": 638,
+   "feature_moves_truth": 2228
+  },
+  {
+   "file": "JPChurchouse_Capstone__4__HelmetLights_SolidWorks_Shell-Lid-REV-P1.6_0.2mm_PLA_MINI_23m.gcode",
+   "layers": 55,
+   "type_tags": 130,
+   "tags_per_layer": 2.36,
+   "scorable": false,
+   "reason": "tags too sparse (2.36 per layer, need >= 3.0): last-tag-wins is not a valid truth here"
+  },
+  {
+   "file": "JoshTheDerf_cubbyslicer__src_preview___fixtures___prusa-style.gcode",
+   "layers": 3,
+   "type_tags": 16,
+   "tags_per_layer": 5.33,
+   "scorable": true,
+   "moves_truth": 22,
+   "moves_got": 22,
+   "confusion": {
+    "WALL-OUTER -> WALL-OUTER": 4,
+    "WALL-INNER -> WALL-OUTER": 4,
+    "SUPPORT -> WALL-OUTER": 2,
+    "WALL-OUTER -> CUSTOM": 2,
+    "CUSTOM -> CUSTOM": 1,
+    "INFILL-SPARSE -> WALL-OUTER": 1,
+    "BRIM -> WALL-OUTER": 1,
+    "INFILL-SOLID -> WALL-OUTER": 1,
+    "SURFACE-TOP -> WALL-OUTER": 1,
+    "BRIDGE -> WALL-OUTER": 1,
+    "GAPS -> WALL-OUTER": 1,
+    "OVERHANG-PERIM -> WALL-OUTER": 1,
+    "PRIME-TOWER -> WALL-OUTER": 1,
+    "IRONING -> WALL-OUTER": 1
+   },
+   "per_feature": {
+    "WALL-OUTER": {
+     "tp": 4,
+     "fn": 2,
+     "fp": 15,
+     "precision": 0.211,
+     "recall": 0.667
+    },
+    "WALL-INNER": {
+     "tp": 0,
+     "fn": 4,
+     "fp": 0,
+     "precision": null,
+     "recall": 0.0
+    },
+    "INFILL-SPARSE": {
+     "tp": 0,
+     "fn": 1,
+     "fp": 0,
+     "precision": null,
+     "recall": 0.0
+    },
+    "INFILL-SOLID": {
+     "tp": 0,
+     "fn": 1,
+     "fp": 0,
+     "precision": null,
+     "recall": 0.0
+    },
+    "SURFACE-BOTTOM": {
+     "tp": 0,
+     "fn": 0,
+     "fp": 0,
+     "precision": null,
+     "recall": null
+    },
+    "SURFACE-TOP": {
+     "tp": 0,
+     "fn": 1,
+     "fp": 0,
+     "precision": null,
+     "recall": 0.0
+    }
+   },
+   "per_feature_without_support_truth": {
+    "WALL-OUTER": {
+     "tp": 4,
+     "fn": 2,
+     "fp": 13,
+     "precision": 0.235,
+     "recall": 0.667
+    },
+    "WALL-INNER": {
+     "tp": 0,
+     "fn": 4,
+     "fp": 0,
+     "precision": null,
+     "recall": 0.0
+    },
+    "INFILL-SPARSE": {
+     "tp": 0,
+     "fn": 1,
+     "fp": 0,
+     "precision": null,
+     "recall": 0.0
+    },
+    "INFILL-SOLID": {
+     "tp": 0,
+     "fn": 1,
+     "fp": 0,
+     "precision": null,
+     "recall": 0.0
+    },
+    "SURFACE-BOTTOM": {
+     "tp": 0,
+     "fn": 0,
+     "fp": 0,
+     "precision": null,
+     "recall": null
+    },
+    "SURFACE-TOP": {
+     "tp": 0,
+     "fn": 1,
+     "fp": 0,
+     "precision": null,
+     "recall": 0.0
+    }
+   },
+   "feature_moves_exact": 4,
+   "feature_moves_truth": 13
+  },
+  {
+   "file": "KravitzLabDevices_FED3__3Ddesigns_Older_designs_GCODE_Prusa_i3_MK3_August2020_.gcode_FED3angled_June2020_Nose.gcode",
+   "layers": 90,
+   "type_tags": 616,
+   "tags_per_layer": 6.84,
+   "scorable": true,
+   "moves_truth": 4091,
+   "moves_got": 4091,
+   "confusion": {
+    "WALL-OUTER -> WALL-OUTER": 971,
+    "WALL-INNER -> WALL-INNER": 667,
+    "INFILL-SOLID -> INFILL-SPARSE": 620,
+    "SUPPORT -> INFILL-SPARSE": 442,
+    "WALL-OUTER -> WALL-INNER": 310,
+    "WALL-INNER -> WALL-OUTER": 168,
+    "SUPPORT -> CUSTOM": 161,
+    "GAPS -> CUSTOM": 127,
+    "SKIRT -> WALL-OUTER": 112,
+    "WALL-INNER -> CUSTOM": 88,
+    "SURFACE-TOP -> INFILL-SPARSE": 77,
+    "INFILL-SPARSE -> INFILL-SPARSE": 60,
+    "SKIRT -> OVERHANG-PERIM": 56,
+    "BRIDGE -> INFILL-SPARSE": 44,
+    "WALL-OUTER -> OVERHANG-PERIM": 36,
+    "WALL-OUTER -> CUSTOM": 34,
+    "OVERHANG-PERIM -> CUSTOM": 19,
+    "INFILL-SOLID -> WALL-INNER": 19,
+    "OVERHANG-PERIM -> WALL-INNER": 16,
+    "WALL-INNER -> INFILL-SPARSE": 16,
+    "WALL-OUTER -> INFILL-SPARSE": 14,
+    "OVERHANG-PERIM -> INFILL-SPARSE": 14,
+    "INFILL-SOLID -> CUSTOM": 12,
+    "OVERHANG-PERIM -> OVERHANG-PERIM": 6,
+    "CUSTOM -> CUSTOM": 2
+   },
+   "per_feature": {
+    "WALL-OUTER": {
+     "tp": 971,
+     "fn": 394,
+     "fp": 280,
+     "precision": 0.776,
+     "recall": 0.711
+    },
+    "WALL-INNER": {
+     "tp": 667,
+     "fn": 272,
+     "fp": 345,
+     "precision": 0.659,
+     "recall": 0.71
+    },
+    "INFILL-SPARSE": {
+     "tp": 60,
+     "fn": 0,
+     "fp": 1227,
+     "precision": 0.047,
+     "recall": 1.0
+    },
+    "INFILL-SOLID": {
+     "tp": 0,
+     "fn": 651,
+     "fp": 0,
+     "precision": null,
+     "recall": 0.0
+    },
+    "SURFACE-BOTTOM": {
+     "tp": 0,
+     "fn": 0,
+     "fp": 0,
+     "precision": null,
+     "recall": null
+    },
+    "SURFACE-TOP": {
+     "tp": 0,
+     "fn": 77,
+     "fp": 0,
+     "precision": null,
+     "recall": 0.0
+    }
+   },
+   "per_feature_without_support_truth": {
+    "WALL-OUTER": {
+     "tp": 971,
+     "fn": 394,
+     "fp": 280,
+     "precision": 0.776,
+     "recall": 0.711
+    },
+    "WALL-INNER": {
+     "tp": 667,
+     "fn": 272,
+     "fp": 345,
+     "precision": 0.659,
+     "recall": 0.71
+    },
+    "INFILL-SPARSE": {
+     "tp": 60,
+     "fn": 0,
+     "fp": 785,
+     "precision": 0.071,
+     "recall": 1.0
+    },
+    "INFILL-SOLID": {
+     "tp": 0,
+     "fn": 651,
+     "fp": 0,
+     "precision": null,
+     "recall": 0.0
+    },
+    "SURFACE-BOTTOM": {
+     "tp": 0,
+     "fn": 0,
+     "fp": 0,
+     "precision": null,
+     "recall": null
+    },
+    "SURFACE-TOP": {
+     "tp": 0,
+     "fn": 77,
+     "fp": 0,
+     "precision": null,
+     "recall": 0.0
+    }
+   },
+   "feature_moves_exact": 1698,
+   "feature_moves_truth": 3092
+  },
+  {
+   "file": "LeaGuyon_M1__Conception_circuit_ATCE_case_Couvercle_PCB-Body.gcode",
+   "layers": 23,
+   "type_tags": 155,
+   "tags_per_layer": 6.74,
+   "scorable": true,
+   "moves_truth": 5184,
+   "moves_got": 5184,
+   "confusion": {
+    "INFILL-SOLID -> CUSTOM": 1654,
+    "WALL-INNER -> WALL-INNER": 613,
+    "INFILL-SPARSE -> CUSTOM": 538,
+    "BRIM -> WALL-INNER": 533,
+    "SURFACE-TOP -> CUSTOM": 340,
+    "WALL-OUTER -> WALL-OUTER": 336,
+    "INFILL-SOLID -> WALL-INNER": 264,
+    "INFILL-SPARSE -> INFILL-SPARSE": 233,
+    "BRIDGE -> CUSTOM": 188,
+    "WALL-OUTER -> WALL-INNER": 138,
+    "WALL-INNER -> WALL-OUTER": 70,
+    "INFILL-SPARSE -> WALL-INNER": 60,
+    "BRIM -> WALL-OUTER": 46,
+    "WALL-OUTER -> OVERHANG-PERIM": 38,
+    "SUPPORT -> WALL-INNER": 32,
+    "WALL-INNER -> CUSTOM": 25,
+    "WALL-OUTER -> CUSTOM": 16,
+    "SUPPORT -> WALL-OUTER": 16,
+    "SURFACE-TOP -> INFILL-SPARSE": 15,
+    "BRIDGE -> INFILL-SPARSE": 9,
+    "WALL-OUTER -> INFILL-SOLID": 7,
+    "INFILL-SOLID -> INFILL-SPARSE": 6,
+    "CUSTOM -> CUSTOM": 2,
+    "SUPPORT -> CUSTOM": 2,
+    "OVERHANG-PERIM -> WALL-INNER": 2,
+    "SUPPORT -> INFILL-SOLID": 1
+   },
+   "per_feature": {
+    "WALL-OUTER": {
+     "tp": 336,
+     "fn": 199,
+     "fp": 132,
+     "precision": 0.718,
+     "recall": 0.628
+    },
+    "WALL-INNER": {
+     "tp": 613,
+     "fn": 95,
+     "fp": 1029,
+     "precision": 0.373,
+     "recall": 0.866
+    },
+    "INFILL-SPARSE": {
+     "tp": 233,
+     "fn": 598,
+     "fp": 30,
+     "precision": 0.886,
+     "recall": 0.28
+    },
+    "INFILL-SOLID": {
+     "tp": 0,
+     "fn": 1924,
+     "fp": 8,
+     "precision": 0.0,
+     "recall": 0.0
+    },
+    "SURFACE-BOTTOM": {
+     "tp": 0,
+     "fn": 0,
+     "fp": 0,
+     "precision": null,
+     "recall": null
+    },
+    "SURFACE-TOP": {
+     "tp": 0,
+     "fn": 355,
+     "fp": 0,
+     "precision": null,
+     "recall": 0.0
+    }
+   },
+   "per_feature_without_support_truth": {
+    "WALL-OUTER": {
+     "tp": 336,
+     "fn": 199,
+     "fp": 116,
+     "precision": 0.743,
+     "recall": 0.628
+    },
+    "WALL-INNER": {
+     "tp": 613,
+     "fn": 95,
+     "fp": 997,
+     "precision": 0.381,
+     "recall": 0.866
+    },
+    "INFILL-SPARSE": {
+     "tp": 233,
+     "fn": 598,
+     "fp": 30,
+     "precision": 0.886,
+     "recall": 0.28
+    },
+    "INFILL-SOLID": {
+     "tp": 0,
+     "fn": 1924,
+     "fp": 7,
+     "precision": 0.0,
+     "recall": 0.0
+    },
+    "SURFACE-BOTTOM": {
+     "tp": 0,
+     "fn": 0,
+     "fp": 0,
+     "precision": null,
+     "recall": null
+    },
+    "SURFACE-TOP": {
+     "tp": 0,
+     "fn": 355,
+     "fp": 0,
+     "precision": null,
+     "recall": 0.0
+    }
+   },
+   "feature_moves_exact": 1182,
+   "feature_moves_truth": 4353
+  },
+  {
+   "file": "LucaTomei_FlyingBear-Gost-5__Projects_Copertura_plexiglass_Files_Struttura_gcode_ld_holder_50.gcode",
+   "layers": 53,
+   "type_tags": 169,
+   "tags_per_layer": 3.19,
+   "scorable": true,
+   "moves_truth": 9875,
+   "moves_got": 9875,
+   "confusion": {
+    "INFILL-SPARSE -> INFILL-SPARSE": 2398,
+    "INFILL-SOLID -> INFILL-SPARSE": 1555,
+    "SUPPORT -> WALL-INNER": 1415,
+    "INFILL-SOLID -> CUSTOM": 1377,
+    "SUPPORT -> CUSTOM": 1362,
+    "SUPPORT -> INFILL-SPARSE": 749,
+    "WALL-INNER -> WALL-INNER": 426,
+    "BRIDGE -> CUSTOM": 217,
+    "WALL-OUTER -> WALL-OUTER": 172,
+    "SKIRT -> WALL-OUTER": 81,
+    "WALL-OUTER -> OVERHANG-PERIM": 56,
+    "GAPS -> CUSTOM": 17,
+    "WALL-INNER -> WALL-OUTER": 12,
+    "OVERHANG-PERIM -> WALL-INNER": 9,
+    "WALL-OUTER -> WALL-INNER": 8,
+    "WALL-INNER -> CUSTOM": 6,
+    "WALL-OUTER -> CUSTOM": 6,
+    "WALL-INNER -> OVERHANG-PERIM": 4,
+    "OVERHANG-PERIM -> CUSTOM": 4,
+    "CUSTOM -> CUSTOM": 1
+   },
+   "per_feature": {
+    "WALL-OUTER": {
+     "tp": 172,
+     "fn": 70,
+     "fp": 93,
+     "precision": 0.649,
+     "recall": 0.711
+    },
+    "WALL-INNER": {
+     "tp": 426,
+     "fn": 22,
+     "fp": 1432,
+     "precision": 0.229,
+     "recall": 0.951
+    },
+    "INFILL-SPARSE": {
+     "tp": 2398,
+     "fn": 0,
+     "fp": 2304,
+     "precision": 0.51,
+     "recall": 1.0
+    },
+    "INFILL-SOLID": {
+     "tp": 0,
+     "fn": 2932,
+     "fp": 0,
+     "precision": null,
+     "recall": 0.0
+    },
+    "SURFACE-BOTTOM": {
+     "tp": 0,
+     "fn": 0,
+     "fp": 0,
+     "precision": null,
+     "recall": null
+    },
+    "SURFACE-TOP": {
+     "tp": 0,
+     "fn": 0,
+     "fp": 0,
+     "precision": null,
+     "recall": null
+    }
+   },
+   "per_feature_without_support_truth": {
+    "WALL-OUTER": {
+     "tp": 172,
+     "fn": 70,
+     "fp": 93,
+     "precision": 0.649,
+     "recall": 0.711
+    },
+    "WALL-INNER": {
+     "tp": 426,
+     "fn": 22,
+     "fp": 17,
+     "precision": 0.962,
+     "recall": 0.951
+    },
+    "INFILL-SPARSE": {
+     "tp": 2398,
+     "fn": 0,
+     "fp": 1555,
+     "precision": 0.607,
+     "recall": 1.0
+    },
+    "INFILL-SOLID": {
+     "tp": 0,
+     "fn": 2932,
+     "fp": 0,
+     "precision": null,
+     "recall": 0.0
+    },
+    "SURFACE-BOTTOM": {
+     "tp": 0,
+     "fn": 0,
+     "fp": 0,
+     "precision": null,
+     "recall": null
+    },
+    "SURFACE-TOP": {
+     "tp": 0,
+     "fn": 0,
+     "fp": 0,
+     "precision": null,
+     "recall": null
+    }
+   },
+   "feature_moves_exact": 2996,
+   "feature_moves_truth": 6020
+  },
+  {
+   "file": "MikeRatcliffe_3D-Printing__Pegboard_Hook_Hook_Small_PETG.gcode",
+   "layers": 20,
+   "type_tags": 100,
+   "tags_per_layer": 5.0,
+   "scorable": true,
+   "moves_truth": 7933,
+   "moves_got": 7933,
+   "confusion": {
+    "INFILL-SOLID -> WALL-INNER": 1441,
+    "WALL-INNER -> WALL-INNER": 1296,
+    "WALL-OUTER -> WALL-OUTER": 1289,
+    "BRIM -> WALL-INNER": 763,
+    "INFILL-SOLID -> CUSTOM": 552,
+    "SUPPORT -> WALL-INNER": 318,
+    "INFILL-SPARSE -> WALL-INNER": 309,
+    "INFILL-SOLID -> INFILL-SPARSE": 294,
+    "WALL-INNER -> WALL-OUTER": 270,
+    "INFILL-SPARSE -> INFILL-SPARSE": 229,
+    "WALL-OUTER -> WALL-INNER": 191,
+    "SURFACE-TOP -> CUSTOM": 188,
+    "BRIDGE -> CUSTOM": 159,
+    "BRIM -> WALL-OUTER": 101,
+    "INFILL-SPARSE -> CUSTOM": 100,
+    "SUPPORT -> CUSTOM": 91,
+    "INFILL-SOLID -> INFILL-SOLID": 76,
+    "WALL-INNER -> INFILL-SPARSE": 65,
+    "WALL-OUTER -> INFILL-SPARSE": 58,
+    "SUPPORT -> INFILL-SPARSE": 48,
+    "SUPPORT -> WALL-OUTER": 21,
+    "OVERHANG-PERIM -> WALL-INNER": 19,
+    "OVERHANG-PERIM -> CUSTOM": 19,
+    "WALL-OUTER -> CUSTOM": 11,
+    "WALL-INNER -> CUSTOM": 8,
+    "SURFACE-TOP -> INFILL-SPARSE": 8,
+    "BRIDGE -> INFILL-SPARSE": 7,
+    "CUSTOM -> CUSTOM": 2
+   },
+   "per_feature": {
+    "WALL-OUTER": {
+     "tp": 1289,
+     "fn": 260,
+     "fp": 392,
+     "precision": 0.767,
+     "recall": 0.832
+    },
+    "WALL-INNER": {
+     "tp": 1296,
+     "fn": 343,
+     "fp": 3041,
+     "precision": 0.299,
+     "recall": 0.791
+    },
+    "INFILL-SPARSE": {
+     "tp": 229,
+     "fn": 409,
+     "fp": 480,
+     "precision": 0.323,
+     "recall": 0.359
+    },
+    "INFILL-SOLID": {
+     "tp": 76,
+     "fn": 2287,
+     "fp": 0,
+     "precision": 1.0,
+     "recall": 0.032
+    },
+    "SURFACE-BOTTOM": {
+     "tp": 0,
+     "fn": 0,
+     "fp": 0,
+     "precision": null,
+     "recall": null
+    },
+    "SURFACE-TOP": {
+     "tp": 0,
+     "fn": 196,
+     "fp": 0,
+     "precision": null,
+     "recall": 0.0
+    }
+   },
+   "per_feature_without_support_truth": {
+    "WALL-OUTER": {
+     "tp": 1289,
+     "fn": 260,
+     "fp": 371,
+     "precision": 0.777,
+     "recall": 0.832
+    },
+    "WALL-INNER": {
+     "tp": 1296,
+     "fn": 343,
+     "fp": 2723,
+     "precision": 0.322,
+     "recall": 0.791
+    },
+    "INFILL-SPARSE": {
+     "tp": 229,
+     "fn": 409,
+     "fp": 432,
+     "precision": 0.346,
+     "recall": 0.359
+    },
+    "INFILL-SOLID": {
+     "tp": 76,
+     "fn": 2287,
+     "fp": 0,
+     "precision": 1.0,
+     "recall": 0.032
+    },
+    "SURFACE-BOTTOM": {
+     "tp": 0,
+     "fn": 0,
+     "fp": 0,
+     "precision": null,
+     "recall": null
+    },
+    "SURFACE-TOP": {
+     "tp": 0,
+     "fn": 196,
+     "fp": 0,
+     "precision": null,
+     "recall": 0.0
+    }
+   },
+   "feature_moves_exact": 2890,
+   "feature_moves_truth": 6385
+  },
+  {
+   "file": "PeicuBogdan_rotary-delta-simulator__examples_springycat_motion_test_first_layer_zplus40.gcode",
+   "layers": 1,
+   "type_tags": 39,
+   "tags_per_layer": 39.0,
+   "scorable": true,
+   "moves_truth": 0,
+   "moves_got": 0,
+   "confusion": {},
+   "per_feature": {
+    "WALL-OUTER": {
+     "tp": 0,
+     "fn": 0,
+     "fp": 0,
+     "precision": null,
+     "recall": null
+    },
+    "WALL-INNER": {
+     "tp": 0,
+     "fn": 0,
+     "fp": 0,
+     "precision": null,
+     "recall": null
+    },
+    "INFILL-SPARSE": {
+     "tp": 0,
+     "fn": 0,
+     "fp": 0,
+     "precision": null,
+     "recall": null
+    },
+    "INFILL-SOLID": {
+     "tp": 0,
+     "fn": 0,
+     "fp": 0,
+     "precision": null,
+     "recall": null
+    },
+    "SURFACE-BOTTOM": {
+     "tp": 0,
+     "fn": 0,
+     "fp": 0,
+     "precision": null,
+     "recall": null
+    },
+    "SURFACE-TOP": {
+     "tp": 0,
+     "fn": 0,
+     "fp": 0,
+     "precision": null,
+     "recall": null
+    }
+   },
+   "per_feature_without_support_truth": {
+    "WALL-OUTER": {
+     "tp": 0,
+     "fn": 0,
+     "fp": 0,
+     "precision": null,
+     "recall": null
+    },
+    "WALL-INNER": {
+     "tp": 0,
+     "fn": 0,
+     "fp": 0,
+     "precision": null,
+     "recall": null
+    },
+    "INFILL-SPARSE": {
+     "tp": 0,
+     "fn": 0,
+     "fp": 0,
+     "precision": null,
+     "recall": null
+    },
+    "INFILL-SOLID": {
+     "tp": 0,
+     "fn": 0,
+     "fp": 0,
+     "precision": null,
+     "recall": null
+    },
+    "SURFACE-BOTTOM": {
+     "tp": 0,
+     "fn": 0,
+     "fp": 0,
+     "precision": null,
+     "recall": null
+    },
+    "SURFACE-TOP": {
+     "tp": 0,
+     "fn": 0,
+     "fp": 0,
+     "precision": null,
+     "recall": null
+    }
+   },
+   "feature_moves_exact": 0,
+   "feature_moves_truth": 0
+  }
+ ]
+}

@@ -1,0 +1,201 @@
+{
+ "pooled": {
+  "WALL-OUTER": {
+   "tp": 35631,
+   "fn": 13816,
+   "fp": 101926,
+   "precision": 0.259,
+   "recall": 0.721
+  },
+  "WALL-INNER": {
+   "tp": 14564,
+   "fn": 2194,
+   "fp": 64432,
+   "precision": 0.184,
+   "recall": 0.869
+  },
+  "INFILL-SPARSE": {
+   "tp": 143,
+   "fn": 0,
+   "fp": 7166,
+   "precision": 0.02,
+   "recall": 1.0
+  },
+  "INFILL-SOLID": {
+   "tp": 69,
+   "fn": 4257,
+   "fp": 81,
+   "precision": 0.46,
+   "recall": 0.016
+  },
+  "SURFACE-BOTTOM": {
+   "tp": 0,
+   "fn": 0,
+   "fp": 0,
+   "precision": null,
+   "recall": null
+  },
+  "SURFACE-TOP": {
+   "tp": 0,
+   "fn": 136,
+   "fp": 0,
+   "precision": null,
+   "recall": 0.0
+  }
+ },
+ "files": [
+  {
+   "file": "MAN_V3.gcode.gz",
+   "layers": 323,
+   "type_tags": 1914,
+   "tags_per_layer": 5.93,
+   "scorable": true,
+   "moves_truth": 228780,
+   "moves_got": 228780,
+   "confusion": {
+    "SUPPORT -> WALL-OUTER": 101352,
+    "SUPPORT -> WALL-INNER": 44977,
+    "WALL-OUTER -> WALL-OUTER": 35631,
+    "WALL-INNER -> WALL-INNER": 14564,
+    "WALL-OUTER -> WALL-INNER": 12037,
+    "IRONING -> INFILL-SPARSE": 5436,
+    "BRIM -> WALL-INNER": 4043,
+    "INFILL-SOLID -> WALL-INNER": 3075,
+    "WALL-INNER -> CUSTOM": 1236,
+    "IRONING -> CUSTOM": 1022,
+    "INFILL-SOLID -> CUSTOM": 984,
+    "WALL-OUTER -> CUSTOM": 960,
+    "WALL-OUTER -> INFILL-SPARSE": 784,
+    "WALL-INNER -> WALL-OUTER": 541,
+    "WALL-INNER -> INFILL-SPARSE": 374,
+    "SUPPORT -> CUSTOM": 263,
+    "SUPPORT -> INFILL-SPARSE": 238,
+    "INFILL-SOLID -> INFILL-SPARSE": 195,
+    "INFILL-SPARSE -> INFILL-SPARSE": 143,
+    "OVERHANG-PERIM -> CUSTOM": 142,
+    "OVERHANG-PERIM -> WALL-INNER": 139,
+    "SURFACE-TOP -> WALL-INNER": 134,
+    "BRIDGE -> CUSTOM": 128,
+    "BRIDGE -> INFILL-SPARSE": 104,
+    "INFILL-SOLID -> INFILL-SOLID": 69,
+    "WALL-INNER -> INFILL-SOLID": 43,
+    "OVERHANG-PERIM -> INFILL-SPARSE": 35,
+    "IRONING -> WALL-OUTER": 30,
+    "IRONING -> WALL-INNER": 27,
+    "WALL-OUTER -> INFILL-SOLID": 25,
+    "BRIM -> OVERHANG-PERIM": 19,
+    "OVERHANG-PERIM -> INFILL-SOLID": 13,
+    "WALL-OUTER -> OVERHANG-PERIM": 10,
+    "INFILL-SOLID -> WALL-OUTER": 3,
+    "CUSTOM -> CUSTOM": 2,
+    "SURFACE-TOP -> CUSTOM": 2
+   },
+   "per_feature": {
+    "WALL-OUTER": {
+     "tp": 35631,
+     "fn": 13816,
+     "fp": 101926,
+     "precision": 0.259,
+     "recall": 0.721
+    },
+    "WALL-INNER": {
+     "tp": 14564,
+     "fn": 2194,
+     "fp": 64432,
+     "precision": 0.184,
+     "recall": 0.869
+    },
+    "INFILL-SPARSE": {
+     "tp": 143,
+     "fn": 0,
+     "fp": 7166,
+     "precision": 0.02,
+     "recall": 1.0
+    },
+    "INFILL-SOLID": {
+     "tp": 69,
+     "fn": 4257,
+     "fp": 81,
+     "precision": 0.46,
+     "recall": 0.016
+    },
+    "SURFACE-BOTTOM": {
+     "tp": 0,
+     "fn": 0,
+     "fp": 0,
+     "precision": null,
+     "recall": null
+    },
+    "SURFACE-TOP": {
+     "tp": 0,
+     "fn": 136,
+     "fp": 0,
+     "precision": null,
+     "recall": 0.0
+    }
+   },
+   "per_feature_without_support_truth": {
+    "WALL-OUTER": {
+     "tp": 35631,
+     "fn": 13816,
+     "fp": 574,
+     "precision": 0.984,
+     "recall": 0.721
+    },
+    "WALL-INNER": {
+     "tp": 14564,
+     "fn": 2194,
+     "fp": 19455,
+     "precision": 0.428,
+     "recall": 0.869
+    },
+    "INFILL-SPARSE": {
+     "tp": 143,
+     "fn": 0,
+     "fp": 6928,
+     "precision": 0.02,
+     "recall": 1.0
+    },
+    "INFILL-SOLID": {
+     "tp": 69,
+     "fn": 4257,
+     "fp": 81,
+     "precision": 0.46,
+     "recall": 0.016
+    },
+    "SURFACE-BOTTOM": {
+     "tp": 0,
+     "fn": 0,
+     "fp": 0,
+     "precision": null,
+     "recall": null
+    },
+    "SURFACE-TOP": {
+     "tp": 0,
+     "fn": 136,
+     "fp": 0,
+     "precision": null,
+     "recall": 0.0
+    }
+   },
+   "feature_moves_exact": 50407,
+   "feature_moves_truth": 70810
+  },
+  {
+   "file": "bigrose_020mm.gcode.gz",
+   "layers": 251,
+   "type_tags": 36,
+   "tags_per_layer": 0.14,
+   "scorable": false,
+   "reason": "tags too sparse (0.14 per layer, need >= 3.0): last-tag-wins is not a valid truth here"
+  },
+  {
+   "file": "rose_215c_pla.gcode.gz",
+   "layers": 242,
+   "type_tags": 36,
+   "tags_per_layer": 0.15,
+   "scorable": false,
+   "reason": "tags too sparse (0.15 per layer, need >= 3.0): last-tag-wins is not a valid truth here"
+  }
+ ]
+}

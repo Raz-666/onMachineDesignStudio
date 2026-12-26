@@ -12178,8 +12178,9 @@ tests.append(('R119 watcher: make_labels call carries height/shape/corner/border
 # user-visible one (the DERIVED message + its confidence math 0.7 -> 70%)
 body = get_body('macros/08_print_start_stop.cfg', '_FILE_INFO')
 out = render(body, {'DERIVED': '1', 'CONF': '0.7', 'COVER': '23'})
-tests.append(('R114 DERIVED message: 70% confidence (0.7 was shown as 0%!)',
-    '70% confidence' in out and '23% of moves covered' in out, out[:100]))
+tests.append(('R114 DERIVED message: no percentage claimed as confidence (A38-11)',
+    '70% confidence' not in out and 'confidence not calibrated' in out
+    and '23% of moves covered' in out, out[:100]))
 tests.append(('R114 DERIVED message: no ; anywhere in the message (the cut)',
     ';TYPE:' not in out and 'no TYPE: tags' in out, ''))
 _static114 = []
