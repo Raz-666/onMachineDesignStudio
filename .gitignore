@@ -20,8 +20,11 @@ testkandidaten/
 .venv/
 
 # NOTE: release build artifacts (klipper-e3-r2d2-UPDATE-*.zip) are TRACKED in
-# this repo - the rule is that every release ZIP stays in the repo (never
-# deleted) and is downloadable via a GitHub link. They are NOT gitignored.
+# this repo. Since 26.12.2026 (user decision) only a selection is kept:
+# installed version, current test package, test-referenced .110 and every tenth
+# other ZIP. Removed ZIPs are listed with SHA-256 in
+# docs-notes/RELEASE-ZIP-AUSMISTEN-2026-12-26.md (history keeps them).
+# They are NOT gitignored.
 tools/.audio_cache/
 
 # Local catalogue data and secrets (never ship/cache in Git)
