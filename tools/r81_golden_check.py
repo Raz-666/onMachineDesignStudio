@@ -10,6 +10,9 @@ keeps that guarantee alive: it rebuilds the 23 fixture cases, runs them
 through the CURRENT module and compares MD5s + change summaries against the
 frozen references.
 
+RE-FREEZE HISTORY (R2-2026-12-26.111): stamp-only. Verified for all 23 cases
+against the .110 engine (origin/main 3f98496): every differing line is a stamp
+line (R2-GEN, generated-by, R2-META signature); summaries unchanged.
 RE-FREEZE HISTORY (R2-2026-12-12.110): with the .109 stamp restored in
 memory all 23 old references matched. Across both runs, 27 output/input files
 were byte-identical after normalizing the version and the derived generated
@@ -818,28 +821,21 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 # replaced-floor M82 transition and window alignment. The dedicated held
 # workflow regression checks the first/last E values and retained window.
 # All 10 process references remain unchanged. See AKTUELLE-AUFGABEN.md.
-REF_MD5 = {'mr01': '482978aaeb819228725f12b6080b9f59',
- 'mr02': '7c2ffdf276c6550395f648b1a7bd8cb5',
- 'mr03': '60331f558274cc268f59a6fd3c328a24',
- 'mr04': '008d3c64632d82237b896af0149cc5ca',
- 'mr05': '0558dc7e11737d5ac6ca4d0854d8fc14',
- 'mr06': '9f096f7bc936215521ad488ed8ce5f79',
- 'mr07': '089dc310ec70e8fe879d84fde9998bd6',
- 'mr08': '47116164f7ca99d0e6e6483bc9d9d2e9',
- 'mr09': '8b569463c0f2bd644c06a129103abd07',
- 'mr10': '35a80edaba45438c2a2c11d0e51dfc17',
- 'mr11': '9c902614eb3d12282b1a2ebb42010fbf',
- 'mr12': '5955931c23c48167730787b65cb0d392',
- 'mr13': 'cf0e6a22dc34cbf7da806ee8f1e760fc',
+REF_MD5 = {'mr01': 'f3de60cc7e4da4e826272a9d20eee630',
+ 'mr02': 'b4d815d8e82459d76ad3b0ee9ed5a8a2',
+ 'mr03': '397070bbef522ee1cc26cee2a6a1a397',
+ 'mr04': 'ac3cc1ea4cff4c67ad565d2e39a30716',
+ 'mr05': 'f8dde027f7f549f9b556d6b075b9f3cc',
+ 'mr06': 'd89d5ab649959ee524c4561db156d773',
+ 'mr07': 'b1637a50b862acfddc8aa794bafac316',
+ 'mr08': '47aa5d3a7d6b04a0550bfc84856d63c3',
+ 'mr09': '2126269c8ab2600f80441df182ee36c9',
+ 'mr10': '88a2d983aa0ef4a7e6edb35f1848e97f',
+ 'mr11': 'baf77903487517f54b18cb9d317677a5',
+ 'mr12': '90fe6166198d940273a87b4ed619dab4',
+ 'mr13': '78a66458161705f2d547563e8b9a64b4',
  'pr01': 'aa5a6f27d5a7e6576f57eeea93af63a5',
  'pr02': '61457e9bcbd98996b6e7dc26efda23d8',
-# A38-11 (2026-12-25) RE-FREEZE pr03/pr08: the ONLY change is the added key
-# CONF_CALIBRATED=0 on the _FILE_INFO line (diffed against HEAD; classification and
-# all other lines identical). Old md5 09e3fd7c58a6491fd66b3c5585ec1d1f.
-# A38-11 follow-up re-freeze pr03/pr08: the derived APPLY_TYPE now stands
-# BEFORE its first extruding line (it used to stand after it, so that line
-# printed with the previous feature's type). Verified: sorted line multiset
-# identical to HEAD output (md5 5b6653d7...), only the marker moved.
  'pr03': 'f9027018b7344badbed800584562145a',
  'pr04': 'aa5a6f27d5a7e6576f57eeea93af63a5',
  'pr05': 'aa5a6f27d5a7e6576f57eeea93af63a5',
