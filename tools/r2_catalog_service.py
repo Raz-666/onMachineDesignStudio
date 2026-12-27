@@ -178,6 +178,13 @@ def run_action(values,directory,push,tick=lambda:None,store=None,http=None,submi
                     elif receipt.get('status') == 'NO_PARTS':
                         plate_status='Keine Teile'
                         push('RESPOND MSG="Bricks: keine Teile erzeugt; Fehlteile und Fehler im Bericht."')
+                    elif not receipt.get('complete_parts_list', True):
+                        # Teilauftrag: verfuegbare Teile sind als G-Code da; gesperrte/fehlende Positionen
+                        # stehen in DRUCKPLAN.md und im Pruefbericht. Nie als vollstaendig melden.
+                        missing_n=len(receipt.get('missing_parts',[]))+len(receipt.get('failed_parts',[]))
+                        plate_status='Teil-G-Code %d Platten, %d fehlen'%(len(result)-1,missing_n)
+                        push('RESPOND MSG="Bricks: TEIL-G-Code bereit - %d Position(en) nicht erzeugt (fehlend oder gesperrt). Liste: DRUCKPLAN.md. Pro Platte Farbe laden. Kein Autostart."'%missing_n)
+                        push('M117 Bricks Teil: %d fehlen'%missing_n)
                     else:
                         plate_status='G-Code %d Platten'%(len(result)-1)
                         push('RESPOND MSG="Bricks: G-Code bereit. Pro Platte angegebene Farbe laden. Datei bewusst auswaehlen/starten. Kein automatischer Druck."')
@@ -211,7 +218,7 @@ def run_action(values,directory,push,tick=lambda:None,store=None,http=None,submi
         return result
     except BricksJobError as error:
         failure_status='Gesperrt: %d'%error.blocked
-        push('RESPOND MSG="Bricks: %d Teilepositionen gesperrt. Pruefbericht unter Bricks/Pruefberichte. Keine G-Code-Teilausgabe freigegeben."\nM117 Bricks Pruefbericht'%error.blocked)
+        push('RESPOND MSG="Bricks: %d Teilepositionen gesperrt. Pruefbericht unter Bricks/Pruefberichte. Keine druckbare Position: kein G-Code erzeugt."\nM117 Bricks Pruefbericht'%error.blocked)
         raise
     except CatalogError:
         push('RESPOND MSG="Catalogue action failed - check key, source, selection and watcher log. Old catalogues and parts lists retained unless explicitly changed."\nM117 Catalog error')
