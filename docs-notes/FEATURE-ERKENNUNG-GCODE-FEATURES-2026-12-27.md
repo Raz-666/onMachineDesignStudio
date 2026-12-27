@@ -53,3 +53,22 @@ Fälle bleiben byte-identisch. Die Referenzen wurden bewusst neu eingefroren
 
 - `python3 tools/test_gcode_features.py` (Selbsttest, in der CI eingetragen)
 - `python3 tools/r2_engine_compare.py DATEI...` (Vergleich beider Stufen)
+
+## Schalter und Laufzeit
+
+- Standard: `gcode_features`. Mit `R2_FEATURE_ENGINE=geometry` läuft wieder der
+  bisherige Geometrie-Klassifikator (die R181-Prüfungen in
+  `tools/macro_render_test.py` setzen diesen Schalter selbst).
+- Laufzeit: eine 13-MB-Datei ohne Tags braucht im Dienst insgesamt etwa 53 s
+  (Pipeline inklusive der zweiten Engine).
+
+## Bekannte Lücken (gemessen, nicht verschwiegen)
+
+- Oberste Schicht: eine dicht gefüllte Deckfläche mit großem Linienabstand wird
+  als SPARSE_INFILL gelesen (Synthetik-Test A7, `tools/r225_audit_fixes.py`).
+  Eine Regel „oberste Schicht = Deckfläche“ wurde probiert und senkte den
+  Korpuswert auf 63,6 %; deshalb nicht übernommen.
+- Außenschleife der ersten Schicht ohne Skirt wird als SKIRT gelesen. Die Regel
+  auf Schicht 0 zu begrenzen senkte den Korpuswert ebenfalls; deshalb nicht übernommen.
+- Kiri:Moto-Dateien mit `; feature …`-Zeilen werden von der R2-Pipeline als
+  Tags gelesen (das ist die bestehende Tag-Logik, unverändert).
