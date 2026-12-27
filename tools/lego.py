@@ -290,8 +290,10 @@ def suche(text):
     gesucht = text.lower()
     for s in tabelle("sets"):
         if gesucht in (s["set_num"] + " " + s["name"]).lower():
-            ausgabe("%-12s %s  %5s Teile  %s"
-                    % (s["set_num"], s["year"], s["num_parts"], s["name"]))
+            kat = im_botanicals_katalog(s["set_num"])
+            marke = "  [Botanicals]" if kat else ""
+            ausgabe("%-12s %s  %5s Teile  %s%s"
+                    % (s["set_num"], s["year"], s["num_parts"], s["name"], marke))
 
 
 def inventar_snapshot(set_num):

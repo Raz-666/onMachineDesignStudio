@@ -226,6 +226,25 @@ class WholeJobTests(unittest.TestCase):
             self.assertIn('Farbseparation',report['failures'][0]['detail'])
             self.assertEqual(list(Path(d).rglob('*.gcode')),[])
 
+    def test_blocked_row_next_to_usable_rows_publishes_marked_partial_gcode(self):
+        # Teilweise vorhanden: gesperrte Position fehlt, die druckbaren Teile sind als G-Code da und
+        # als Teilauftrag markiert (complete_parts_list False, failed_parts mit Grund, BOM/Plan).
+        good=prism(box(0,0,8,8)); original=lego.part_mesh
+        def mixed(http,row,*a,**k):
+            if row.get('part_num')=='bad':return (good,dict(fixed_face_palette={'4':'#FFFFFF'}))
+            return original(http,row,*a,**k)
+        with tempfile.TemporaryDirectory() as d,patch.object(lego,'part_mesh',side_effect=mixed):
+            files=g.build(client(('a','bad','b')),[row('a',5),row('bad',2),row('b',3)],d,**settings())
+            manifest=json.loads(Path(files[-1]).read_text())
+            self.assertFalse(manifest['complete_parts_list'])
+            self.assertEqual(['bad'],[item['part'] for item in manifest['failed_parts']])
+            self.assertEqual(8,manifest['quantity_check']['generated_instances'])
+            self.assertEqual(10,manifest['quantity_check']['requested_instances'])
+            self.assertFalse(manifest['quantity_check']['exact'])
+            self.assertTrue(any(p.endswith('.gcode') for p in files))
+            plan=(Path(files[-1]).parent/'DRUCKPLAN.md').read_text(encoding='utf-8')
+            self.assertIn('Teilauftrag',plan)
+
     def test_small_job_source_gcode_bytes_unchanged_from_batch_producer(self):
         with tempfile.TemporaryDirectory() as d:
             a=g._build_batch(client(),[row(quantity=2)],Path(d)/'batch',**settings())
