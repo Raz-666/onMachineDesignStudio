@@ -1,3 +1,24 @@
+## Nutzerregel: Keine Zurueckhaltung, keine stillen Sperren (2026-12-26)
+
+- Eine Aufgabe wird vollständig erledigt. Ich halte nichts still zurück, stelle
+  nichts als „gesperrt“ oder „noch nicht freigegeben“ hin und lasse nichts
+  unerledigt liegen, ohne es zu sagen.
+- Kann ich eine Aufgabe nicht allein abschließen, sage ich dem Nutzer sofort und
+  konkret, was fehlt: welche Datei, welche Information oder welcher Zugang. Die
+  Anleitung ist in einfacher Sprache und Schritt für Schritt. Dann frage ich
+  aktiv nach. Das gilt auch für Zugangsdaten wie API-Schlüssel, die der Nutzer
+  hochladen darf.
+- Vor jedem Löschen von Dateien lege ich einen Index mit Wiederherstellungsweg an
+  und prüfe ihn. Verweise, die danach ins Leere zeigen, behebe ich im selben
+  Arbeitsgang. Ich frage dafür nicht nach.
+- Jede Phase dokumentiere ich so, dass der nächste Agent weiß, wo es steht und
+  wie es weitergeht: Stand, offene Punkte, nächster Schritt, Befehle.
+- Kein Merge oder Veröffentlichen ohne ausdrückliche Freigabe des Nutzers.
+  Freigegebene Änderungen landen im Projekt und in einem ZIP, das der Nutzer
+  benutzen kann.
+
+Index entfernter Dateien und Wiederherstellung: `docs-notes/ENTFERNTE-DATEIEN-INDEX-2026-12-26.md`.
+
 ## Aktuelle Agentenquelle vor PR-69-Merge
 
 Zuerst `docs-notes/AGENTEN-START-AKTUELL.md` lesen: Solange PR #69 offen ist,
@@ -651,7 +672,7 @@ Details: `docs-notes/FLOW-QUEUE-26.42.md` bzw. `FLOW-QUEUE-26.42.md` in docs-not
 ## Sicherungsstand 26.41: Wiederherstellung und FLOW-Geometriepilot
 
 Workspace erneut alt vorgefunden; zuerst gesichert, dann sicher auf .40/Main-Merge
-fast-forwarded. Originaldateien dauerhaft unter `docs-notes/recovery-26.41/` und
+fast-forwarded. Originaldateien unter `docs-notes/recovery-26.41/` (seit 26.12.2026 ausgelagert, siehe `docs-notes/ENTFERNTE-DATEIEN-INDEX-2026-12-26.md`) und
 Hashinventar erhalten, nicht blind zurueckspielen. Kein Reset/Force-Push.
 
 `tools/r2_flow_plan.py` liefert eingefrorenen Parametersnapshot, gleiches hohles

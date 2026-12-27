@@ -13,6 +13,19 @@ markieren, bevor sie einzeln abgeglichen sind.
 Warnungen:** [Agentenübergabe 18.12.](AGENTEN-UEBERGABE-2026-12-18.md).
 [Prompt zum Kopieren](PROMPT-NAECHSTER-AGENT.md).
 
+## Stand 26.12.2026 (aktuell, zuerst lesen)
+
+- `main` enthält: PR #69, PR #70, PR #73 (Aufräumen Release-ZIPs und Recovery-Archive,
+  Testpaket `R2-2026-12-26.111`). Testpaket: `releases/klipper-e3-r2d2-UPDATE-R2-2026-12-26.111.zip`,
+  SHA-256 `e233f17803186a78…`, 22,4 MB.
+- Entfernte Dateien und Wiederherstellung: `docs-notes/ENTFERNTE-DATEIEN-INDEX-2026-12-26.md`.
+- Grundregel „keine Zurückhaltung“: `AGENTS.md`, oben.
+- Botanicals: offen. Im Repo sind nur zwei Teile (32607, 93061) aus `reference-models/thall72/`.
+  Für Botanicals fehlen laut Code (`tools/r2_botanical_reference.py`) die Eingaben:
+  Set-ID, Originalinventar, Teilgeometrie, Montage, Druckstrategie. Konkrete Liste
+  für den Nutzer steht in der Übergabe im Chat (26.12.2026).
+- Bricks: unvollständigen G-Code bei gesperrten Aufträgen erlauben. Noch nicht umgesetzt.
+
 ## Aktueller Fortsetzungsstand: PR #69, Botanicals und Übergabe
 
 Vor Merge ist `origin/arena/bc75814b-onmachinedesignstudio` die vollständige
