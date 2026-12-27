@@ -62,6 +62,59 @@ def test_druckfilter_grundform():
     assert basis("3005") == "3005"
 
 
+def test_basis_im_paket_liegt_neben_paket():
+    # Installation: ~/printer_data/config/klipper-e3-r2d2/tools/lego.py -> ~/printer_data/config/lego
+    skript = os.path.join("/home/pi/printer_data/config", "klipper-e3-r2d2", "tools", "lego.py")
+    assert lego.basis_ermitteln(skript) == os.path.join("/home/pi/printer_data/config", "lego")
+
+
+def test_basis_ausserhalb_paket_neben_skript():
+    skript = os.path.join("/work/repo", "tools", "lego.py")
+    assert lego.basis_ermitteln(skript) == os.path.join("/work/repo", "tools", "lego")
+
+
+def test_nicht_verfuegbar_gruende():
+    assert "2027" in lego.nicht_verfuegbar_grund("2027", True)
+    assert "Set-Liste" in lego.nicht_verfuegbar_grund("2021", False)
+    assert "Inventar leer" in lego.nicht_verfuegbar_grund("2021", True)
+
+
+def test_druck_erkennung_mit_mock_moonraker():
+    import json
+    import threading
+    from http.server import BaseHTTPRequestHandler, HTTPServer
+
+    zustand = {"s": "printing"}
+
+    class H(BaseHTTPRequestHandler):
+        def do_GET(self):
+            body = json.dumps({"result": {"status": {"print_stats": {"state": zustand["s"]}}}}).encode()
+            self.send_response(200)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *a):
+            pass
+
+    srv = HTTPServer(("127.0.0.1", 0), H)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    alt = lego.MOONRAKER
+    lego.MOONRAKER = "http://127.0.0.1:%d/printer/objects/query?print_stats" % srv.server_address[1]
+    try:
+        assert lego.druck_laeuft() is True
+        zustand["s"] = "paused"
+        assert lego.druck_laeuft() is True
+        zustand["s"] = "standby"
+        assert lego.druck_laeuft() is False
+    finally:
+        lego.MOONRAKER = alt
+        srv.shutdown()
+    lego.MOONRAKER = "http://127.0.0.1:9/nichts"
+    assert lego.druck_laeuft() is None
+    lego.MOONRAKER = alt
+
+
 if __name__ == "__main__":
     fehler = 0
     for name, fn in sorted(globals().items()):
