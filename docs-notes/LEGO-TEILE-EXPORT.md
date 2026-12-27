@@ -3,75 +3,79 @@
 Ein Skript für alles: Sets suchen, Teile als STL exportieren, ZIP für den Mainsail-Download.
 Ersetzt `lego_teile.py` (Python 3.8+) und `lego_teile_py31.py`.
 
-## Einrichtung auf dem Raspberry
+## Einrichtung
 
-1. `lego.py` in den Config-Ordner legen:
-   - aktuelle Installation: `~/printer_data/config/lego.py`
-   - ältere Installation: `~/klipper_config/lego.py`
-2. Der Ordner `lego/` (Daten und Ausgabe) entsteht automatisch neben dem Skript.
-3. `lego/` aus der automatischen Config-Sicherung ausnehmen (Daten ca. 150 MB+, nicht nötig).
+Das Skript gehört zum Paket und wird mit dem Update mitinstalliert:
+`~/printer_data/config/klipper-e3-r2d2/tools/lego.py` (ältere Installation: `~/klipper_config/klipper-e3-r2d2/tools/lego.py`).
 
-## Befehle (per SSH)
+Die Daten liegen **nicht im Paketordner**, sondern eine Ebene höher:
+
+- `~/printer_data/config/lego/` (bzw. `~/klipper_config/lego/`) mit `daten/` und `stl/`
+- Ein Paket-Update ersetzt nur den Paketordner `klipper-e3-r2d2/`. `lego/` bleibt erhalten.
+- `lego/` ist **nicht** Teil der automatischen Config-Sicherung. Die Sicherung (`r2_setup_lib.sh`,
+  `r2_backup_candidates`) kopiert nur einzelne Dateien (printer.cfg, moonraker.conf, KAMP_Settings.cfg,
+  r2_hardware.cfg, 01_state.cfg, Service-Datei). Ein Ausnehmen ist deshalb nicht nötig. Falls du eine
+  eigene Gesamtsicherung des Config-Ordners machst: `lego/` dort ausschließen (ca. 150 MB+).
+
+## Ablauf
+
+Ein Befehl startet alles. Daten, Druckschutz und Ablage erledigt das Skript selbst:
 
 ```
-cd ~/printer_data/config        # bzw. ~/klipper_config
-nice python3 lego.py laden            # Daten prüfen/laden (höchstens einmal am Tag)
-nice python3 lego.py suche bouquet    # Sets suchen
-nice python3 lego.py set 10280        # Set exportieren
+cd ~/printer_data/config/klipper-e3-r2d2/tools
+python3 lego.py liste setliste.csv
 ```
 
-Ergebnis pro Set:
+Die Setliste (Semikolon-CSV `Setnummer;Name;Gruppe;Jahr;Status`) liegt bei Bedarf in `lego/`.
 
-- `lego/stl/<set>/` mit STLs `<teil>_x<anzahl>.stl` und `teileliste.csv` (Semikolon, UTF-8 mit BOM)
-- `lego/stl/<set>.zip` – Download in Mainsail unter Konfiguration (Config-Ordner) → `lego/stl/<set>.zip`
+Automatisch passiert:
 
-Beispiel `set 10280`: Ergebnis `lego/stl/10280-1.zip`.
+- **Daten:** Rebrickable-Tabellen werden höchstens einmal am Tag geprüft (`If-Modified-Since`), jede Datei
+  nur bei Änderung neu geladen. Ist Rebrickable nicht erreichbar, nutzt das Skript die Tabellen aus dem
+  Repo (`reference-models/thall72`, Klartext-CSV, entpackt sich selbst) und das Offline-Inventar.
+- **Druckschutz:** Vor jedem Lauf fragt das Skript Moonraker (`127.0.0.1:7125`) ab. Druckt der Drucker
+  oder ist er pausiert, bricht das Skript ab. Ist Moonraker nicht erreichbar, weist es darauf hin.
+- **Ablage:** Pro Set `lego/stl/<set>/` mit STLs `<teil>_x<anzahl>.stl` und `teileliste.csv`
+  (Semikolon, UTF-8 mit BOM) sowie `lego/stl/<set>.zip`.
 
-## Wichtig
+## Ergebnis
 
-- **Nicht während eines Drucks ausführen.** Das Skript prüft Moonraker (`localhost:7125`) und bricht
-  bei Druck oder Pause ab. Ist Moonraker nicht erreichbar, weist es darauf hin.
-- **Datenquellen**
-  - Rebrickable (täglich aktualisiert): automatische Prüfung höchstens einmal am Tag. Eine Datei wird
-    nur neu geladen, wenn Rebrickable sie geändert hat (`If-Modified-Since`).
-  - LDraw `complete.zip` (CC BY 4.0, ca. 150 MB): einmal laden, danach nie automatisch erneuert.
+- `lego/stl/uebersicht.csv`: Titel aus der Liste **und** aus Rebrickable, Teile, Teile-Arten,
+  Teile ohne Geometrie, Ergebnis, Hinweis und die Spalte **Botanicals-Katalog** (ja/nein).
+- Ergebnis je Set:
+  - `OK: …` – ZIP fertig
+  - `NICHT VERFUEGBAR: <Grund>` – Rebrickable hat für das Set keine Teileliste oder die Nummer fehlt
+    in der Rebrickable-Set-Liste (z. B. Erscheinungsjahr 2027)
+  - `FEHLER: …` – unerwartete Störung, die nicht an den Daten liegt
+- Download in Mainsail: Dateimanager, Ordner `lego/stl/`, Datei `<set>.zip`.
+
+## Passung und Ersatzteile
+
 - **Passung:** LDraw-Maße sind Nennmaße. Echte Steine sind etwa 0,2 mm kleiner, deshalb wird jede
   Achse jedes STL um 0,2 mm verkleinert (Mitte bleibt). Anpassbar in `PASSUNG_MM`.
 - **Ersatzteile** (`is_spare`) zählen nicht. Minifiguren und Unter-Sets werden mitgezählt.
 - **Druckvarianten** (z. B. `3024pb01`, bedruckt) nutzen die Geometrie der Grundform (`3024`).
 - Teile ohne LDraw-Geometrie stehen als `FEHLT` in der `teileliste.csv`.
 
-## Liste exportieren (mehrere Sets)
+## Wichtig
 
-```
-python3 lego.py liste setliste.csv
-```
+- **Nicht während eines Drucks ausführen.** Das Skript prüft den Druckstatus vor jedem Lauf.
+- **Datenquellen**
+  - Rebrickable (täglich aktualisiert), siehe oben.
+  - LDraw `complete.zip` (CC BY 4.0, ca. 150 MB): einmal laden, danach nie automatisch erneuert.
+    Quelle: offizielle Seite, sonst GitHub-Spiegel `gkjohnson/ldraw-parts-library`.
 
-Die Eingabe ist eine Semikolon-CSV mit `Setnummer;Name;Gruppe;Jahr;Status`. Ausgabe:
-`lego/stl/uebersicht.csv` mit Titel aus der Liste **und** aus Rebrickable, Teilezahl, Teile-Arten,
-Teilen ohne Geometrie, Ergebnis (ZIP oder Fehler) und einem sachlichen Druck-Hinweis.
-Sets ohne Teilliste bei Rebrickable (z. B. Erscheinungsjahr 2027, 0 Teile) melden einen Fehler,
-der Rest läuft weiter.
+## Python-Version
 
-Speicherort: Mit `LEGO_DATEN` und `LEGO_ORDNER` lassen sich die großen Rohdaten und die
-aufgeklappten Set-Ordner außerhalb des Projekts ablegen. Die ZIP-Dateien bleiben in `lego/stl/`.
+Mindestversion laut `vermin`: Python 3.3. Syntax-Prüfung mit Zielversion 3.8 ohne Fehler. Laufzeit
+getestet mit Python 3.11. Die Python-3.8-Prüfung läuft im Selbsttest `tools/test_lego.py` nicht
+automatisch, sie ist ein einmaliger Check mit `vermin --target=3.8-`.
 
-## Daten aus dem Repo (reference-models/thall72)
+## Selbsttest
 
-Die Rebrickable-Tabellen liegen auf `main` unter `reference-models/thall72/`. Zu große Dateien sind
-gepackt (`inventory_parts.csv.zip`); das Skript entpackt sie selbst. Live-Inventar ist damit vollständig
-(`inventories`, `inventory_parts`, `inventory_minifigs`). Set 10280-1 ergibt live 756 Teile; gegenüber dem
-Snapshot unterscheidet sich 1 Teil (89680 statt 45301, je 3 Stück).
-
-## Rückfall ohne Netz zu Rebrickable
-
-Wenn `cdn.rebrickable.com` nicht erreichbar ist, nutzt das Skript:
-- Tabellen (Sets, Teile, Mappings, Relationen) aus `reference-models/thall72` auf `main`
-  (Klartext-CSV; werden nach `lego/daten/` kopiert)
-- das Offline-Inventar `tools/r2_botanical_inventory_107.json.xz` (Rebrickable-Stand, historisch,
-  61 Botanicals-Sets; Hinweis erscheint bei jedem Lauf)
-
-Das Live-Inventar wird bevorzugt, sobald die Rebrickable-Dateien laden können.
+`python3 tools/test_lego.py` (läuft in der CI, ohne Netz und ohne Daten). Abgedeckt:
+Passung, Ersatzteil-Filter, Druckfilter-Grundform, Ablagepfad im Paket, Kennzeichnung
+NICHT VERFUEGBAR, Druckerkennung gegen Mock-Moonraker.
 
 ## Prüfstand (ehrlich)
 
@@ -86,3 +90,4 @@ Das Live-Inventar wird bevorzugt, sobald die Rebrickable-Dateien laden können.
 - Selbsttest: `python3 tools/test_lego.py` (läuft in der CI).
 - Set 10280-1 (Blumenstrauß) über den Rückfall erzeugt: 68 Teile-Arten, 756 Teile (offizielle Teilezahl 756), 0 ohne Geometrie. ZIP: `tools/lego/stl/10280-1.zip`.
 - Druckschutz und tägliche Aktualisierung mit Mock-Moonraker und Mock-Rebrickable geprüft.
+- Liste 126 Sets: 94 OK, 32 als NICHT VERFUEGBAR gekennzeichnet (30 Sets Erscheinungsjahr 2027 ohne Teileliste, 11521 und 11529 nicht in der Rebrickable-Set-Liste).

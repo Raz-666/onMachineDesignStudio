@@ -9,7 +9,9 @@ Python-3-Versionen (Syntax bewusst ohne f-Strings, Walrus, yield from).
   python3 lego.py suche bouquet    Sets suchen
   python3 lego.py set 10280        Set exportieren: Ordner, STLs, teileliste.csv, ZIP
 
-Ablage: Unterordner "lego" neben diesem Skript.
+Ablage: Ordner "lego". Im Paket (~/printer_data/config/klipper-e3-r2d2/tools) liegt er
+eine Ebene hoeher: ~/printer_data/config/lego (bleibt bei Paket-Updates erhalten).
+Ausserhalb des Pakets neben dem Skript.
   lego/daten/   Rebrickable-CSVs (*.csv.gz), LDraw complete.zip, stand.json
   lego/stl/     pro Set ein Ordner <set>/ und ein ZIP <set>.zip
 
@@ -41,7 +43,21 @@ from collections import defaultdict
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
-BASIS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "lego")
+PAKET_NAME = "klipper-e3-r2d2"
+
+
+def basis_ermitteln(skript):
+    """Ablage 'lego/'. Liegt das Skript im Paketordner ~/printer_data/config/klipper-e3-r2d2/tools,
+    wird 'lego/' neben den Paketordner gelegt (~/printer_data/config/lego/): ein Update des
+    Pakets ersetzt den Paketordner, die Daten sollen aber bleiben. Sonst neben dem Skript."""
+    ordner = os.path.dirname(os.path.abspath(skript))
+    paket = os.path.dirname(ordner)
+    if os.path.basename(paket) == PAKET_NAME:
+        return os.path.join(os.path.dirname(paket), "lego")
+    return os.path.join(ordner, "lego")
+
+
+BASIS = basis_ermitteln(__file__)
 DATEN = os.environ.get("LEGO_DATEN") or os.path.join(BASIS, "daten")  # grosse Rohdaten koennen ausserhalb liegen
 STL_ORDNER = os.path.join(BASIS, "stl")
 RB = "https://cdn.rebrickable.com/media/downloads/"
@@ -506,6 +522,28 @@ def exportieren(set_num, ausgabe=True):
     return erg
 
 
+def im_botanicals_katalog(set_num):
+    """True/False aus dem Botanicals-Katalog des Pakets, None wenn das Katalogmodul fehlt."""
+    try:
+        from lego_rebrickable_ldraw_catalog import BOTANICALS_SETS
+    except ImportError:
+        try:
+            sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+            from lego_rebrickable_ldraw_catalog import BOTANICALS_SETS
+        except Exception:
+            return None
+    return set_num in BOTANICALS_SETS
+
+
+def nicht_verfuegbar_grund(jahr, in_liste_rebrickable):
+    """Sachlicher Grund, warum ein Set ohne Teileliste nicht exportiert werden kann."""
+    if not in_liste_rebrickable:
+        return "Set-Nummer nicht in der Rebrickable-Set-Liste"
+    if str(jahr or "").strip() == "2027":
+        return "Erscheinungsjahr 2027: Teileliste bei Rebrickable noch nicht veroeffentlicht"
+    return "Rebrickable fuehrt keine Teileliste (Inventar leer)"
+
+
 def hinweis(erg, gruppe):
     """Kurzer, sachlicher Druck-Hinweis aus Teilezahl, Geometrie und Gruppe."""
     tipps = []
@@ -553,22 +591,31 @@ def liste(datei):
         except Exception as e:
             fehler = "%s: %s" % (type(e).__name__, e)
         gruppe = z.get("Gruppe", "")
+        in_liste = set_num in namen
+        if erg:
+            ergebnis = "OK: " + os.path.relpath(erg["zip"], BASIS)
+        elif "keine Teile" in fehler or not in_liste:
+            ergebnis = "NICHT VERFUEGBAR: " + nicht_verfuegbar_grund(z.get("Jahr", ""), in_liste)
+        else:
+            ergebnis = "FEHLER: " + fehler.replace("\n", " ")
+        kat = im_botanicals_katalog(set_num)
         ergebnisse.append([
             nummer, z.get("Name", ""), namen.get(set_num, "(nicht in Rebrickable-Liste)"),
             gruppe, z.get("Jahr", ""), z.get("Status", ""),
             erg["stueck"] if erg else "", erg["arten"] if erg else "",
-            erg["fehlt"] if erg else "",
-            ("OK: " + os.path.relpath(erg["zip"], BASIS)) if erg else ("FEHLER: " + fehler.replace("\n", " ")),
-            hinweis(erg, gruppe),
+            erg["fehlt"] if erg else "", ergebnis,
+            hinweis(erg, gruppe), {True: "ja", False: "nein", None: "unbekannt"}[kat],
         ])
     ziel = os.path.join(STL_ORDNER, "uebersicht.csv")
     with open(ziel, "w", encoding="utf-8-sig", newline="") as f:
         w = csv.writer(f, delimiter=";")
         w.writerow(["Setnummer", "Titel (Liste)", "Titel (Rebrickable)", "Gruppe", "Jahr", "Status",
-                    "Teile", "Teile-Arten", "Ohne Geometrie", "Ergebnis", "Hinweis"])
+                    "Teile", "Teile-Arten", "Ohne Geometrie", "Ergebnis", "Hinweis", "Botanicals-Katalog"])
         w.writerows(ergebnisse)
     ok = sum(1 for r in ergebnisse if r[9].startswith("OK"))
-    print("Fertig: %d von %d Sets exportiert. Uebersicht: %s" % (ok, len(ergebnisse), ziel))
+    nv = sum(1 for r in ergebnisse if r[9].startswith("NICHT VERFUEGBAR"))
+    print("Fertig: %d von %d Sets exportiert, %d nicht verfuegbar (Grund in uebersicht.csv). Uebersicht: %s"
+          % (ok, len(ergebnisse), nv, ziel))
 
 
 # ---------------------------------------------------------------- Start
