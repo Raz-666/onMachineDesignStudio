@@ -165,3 +165,18 @@ Wiederherstellen: `git show 0d9dea7:<pfad> > <ziel>` (Basis `main` = 0d9dea7; Hi
 - `releases/klipper-e3-r2d2-UPDATE-R2-2026-12-12.98.zip` | 14917898 | `5b3e47cfa0309e136bcf98431c39ca952d74117ac82fafbb7547a49a9f23bf43`
 - `releases/klipper-e3-r2d2-UPDATE-R2-2026-12-12.99.zip` | 14922365 | `add6a36698f3f6281a28135ed8243409b531cef61b5ddd6a7f1c378e2273baf9`
 - `releases/pruef-zips/R2-Review-05a887f.zip` | 15140695 | `c090bdee6dffa65109399a5414da1a6e2ed27d2f8f8d0f750f93af013d79f950`
+
+## Nachtrag 27.12.2026 (Release-Ordnung nach .114)
+
+Regel unverändert: behalten werden das installierte `R2-2026-11-30.107x`, das Testpaket `R2-2026-12-12.110`
+(von `test_update_transaction.py` benötigt), das jeweils neueste Release und jedes zehnte übrige ZIP in
+Pfadreihenfolge. Nach dem Stand 26.12. sind `R2-2026-12-26.112` und `R2-2026-12-27.113` nur Zwischenstände
+(weder zehnte noch aktuell nach `R2-2026-12-27.114`). Sie wurden entfernt. Das neueste Release ist ab
+`R2-2026-12-27.114` in `releases/` enthalten.
+
+Wiederherstellen: `git show 32194e11:<pfad> > <ziel>` (Historie behält die Dateien).
+
+## Entfernt im Nachtrag 27.12.2026 (Pfad | Bytes | SHA-256)
+
+- `releases/klipper-e3-r2d2-UPDATE-R2-2026-12-26.112.zip` | 22425908 | `dd95fca0ec0465b985172bff4b39593a488973ca0b34ee7add219b9b5bc67ee7`
+- `releases/klipper-e3-r2d2-UPDATE-R2-2026-12-27.113.zip` | 27738024 | `3c2261d1a5c582510f7625b0a4c8315a6ae31f555ce9eea47a4f3f1eee43958f`
