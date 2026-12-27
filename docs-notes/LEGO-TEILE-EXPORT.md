@@ -46,7 +46,8 @@ Beispiel `set 10280`: Ergebnis `lego/stl/10280-1.zip`.
 - Die Umwandlung wurde mit der echten LDraw-Bibliothek getestet (GitHub-Spiegel
   `gkjohnson/ldraw-parts-library`, 19 372 Teile). Ergebnis 2×4 `3001`: 31,8 × 15,8 × 11,0 mm
   nach Passung (ohne Passung 32,0 × 16,0 × 11,2); positives Volumen, Unterkante bei z=0.
-- Die Set-Inventare waren in der Entwicklungsumgebung nicht erreichbar (Rebrickable-CDN gesperrt).
+- Die LDraw-Bibliothek wird über den GitHub-Spiegel automatisch geladen (in der Entwicklungsumgebung geprüft: 29 195 Teile-Einträge).
+- Die Rebrickable-CDN (`cdn.rebrickable.com`) ist aus der Entwicklungsumgebung gesperrt; deshalb liegen die Set-Inventare dort nicht vor.
   Der Export wurde mit Testdaten im Rebrickable-Format geprüft (Stückzahlen, Ersatzteile,
   Minifiguren, Druckvarianten, FEHLT). Ein echter Lauf auf dem Raspberry ist der letzte Schritt.
 - Syntax: Mindestversion laut `vermin` Python 3.0. Laufzeit getestet mit Python 3.11.

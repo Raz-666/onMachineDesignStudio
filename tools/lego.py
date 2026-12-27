@@ -45,6 +45,8 @@ DATEN = os.path.join(BASIS, "daten")
 STL_ORDNER = os.path.join(BASIS, "stl")
 RB = "https://cdn.rebrickable.com/media/downloads/"
 LDRAW = "https://library.ldraw.org/library/updates/complete.zip"
+# Spiegel auf GitHub, falls library.ldraw.org nicht erreichbar ist (gleiche LDraw-Bibliothek, CC BY 4.0)
+LDRAW_SPIEGEL = "https://codeload.github.com/gkjohnson/ldraw-parts-library/tar.gz/refs/heads/master"
 CSVS = ["sets", "inventories", "inventory_parts", "inventory_minifigs",
         "inventory_sets", "parts", "part_relationships", "part_mappings"]
 PASSUNG_MM = 0.2
@@ -107,6 +109,26 @@ def herunterladen(url, ziel, bedingt=None, timeout=120):
     return "neu", lm
 
 
+def ldraw_aus_spiegel():
+    """Holt den GitHub-Spiegel (nur parts/ und p/) und packt ihn als complete.zip."""
+    import tarfile
+    tmp = pfad("spiegel.tar.gz")
+    herunterladen(LDRAW_SPIEGEL, tmp, timeout=900)
+    ziel = pfad("complete.zip.tmp")
+    z = zipfile.ZipFile(ziel, "w", zipfile.ZIP_DEFLATED)
+    try:
+        with tarfile.open(tmp, "r:gz") as tar:
+            for m in tar.getmembers():
+                teil = m.name.split("/", 1)[-1] if "/" in m.name else m.name
+                if m.isfile() and (teil.startswith("complete/ldraw/parts/") or teil.startswith("complete/ldraw/p/")):
+                    daten = tar.extractfile(m).read()
+                    z.writestr("ldraw/" + teil[len("complete/ldraw/"):], daten)
+    finally:
+        z.close()
+        os.remove(tmp)
+    os.rename(ziel, pfad("complete.zip"))
+
+
 def aktualisieren(erzwingen=False):
     """Fehlende Daten laden; Rebrickable-CSVs hoechstens einmal am Tag pruefen."""
     if not os.path.isdir(DATEN):
@@ -118,8 +140,12 @@ def aktualisieren(erzwingen=False):
         try:
             herunterladen(LDRAW, pfad("complete.zip"), timeout=600)
         except Exception as e:
-            sys.exit("LDraw-Download fehlgeschlagen (%s).\nIm Browser laden: %s\n"
-                     "Dann ablegen als: %s" % (e, LDRAW, pfad("complete.zip")))
+            print("  offizielle Seite nicht erreichbar (%s), nehme GitHub-Spiegel" % e)
+            try:
+                ldraw_aus_spiegel()
+            except Exception as e2:
+                sys.exit("LDraw-Download fehlgeschlagen (%s / %s).\nIm Browser laden: %s\n"
+                         "Dann ablegen als: %s" % (e, e2, LDRAW, pfad("complete.zip")))
     fehlend = [n for n in CSVS if not os.path.exists(pfad(n + ".csv.gz"))]
     if not erzwingen and not fehlend and stand.get("geprueft") == heute():
         return
