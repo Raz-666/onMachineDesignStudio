@@ -32,6 +32,7 @@ import io
 import json
 import os
 import re
+import shutil
 import struct
 import sys
 import time
@@ -52,12 +53,33 @@ CSVS = ["sets", "inventories", "inventory_parts", "inventory_minifigs",
 PASSUNG_MM = 0.2
 MOONRAKER = "http://127.0.0.1:7125/printer/objects/query?print_stats"
 UA = {"User-Agent": "lego-teile/2.0"}
+INVENTAR_CSVS = ["inventories", "inventory_parts", "inventory_minifigs"]
+SNAPSHOT = "r2_botanical_inventory_107.json.xz"  # Offline-Inventar im Repo (Rebrickable-Stand, historisch)
+REFERENZ = "reference-models/thall72"            # Rebrickable-CSVs (Klartext) im Repo
 
 
 # ---------------------------------------------------------------- Daten laden
 
 def pfad(name):
     return os.path.join(DATEN, name)
+
+
+def csv_pfad(name):
+    """Vorhandene Datei fuer eine Tabelle: .csv.gz oder Klartext .csv, sonst None."""
+    for ende in (".csv.gz", ".csv"):
+        if os.path.exists(pfad(name + ende)):
+            return pfad(name + ende)
+    return None
+
+
+def im_repo(relativ):
+    """Sucht eine Datei relativ zum Skript und zu einem Repo-Checkout (tools/..)."""
+    basis = os.path.dirname(os.path.abspath(__file__))
+    for kandidat in (os.path.join(basis, relativ), os.path.join(basis, "..", relativ),
+                     os.path.join(basis, "..", "..", relativ)):
+        if os.path.exists(kandidat):
+            return kandidat
+    return None
 
 
 def heute():
@@ -130,7 +152,11 @@ def ldraw_aus_spiegel():
 
 
 def aktualisieren(erzwingen=False):
-    """Fehlende Daten laden; Rebrickable-CSVs hoechstens einmal am Tag pruefen."""
+    """Fehlende Daten laden; Rebrickable-CSVs hoechstens einmal am Tag pruefen.
+
+    Rueckfall, wenn das Netz blockiert ist: Tabellen aus dem Repo (reference-models)
+    und das Offline-Inventar (SNAPSHOT) werden genutzt, damit der Export trotzdem laeuft.
+    """
     if not os.path.isdir(DATEN):
         os.makedirs(DATEN)
     stand = stand_lesen()
@@ -146,18 +172,31 @@ def aktualisieren(erzwingen=False):
             except Exception as e2:
                 sys.exit("LDraw-Download fehlgeschlagen (%s / %s).\nIm Browser laden: %s\n"
                          "Dann ablegen als: %s" % (e, e2, LDRAW, pfad("complete.zip")))
-    fehlend = [n for n in CSVS if not os.path.exists(pfad(n + ".csv.gz"))]
+    # Repo-Tabellen als Grundlage (nur wenn noch keine Datei da ist)
+    ref = im_repo(REFERENZ)
+    if ref:
+        for n in CSVS:
+            if csv_pfad(n) is None and os.path.exists(os.path.join(ref, n + ".csv")):
+                shutil.copy(os.path.join(ref, n + ".csv"), pfad(n + ".csv"))
+    if any(csv_pfad(n) is None for n in ("inventories", "inventory_parts", "inventory_minifigs")):
+        snap = im_repo(os.path.join("tools", SNAPSHOT))
+        if snap and not os.path.exists(pfad(SNAPSHOT)):
+            shutil.copy(snap, pfad(SNAPSHOT))
+    fehlend = [n for n in CSVS if csv_pfad(n) is None]
     if not erzwingen and not fehlend and stand.get("geprueft") == heute():
         return
     for n in CSVS:
         ziel = pfad(n + ".csv.gz")
-        da = os.path.exists(ziel)
+        da = csv_pfad(n) is not None
         bedingt = stand.get("dateien", {}).get(n, {}).get("last_modified")
         try:
             status, lm = herunterladen(RB + n + ".csv.gz", ziel,
-                                       bedingt if da else None, timeout=60)
+                                       bedingt if os.path.exists(ziel) else None, timeout=60)
         except Exception as e:
             if not da:
+                if n in INVENTAR_CSVS and os.path.exists(pfad(SNAPSHOT)):
+                    print("  Hinweis: %s nicht ladbar (%s), nutze Offline-Inventar." % (n, e))
+                    continue
                 sys.exit("Rebrickable-Datei %s.csv.gz fehlt und kann nicht geladen werden (%s).\n"
                          "Im Browser laden: %s%s.csv.gz\nDann ablegen in: %s"
                          % (n, e, RB, n, DATEN))
@@ -172,7 +211,13 @@ def aktualisieren(erzwingen=False):
 
 def tabelle(name):
     """Zeilen einer Rebrickable-CSV als dict, zeilenweise gelesen (kleiner Speicher)."""
-    f = gzip.GzipFile(pfad(name + ".csv.gz"), "rb")
+    quelle = csv_pfad(name)
+    if quelle is None:
+        sys.exit("Tabelle %s fehlt in %s." % (name, DATEN))
+    if quelle.endswith(".gz"):
+        f = gzip.GzipFile(quelle, "rb")
+    else:
+        f = open(quelle, "rb")
     try:
         text = io.TextIOWrapper(f, encoding="utf-8-sig", newline="")
         for zeile in csv.DictReader(text):
@@ -221,8 +266,25 @@ def suche(text):
                     % (s["set_num"], s["year"], s["num_parts"], s["name"]))
 
 
+def inventar_snapshot(set_num):
+    """Rueckfall: Offline-Inventar aus dem Repo (Rebrickable-Stand, historisch)."""
+    import lzma
+    with lzma.open(pfad(SNAPSHOT), "rb") as f:
+        daten = json.loads(f.read().decode("utf-8"))
+    zeilen = daten["requested"].get(set_num)
+    if not zeilen:
+        sys.exit("Set %s ist im Offline-Inventar nicht enthalten. Live-Daten (Rebrickable) noetig." % set_num)
+    summe = defaultdict(int)
+    for z in zeilen:
+        summe[z["data"]["part_num"]] += int(z["quantity"])
+    print("Hinweis: Offline-Inventar (historisch) wird genutzt, nicht das Live-Inventar.")
+    return summe
+
+
 def inventar(set_num):
     """{part_num: Stueckzahl}, ohne Ersatzteile, inkl. Minifiguren und Unter-Sets."""
+    if any(csv_pfad(n) is None for n in ("inventories", "inventory_parts", "inventory_minifigs", "inventory_sets")):
+        return inventar_snapshot(set_num)
     inv = {}  # set/fig -> (version, inventory_id), neueste Version gewinnt
     for r in tabelle("inventories"):
         v = int(r["version"])

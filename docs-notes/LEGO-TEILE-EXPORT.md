@@ -41,6 +41,16 @@ Beispiel `set 10280`: Ergebnis `lego/stl/10280-1.zip`.
 - **Druckvarianten** (z. B. `3024pb01`, bedruckt) nutzen die Geometrie der Grundform (`3024`).
 - Teile ohne LDraw-Geometrie stehen als `FEHLT` in der `teileliste.csv`.
 
+## Rückfall ohne Netz zu Rebrickable
+
+Wenn `cdn.rebrickable.com` nicht erreichbar ist, nutzt das Skript:
+- Tabellen (Sets, Teile, Mappings, Relationen) aus `reference-models/thall72` auf `main`
+  (Klartext-CSV; werden nach `lego/daten/` kopiert)
+- das Offline-Inventar `tools/r2_botanical_inventory_107.json.xz` (Rebrickable-Stand, historisch,
+  61 Botanicals-Sets; Hinweis erscheint bei jedem Lauf)
+
+Das Live-Inventar wird bevorzugt, sobald die Rebrickable-Dateien laden können.
+
 ## Prüfstand (ehrlich)
 
 - Die Umwandlung wurde mit der echten LDraw-Bibliothek getestet (GitHub-Spiegel
@@ -52,4 +62,5 @@ Beispiel `set 10280`: Ergebnis `lego/stl/10280-1.zip`.
   Minifiguren, Druckvarianten, FEHLT). Ein echter Lauf auf dem Raspberry ist der letzte Schritt.
 - Syntax: Mindestversion laut `vermin` Python 3.0. Laufzeit getestet mit Python 3.11.
 - Selbsttest: `python3 tools/test_lego.py` (läuft in der CI).
+- Set 10280-1 (Blumenstrauß) über den Rückfall erzeugt: 68 Teile-Arten, 756 Teile (offizielle Teilezahl 756), 0 ohne Geometrie. ZIP: `tools/lego/stl/10280-1.zip`.
 - Druckschutz und tägliche Aktualisierung mit Mock-Moonraker und Mock-Rebrickable geprüft.
