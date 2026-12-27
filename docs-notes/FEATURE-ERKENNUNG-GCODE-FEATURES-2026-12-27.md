@@ -1,46 +1,55 @@
-# Feature-Erkennung: `tools/gcode_features.py` (eingebaut 2026-12-27)
+# Feature-Erkennung: zweite Stufe `tools/gcode_features.py` (R282)
 
-Neue, zusätzliche Erkennung neben `tools/r2_postproc.py`. Reine Standardbibliothek,
-verändert die G-Code-Datei nie. Selbsttest: `python3 tools/test_gcode_features.py`
-(5 synthetische Varianten, alle 99,8–100 %; in CI eingetragen).
+## Wo sie im Programm läuft
 
-## Nutzung
+`tools/r2_postproc.py` (der Dienst, der den Druckerordner überwacht) leitet die
+Features für Dateien ohne Slicer-Tags (und für Dateien mit verworfenen Tags) aus
+der Geometrie ab. Dieser Schritt ist jetzt zweistufig:
 
-    from gcode_features import analyze
-    res = analyze(zeilen, use_tags=False)
-    for index, feature, seg in res.changes("slot"):
-        dein_tagging(index, feature)   # Tag VOR diese Zeile (0-basiert)
+- Die Funktion `_gf_labels()` lässt `gcode_features.analyze(..., use_tags=False)`
+  über die Datei laufen und bildet die Klassen auf die R2-Typen ab (`_GF_TO_R2`).
+- In `process()` ersetzt dieses Ergebnis die abgeleiteten Labels, bevor die
+  APPLY_TYPE-Marker geschrieben werden. Getaggte Dateien laufen nicht durch diesen Pfad.
+- Sichtbar wird es in der Datei: `_FILE_INFO` trägt `FEATENGINE=GF`, und das
+  Dienst-Log zeigt `[featengine] <Datei>: N Feature-Wechsel aus gcode_features`.
+- Fällt das Modul oder die Analyse aus, bleiben die bisherigen Geometrie-Werte
+  erhalten, und das Log sagt es.
 
-    python3 tools/gcode_features.py eval DATEI_MIT_TAGS...
-    python3 tools/gcode_features.py train modell.json DATEI_MIT_TAGS...
+## Warum
 
-`use_tags=False` ignoriert vorhandene Slicer-Tags. Mit `names="r2"` kommen R2-Namen
-für `APPLY_TYPE` heraus (Überhang und Lückenfüllung als `OVERHANG_WALL`/`GAP_FILL`,
-kein R2-Name vorhanden).
+Messung auf dem echten Korpus (14 Dateien, `tools/r2_engine_compare.py`), Zug für
+Zug gegen die Slicer-Tags:
 
-## Messung auf unseren Testdateien (`testfixtures/`, blind, Vergleich gegen die Slicer-Tags)
+| Stufe | Exakt richtig |
+|---|---|
+| bisheriger Geometrie-Klassifikator | 31,5 % |
+| gcode_features (jetzt aktiv) | 64,5 % |
 
-| Datei | Slicer | Treffer (extrudierte Länge) |
-|---|---|---|
-| bigrose_020mm | OrcaSlicer | 99,5 % |
-| rose_215c_pla | OrcaSlicer | 99,1 % |
-| vwbus | Kiri:Moto | 96,3 % |
-| Pumpkin_Scream_MULTI-011 | Kiri:Moto | 82,2 % |
-| MAN_V3 | Slic3r-artig | 54,1 % |
-| stringart3d_generic | unbekannt | 33,8 % |
+Auf den auswertbaren Testfixtures (MAN_V3): 23,2 % gegen 28,8 %. Die übrigen
+Fixtures haben zu wenige Tags für die Wahrheitsregel von R2; dort misst
+gcode_features selbst (Länge, gegen die Tags): bigrose 99,5 %, rose 99,1 %,
+vwbus 96,3 %, Pumpkin 82,2 %, MAN_V3 54,1 %, stringart3d 33,8 %.
 
-Schwächen laut Messung (Verwechslungen in mm):
-- MAN_V3: Stützen werden als OUTER_WALL gelesen (81 m); TOP_SURFACE nicht erkannt.
-- stringart3d: BRIDGE mit SPARSE_INFILL und SUPPORT verwechselt; SOLID_INFILL als INNER_WALL.
-- Pumpkin: INNER_WALL als TOP_SURFACE und SOLID_INFILL.
-- vwbus: Stützen als SPARSE_INFILL, OUTER_WALL und TOP_SURFACE.
+## Namen
 
-Hinweis: Der Lieferant nennt die Quoten an eigenen Testteilen; die Werte oben sind
-die Messung auf unseren echten Testdateien. Die Zahlen sind nicht mit der Messung
-von `r2_postproc.py` vergleichbar (anderer Dateisatz, anderes Verfahren).
+| gcode_features | R2-Typ |
+|---|---|
+| OUTER_WALL / INNER_WALL | WALL-OUTER / WALL-INNER |
+| OVERHANG_WALL | OVERHANG-PERIM (R2 hat diesen Typ bereits) |
+| THIN_WALL | WALL-INNER (R2-Konvention, `thin wall`) |
+| GAP_FILL | GAPS (R2 hat diesen Typ bereits) |
+| RAFT | SURFACE-BOTTOM (R2-Konvention, `raft`) |
+| CUSTOM_n | CUSTOM |
 
-## Nicht in die Release-Ausgabe verdrahtet
+Die übrigen Klassen haben denselben Namen wie in R2 (INFILL-SPARSE, SURFACE-TOP usw.).
 
-`r2_postproc.py` und das R2-Release bleiben unverändert (Golden-Test 23/23). Die
-Erkennung läuft bisher als eigenständiges Werkzeug. Eine Verdrahtung in die
-Release-Ausgabe braucht eine eigene Messung und eine Entscheidung.
+## Golden-Test
+
+Nur die zwei abgeleiteten Testfälle (pr03, pr08) ändern sich. Alle getaggten
+Fälle bleiben byte-identisch. Die Referenzen wurden bewusst neu eingefroren
+(Historie in `tools/r81_golden_check.py`).
+
+## Tests
+
+- `python3 tools/test_gcode_features.py` (Selbsttest, in der CI eingetragen)
+- `python3 tools/r2_engine_compare.py DATEI...` (Vergleich beider Stufen)
