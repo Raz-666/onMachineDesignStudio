@@ -41,6 +41,21 @@ Beispiel `set 10280`: Ergebnis `lego/stl/10280-1.zip`.
 - **Druckvarianten** (z. B. `3024pb01`, bedruckt) nutzen die Geometrie der Grundform (`3024`).
 - Teile ohne LDraw-Geometrie stehen als `FEHLT` in der `teileliste.csv`.
 
+## Liste exportieren (mehrere Sets)
+
+```
+python3 lego.py liste setliste.csv
+```
+
+Die Eingabe ist eine Semikolon-CSV mit `Setnummer;Name;Gruppe;Jahr;Status`. Ausgabe:
+`lego/stl/uebersicht.csv` mit Titel aus der Liste **und** aus Rebrickable, Teilezahl, Teile-Arten,
+Teilen ohne Geometrie, Ergebnis (ZIP oder Fehler) und einem sachlichen Druck-Hinweis.
+Sets ohne Teilliste bei Rebrickable (z. B. Erscheinungsjahr 2027, 0 Teile) melden einen Fehler,
+der Rest läuft weiter.
+
+Speicherort: Mit `LEGO_DATEN` und `LEGO_ORDNER` lassen sich die großen Rohdaten und die
+aufgeklappten Set-Ordner außerhalb des Projekts ablegen. Die ZIP-Dateien bleiben in `lego/stl/`.
+
 ## Daten aus dem Repo (reference-models/thall72)
 
 Die Rebrickable-Tabellen liegen auf `main` unter `reference-models/thall72/`. Zu große Dateien sind

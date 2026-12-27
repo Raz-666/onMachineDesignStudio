@@ -42,7 +42,7 @@ from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 BASIS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "lego")
-DATEN = os.path.join(BASIS, "daten")
+DATEN = os.environ.get("LEGO_DATEN") or os.path.join(BASIS, "daten")  # grosse Rohdaten koennen ausserhalb liegen
 STL_ORDNER = os.path.join(BASIS, "stl")
 RB = "https://cdn.rebrickable.com/media/downloads/"
 LDRAW = "https://library.ldraw.org/library/updates/complete.zip"
@@ -447,7 +447,8 @@ def ldraw_nummern(gesucht):
     return ergebnis
 
 
-def exportieren(set_num):
+def exportieren(set_num, ausgabe=True):
+    """Exportiert ein Set. Gibt eine Zusammenfassung (dict) zurueck."""
     if "-" not in set_num:
         set_num += "-1"
     bedarf = inventar(set_num)
@@ -455,7 +456,7 @@ def exportieren(set_num):
         sys.exit("Set %s hat keine Teile (oder kein Inventar)." % set_num)
     namen = namen_lesen()
     kandidaten = ldraw_nummern(set(bedarf))
-    ordner = os.path.join(STL_ORDNER, set_num)
+    ordner = os.path.join(os.environ.get("LEGO_ORDNER") or STL_ORDNER, set_num)  # Kopien ausserhalb moeglich
     if not os.path.isdir(ordner):
         os.makedirs(ordner)
     for alt in os.listdir(ordner):  # alte Ergebnisse weg, sonst bleiben Reste
@@ -494,11 +495,80 @@ def exportieren(set_num):
                 z.write(os.path.join(ordner, name), set_num + "/" + name)
     finally:
         z.close()
-    print("Set %s: %d Teile-Arten, %d Teile als STL, %d ohne Geometrie (siehe teileliste.csv)"
-          % (set_num, len(liste), stueck, fehlt))
-    print("Ordner: %s" % ordner)
-    print("ZIP (Mainsail-Download): %s" % zielzip)
-    print("Quelle LDraw: CC BY 4.0. Passung: %.1f mm pro Achse verkleinert." % PASSUNG_MM)
+    erg = dict(set_num=set_num, arten=len(liste), stueck=stueck, fehlt=fehlt,
+               ordner=ordner, zip=zielzip)
+    if ausgabe:
+        print("Set %s: %d Teile-Arten, %d Teile als STL, %d ohne Geometrie (siehe teileliste.csv)"
+              % (set_num, len(liste), stueck, fehlt))
+        print("Ordner: %s" % ordner)
+        print("ZIP (Mainsail-Download): %s" % zielzip)
+        print("Quelle LDraw: CC BY 4.0. Passung: %.1f mm pro Achse verkleinert." % PASSUNG_MM)
+    return erg
+
+
+def hinweis(erg, gruppe):
+    """Kurzer, sachlicher Druck-Hinweis aus Teilezahl, Geometrie und Gruppe."""
+    tipps = []
+    if erg is None:
+        return "Export nicht moeglich (siehe Ergebnis)"
+    if erg["fehlt"]:
+        tipps.append("%d Teil(e) ohne Geometrie: in teileliste.csv pruefen" % erg["fehlt"])
+    if erg["stueck"] > 1000:
+        tipps.append("sehr viele Teile (%d): in Etappen drucken" % erg["stueck"])
+    elif erg["stueck"] > 400:
+        tipps.append("viele Teile (%d): Druckplan vor dem Start pruefen" % erg["stueck"])
+    if "botanic" in gruppe.lower():
+        tipps.append("Blueten/Blaetter sind duenn: Passung mit Probedruck pruefen")
+    return "; ".join(tipps) or "keine Auffaelligkeiten"
+
+
+def liste(datei):
+    """Alle Sets einer CSV-Liste exportieren und eine Uebersicht schreiben.
+
+    Eingabe: Semikolon-CSV mit Setnummer;Name;Gruppe;Jahr;Status (UTF-8, BOM ok).
+    Ausgabe: lego/stl/uebersicht.csv mit Titel aus der Liste UND aus Rebrickable.
+    """
+    if not os.path.exists(datei):
+        sys.exit("Datei nicht gefunden: %s" % datei)
+    with open(datei, "r", encoding="utf-8-sig", newline="") as f:
+        zeilen = list(csv.DictReader(f, delimiter=";"))
+    namen = {}
+    for s_ in tabelle("sets"):
+        namen[s_["set_num"]] = s_["name"]
+    if not os.path.isdir(STL_ORDNER):
+        os.makedirs(STL_ORDNER)
+    ergebnisse = []
+    for n, z in enumerate(zeilen, 1):
+        nummer = (z.get("Setnummer") or "").strip()
+        if not nummer:
+            continue
+        set_num = nummer if "-" in nummer else nummer + "-1"
+        print("[%d/%d] %s %s" % (n, len(zeilen), set_num, z.get("Name", "")))
+        sys.stdout.flush()
+        erg, fehler = None, ""
+        try:
+            erg = exportieren(set_num, ausgabe=False)
+        except SystemExit as e:
+            fehler = str(e.code) if e.code else "Abbruch"
+        except Exception as e:
+            fehler = "%s: %s" % (type(e).__name__, e)
+        gruppe = z.get("Gruppe", "")
+        ergebnisse.append([
+            nummer, z.get("Name", ""), namen.get(set_num, "(nicht in Rebrickable-Liste)"),
+            gruppe, z.get("Jahr", ""), z.get("Status", ""),
+            erg["stueck"] if erg else "", erg["arten"] if erg else "",
+            erg["fehlt"] if erg else "",
+            ("OK: " + os.path.relpath(erg["zip"], BASIS)) if erg else ("FEHLER: " + fehler.replace("\n", " ")),
+            hinweis(erg, gruppe),
+        ])
+    ziel = os.path.join(STL_ORDNER, "uebersicht.csv")
+    with open(ziel, "w", encoding="utf-8-sig", newline="") as f:
+        w = csv.writer(f, delimiter=";")
+        w.writerow(["Setnummer", "Titel (Liste)", "Titel (Rebrickable)", "Gruppe", "Jahr", "Status",
+                    "Teile", "Teile-Arten", "Ohne Geometrie", "Ergebnis", "Hinweis"])
+        w.writerows(ergebnisse)
+    ok = sum(1 for r in ergebnisse if r[9].startswith("OK"))
+    print("Fertig: %d von %d Sets exportiert. Uebersicht: %s" % (ok, len(ergebnisse), ziel))
 
 
 # ---------------------------------------------------------------- Start
@@ -507,6 +577,7 @@ HILFE = """Aufruf:
   python3 lego.py laden            Daten pruefen/laden (hoechstens einmal am Tag)
   python3 lego.py suche bouquet    Sets suchen
   python3 lego.py set 10280        Set als STL, teileliste.csv und ZIP exportieren
+  python3 lego.py liste setliste.csv   alle Sets einer Liste exportieren + uebersicht.csv
 """
 
 
@@ -524,6 +595,10 @@ def main(argv):
         pruefe_druck()
         aktualisieren()
         exportieren(argv[2])
+    elif befehl == "liste" and len(argv) > 2:
+        pruefe_druck()
+        aktualisieren()
+        liste(argv[2])
     else:
         sys.exit(HILFE)
 
