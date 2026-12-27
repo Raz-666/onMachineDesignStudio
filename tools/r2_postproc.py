@@ -28116,7 +28116,10 @@ def process(path, dry=False, verbose=False, retract_rewrite=False,
 
     # R282 (.137): derived features come from the second engine
     # (gcode_features, see _GF_TO_R2). Tagged files never reach this block.
-    if summary.get('derived'):
+    # R2_FEATURE_ENGINE=geometry keeps the previous geometry classifier (the
+    # R181 pins and operators who want the old values); default is gcode_features
+    if summary.get('derived') and os.environ.get(
+            'R2_FEATURE_ENGINE', 'gcode_features') != 'geometry':
         try:
             _gfl282 = _gf_labels(path, old_tags)
         except Exception as _e282:      # the engine must never break a file
