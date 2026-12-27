@@ -174,10 +174,22 @@ def aktualisieren(erzwingen=False):
                          "Dann ablegen als: %s" % (e, e2, LDRAW, pfad("complete.zip")))
     # Repo-Tabellen als Grundlage (nur wenn noch keine Datei da ist)
     ref = im_repo(REFERENZ)
-    if ref:
-        for n in CSVS:
-            if csv_pfad(n) is None and os.path.exists(os.path.join(ref, n + ".csv")):
-                shutil.copy(os.path.join(ref, n + ".csv"), pfad(n + ".csv"))
+    for n in CSVS:
+        if csv_pfad(n) is not None:
+            continue
+        for quelle in [os.path.join(ref, n + ".csv") if ref else None,
+                       os.path.join(ref, n + ".csv.zip") if ref else None,
+                       pfad(n + ".csv.zip")]:  # zu grosse Dateien liegen gepackt
+            if not quelle or not os.path.exists(quelle):
+                continue
+            if quelle.endswith(".zip"):
+                import zipfile as _zf
+                with _zf.ZipFile(quelle) as z:
+                    with open(pfad(n + ".csv"), "wb") as f:
+                        f.write(z.read(z.namelist()[0]))
+            else:
+                shutil.copy(quelle, pfad(n + ".csv"))
+            break
     if any(csv_pfad(n) is None for n in ("inventories", "inventory_parts", "inventory_minifigs")):
         snap = im_repo(os.path.join("tools", SNAPSHOT))
         if snap and not os.path.exists(pfad(SNAPSHOT)):

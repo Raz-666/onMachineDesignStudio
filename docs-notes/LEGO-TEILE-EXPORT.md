@@ -41,6 +41,13 @@ Beispiel `set 10280`: Ergebnis `lego/stl/10280-1.zip`.
 - **Druckvarianten** (z. B. `3024pb01`, bedruckt) nutzen die Geometrie der Grundform (`3024`).
 - Teile ohne LDraw-Geometrie stehen als `FEHLT` in der `teileliste.csv`.
 
+## Daten aus dem Repo (reference-models/thall72)
+
+Die Rebrickable-Tabellen liegen auf `main` unter `reference-models/thall72/`. Zu große Dateien sind
+gepackt (`inventory_parts.csv.zip`); das Skript entpackt sie selbst. Live-Inventar ist damit vollständig
+(`inventories`, `inventory_parts`, `inventory_minifigs`). Set 10280-1 ergibt live 756 Teile; gegenüber dem
+Snapshot unterscheidet sich 1 Teil (89680 statt 45301, je 3 Stück).
+
 ## Rückfall ohne Netz zu Rebrickable
 
 Wenn `cdn.rebrickable.com` nicht erreichbar ist, nutzt das Skript:
