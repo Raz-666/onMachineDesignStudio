@@ -34,3 +34,6 @@ tools/.audio_cache/
 .env
 .env.*
 *catalog-secrets*.json
+
+# LEGO-Export (tools/lego.py): Daten und Ausgabe liegen lokal, nicht im Repo
+tools/lego/
