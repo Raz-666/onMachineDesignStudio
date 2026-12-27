@@ -10,6 +10,11 @@ keeps that guarantee alive: it rebuilds the 23 fixture cases, runs them
 through the CURRENT module and compares MD5s + change summaries against the
 frozen references.
 
+RE-FREEZE HISTORY (R282, nach R2-2026-12-26.112): FUNKTIONAL, nicht stamp-only. Die
+abgeleiteten Features (Zick-Zack/Z-Scan-Dateien, Fälle pr03 und pr08) kommen jetzt aus
+tools/gcode_features.py statt aus dem Geometrie-Klassifikator (Messung: 64,5 % gegen
+31,5 % Zugtreffer auf dem echten Korpus). Alle getaggten Fälle bleiben byte-identisch;
+nur pr03/pr08 wurden neu eingefroren. Die Stempel-Zeile ist unverändert.
 RE-FREEZE HISTORY (R2-2026-12-26.112): stamp-only. Proof: with the .111 stamp string restored in a copy, all 23 cases matched the previous references byte-for-byte; the .112 re-freeze changes only the stamp lines.
 RE-FREEZE HISTORY (R2-2026-12-26.111): stamp-only. Verified for all 23 cases
 against the .110 engine (origin/main 3f98496): every differing line is a stamp
@@ -837,12 +842,12 @@ REF_MD5 = {'mr01': '9e1151ff1145eeb4bef119339cf60e3d',
  'mr13': '58b4f252c87047aba5b6311534eb51c2',
  'pr01': 'aa5a6f27d5a7e6576f57eeea93af63a5',
  'pr02': '61457e9bcbd98996b6e7dc26efda23d8',
- 'pr03': 'f9027018b7344badbed800584562145a',
+ 'pr03': '9799c1f55f6ac6edf7312982063f88da',
  'pr04': 'aa5a6f27d5a7e6576f57eeea93af63a5',
  'pr05': 'aa5a6f27d5a7e6576f57eeea93af63a5',
  'pr06': 'd9aacaa41daf5314ce72ae8564b34458',
  'pr07': '17fdc789395c2d6f83efc279bb751f21',
- 'pr08': 'f9027018b7344badbed800584562145a',
+ 'pr08': '9799c1f55f6ac6edf7312982063f88da',
  'pr09': '5e90a1d42296412a0ea53e9d6ada0157',
  'pr10': '159ea58bb74bbf9adb377f1e733d152b'}
 REF_SUMMARY = {'mr01': {'nl': 8, 'size': 5257},
@@ -896,6 +901,7 @@ REF_SUMMARY = {'mr01': {'nl': 8, 'size': 5257},
           'volumetric': False},
  'pr03': {'by_object': False,
           'derived': True,
+          'feature_engine': 'gcode_features',
           'fw': '',
           'info_added': True,
           'layers': 9,
@@ -909,7 +915,7 @@ REF_SUMMARY = {'mr01': {'nl': 8, 'size': 5257},
           'skipped': False,
           'slicer': '',
           'tagged': True,
-          'types': 9,
+          'types': 18,
           'upgraded': False,
           'upgraded_from': 'v1',
           'volumetric': False},
@@ -980,6 +986,7 @@ REF_SUMMARY = {'mr01': {'nl': 8, 'size': 5257},
           'upgraded_from': 'v1'},
  'pr08': {'by_object': False,
           'derived': True,
+          'feature_engine': 'gcode_features',
           'fw': '',
           'info_added': True,
           'layers': 9,
@@ -993,7 +1000,7 @@ REF_SUMMARY = {'mr01': {'nl': 8, 'size': 5257},
           'skipped': False,
           'slicer': '',
           'tagged': True,
-          'types': 9,
+          'types': 18,
           'upgraded': False,
           'upgraded_from': 'v1',
           'volumetric': False},

@@ -27442,6 +27442,54 @@ def rederive_apply_types(path):
     return fixed
 
 
+# R282 (.137): zweite Feature-Erkennung (tools/gcode_features.py) fuer Dateien,
+# deren Features aus der Geometrie abgeleitet werden (ohne Tags oder mit
+# verworfenen Tags). Gemessen auf dem echten Korpus, Zug fuer Zug gegen die
+# Slicer-Tags (tools/r2_engine_compare.py): gcode_features 64,5 %, bisheriger
+# Geometrie-Klassifikator 31,5 %. Die Namen werden auf die R2-Typen abgebildet;
+# R2s eigene Konventionen (thin wall -> WALL-INNER, raft -> SURFACE-BOTTOM)
+# werden uebernommen. Getaggte Dateien kommen nie hierher.
+_GF_TO_R2 = {
+    'OUTER_WALL': 'WALL-OUTER', 'INNER_WALL': 'WALL-INNER',
+    'OVERHANG_WALL': 'OVERHANG-PERIM', 'THIN_WALL': 'WALL-INNER',
+    'GAP_FILL': 'GAPS', 'SPARSE_INFILL': 'INFILL-SPARSE',
+    'SOLID_INFILL': 'INFILL-SOLID', 'TOP_SURFACE': 'SURFACE-TOP',
+    'BOTTOM_SURFACE': 'SURFACE-BOTTOM', 'BRIDGE': 'BRIDGE',
+    'INTERNAL_BRIDGE': 'INTERNAL-BRIDGE', 'IRONING': 'IRONING',
+    'SUPPORT': 'SUPPORT', 'SUPPORT_INTERFACE': 'SUPPORT',
+    'SUPPORT_TRANSITION': 'SUPPORT', 'SUPPORT_IRONING': 'SUPPORT',
+    'SKIRT': 'SKIRT', 'BRIM': 'BRIM', 'RAFT': 'SURFACE-BOTTOM',
+    'PRIME_TOWER': 'PRIME-TOWER', 'PURGE': 'PRIME-TOWER',
+}
+
+
+def _gf_labels(path, old_tags):
+    """R282: {writer-index: R2-Typ} aus gcode_features (ohne Tags). Der
+    Index zaehlt wie der Schreiber: nur Zeilen, die nicht schon Tags,
+    _FILE_INFO oder APPLY_TYPE sind. None, wenn das Modul fehlt."""
+    try:
+        import gcode_features as _gf
+    except ImportError:
+        try:
+            sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+            import gcode_features as _gf
+        except (ImportError, NameError):
+            return None
+    lines = []
+    with open(path, 'r', errors='replace') as fh:
+        for raw in fh:
+            s = raw.strip()
+            if (s in old_tags or s.startswith('_FILE_INFO')
+                    or s.startswith('APPLY_TYPE')):
+                continue
+            lines.append(s)
+    res = _gf.analyze(lines, use_tags=False, names='r2')
+    out = {}
+    for idx, feat, _seg in res.changes('feature'):
+        out[idx] = _GF_TO_R2.get(feat, 'CUSTOM')
+    return out
+
+
 def process(path, dry=False, verbose=False, retract_rewrite=False,
             verify_tagged=False, preserve_original=False):
     """Inject _FILE_INFO + LAYER_MARK. Returns a change summary dict.
@@ -28065,6 +28113,27 @@ def process(path, dry=False, verbose=False, retract_rewrite=False,
                       % (os.path.basename(path), len(_ta_c5['conflicts']),
                          ','.join(summary['tag_mismatch']),
                          len(type_at)), flush=True)
+
+    # R282 (.137): derived features come from the second engine
+    # (gcode_features, see _GF_TO_R2). Tagged files never reach this block.
+    # R2_FEATURE_ENGINE=geometry keeps the previous geometry classifier (the
+    # R181 pins and operators who want the old values); default is gcode_features
+    if summary.get('derived') and os.environ.get(
+            'R2_FEATURE_ENGINE', 'gcode_features') != 'geometry':
+        try:
+            _gfl282 = _gf_labels(path, old_tags)
+        except Exception as _e282:      # the engine must never break a file
+            _gfl282 = None
+            print('[featengine] %s: gcode_features nicht verfuegbar (%s) - '
+                  'Geometrie-Werte bleiben' % (os.path.basename(path), _e282),
+                  flush=True)
+        if _gfl282:
+            type_at = {(_j282, _j282): _lab282
+                       for _j282, _lab282 in _gfl282.items()}
+            summary['feature_engine'] = 'gcode_features'
+            info.append('FEATENGINE=GF')
+            print('[featengine] %s: %d Feature-Wechsel aus gcode_features'
+                  % (os.path.basename(path), len(_gfl282)), flush=True)
 
     type_at = {_aw(p): feat for p, feat in type_at.items()}   # -> apply world
     summary['types'] = len(type_at)

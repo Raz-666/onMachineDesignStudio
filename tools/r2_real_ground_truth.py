@@ -42,7 +42,7 @@ FIXTURES = os.path.join(ROOT, 'testfixtures')
 CANDIDATES = ['MAN_V3', 'bigrose_020mm', 'rose_215c_pla']
 # The classifier derives exactly these six (see r2_confidence_eval.FEATS)
 FEATS = ('WALL-OUTER', 'WALL-INNER', 'INFILL-SPARSE', 'INFILL-SOLID',
-         'SURFACE-BOTTOM', 'SURFACE-TOP')
+         'SURFACE-BOTTOM', 'SURFACE-TOP', 'SUPPORT')
 MIN_TAGS_PER_LAYER = 3.0   # below this 'last tag wins' is not trusted
 
 _MOVE = re.compile(r'^G[01]\s')
@@ -137,8 +137,9 @@ def score_file(name_or_path):
     rec['confusion'] = {'%s -> %s' % k: v for k, v in
                         sorted(conf.items(), key=lambda kv: -kv[1])}
     rec['per_feature'] = per_feature(conf)
-    # diagnostic only: the classifier has no SUPPORT class; show how much of the
-    # error is that single missing class (no tuning on this file)
+    # diagnostic only: SUPPORT is scored as its own class (the untagged path
+    # has a narrow SUPPORT rule, R181); this view shows the error without
+    # the SUPPORT truth moves (no tuning on this file)
     no_sup = collections.Counter({k: v for k, v in conf.items() if k[0] != 'SUPPORT'})
     rec['per_feature_without_support_truth'] = per_feature(no_sup)
     rec['feature_moves_exact'] = sum(v for (t, g), v in conf.items()

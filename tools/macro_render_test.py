@@ -2,6 +2,10 @@
 # Render test: executes the critical macro templates with mocked printer data
 # (emulates Klipper's jinja dialect: {expr} single braces, {% blocks %}).
 from jinja2 import Environment, BaseLoader
+# R282: the R181 geometry pins below test the geometry classifier itself; the
+# default feature engine is gcode_features (own tests: test_gcode_features.py).
+import os as _os282
+_os282.environ.setdefault('R2_FEATURE_ENGINE', 'geometry')
 import atexit as _atexit, glob as _globcl, shutil as _shutilcl, tempfile as _tfcl, os as _oscl
 
 _owned_tmpdirs = set()

@@ -56,8 +56,12 @@ class MeasuredPins(unittest.TestCase):
     def test_man_v3_wall_outer_precision_pin(self):
         # history: 0.258 (silent inheritance) -> 0.257 (unclassified now CUSTOM)
         # -> 0.259 (derived APPLY_TYPE placed before its first extruding line)
+        # -> 0.240 (R282: derived labels now come from gcode_features; the
+        #    move-exact score of this file rose 23.2 % -> 28.8 %, the WALL-OUTER
+        #    precision alone fell - a deliberate trade-off, see
+        #    docs-notes/FEATURE-ERKENNUNG-GCODE-FEATURES-2026-12-27.md)
         self.assertAlmostEqual(self.rec['per_feature']['WALL-OUTER']['precision'],
-                               0.259, places=3)
+                               0.240, places=3)
 
     def test_man_v3_support_is_mislabelled_as_walls(self):
         conf = self.rec['confusion']

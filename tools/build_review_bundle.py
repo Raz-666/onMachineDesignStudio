@@ -43,6 +43,10 @@ def review_source_path(path):
     if path.startswith('releases/archiv/') and path.endswith('.zip.sha256'):
         return True
     if path.startswith(('releases/', '.git/')): return False
+    # Rebrickable-Datenbestaende (grosse CSV/ZIP/STL in reference-models) sind Daten, kein Quelltext;
+    # ohne diese Ausnahme ueberschreitet das Review-Archiv seine 128-MB-Grenze.
+    if path.startswith('reference-models/') and PurePosixPath(path).suffix.lower() in ('.csv', '.zip', '.stl'):
+        return False
     p = PurePosixPath(path)
     return not (p.parent.as_posix() == '.' and p.suffix.lower() == '.zip')
 

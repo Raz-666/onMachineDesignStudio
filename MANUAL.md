@@ -993,6 +993,18 @@ solid fill on layer 1 → bottom surface, solid fill on the last layer → top
 surface. Z-changes on travel moves count too (modal-Z: Z-hops never fake a
 layer change).
 
+**Second feature engine (R282):** derived features are now produced by a second
+engine, `tools/gcode_features.py`, which works without any tags. It recognises the
+slicer from its comments or its writing style, reads walls from the air side, supports
+from the Z gap, and checks each feature against its neighbours. Its names are mapped to
+the R2 types (overhang → `OVERHANG-PERIM`, gap fill → `GAPS`, thin wall → `WALL-INNER`,
+raft → `SURFACE-BOTTOM`, unknown → `CUSTOM`). In the file info this shows as
+`FEATENGINE=GF`; the service log prints `[featengine] … Feature-Wechsel aus
+gcode_features`. If the engine fails, the geometry values stay as before. Measured on
+the real corpus: 64.5 % of extrusion moves named exactly like the slicer tags, against
+31.5 % for the previous geometry classifier. Details:
+`docs-notes/FEATURE-ERKENNUNG-GCODE-FEATURES-2026-12-27.md`.
+
 **The system stays honest about it:** the file info says `DERIVED=1 CONF=…
 CONF_CALIBRATED=0 COVER=…%` — *detected, not assumed*. Curved open paths stay UNCLASSIFIED
 (they simply print 1:1), bridges are never guessed (needs the layer below —
