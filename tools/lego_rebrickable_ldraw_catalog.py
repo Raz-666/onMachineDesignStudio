@@ -247,18 +247,43 @@ class LDraw:
                 return path,self.texts[path]
         # An original can be on the Parts Tracker before the official pack.
         # Never substitute another part ID, and retain the actual source tier.
+        unreachable=False
         for tier in ('official','unofficial'):
             for path in choices:
                 url='https://library.ldraw.org/library/'+tier+'/'+path
-                data=self.http.get(url,missing=True)
+                try:
+                    data=self.http.get(url,missing=True)
+                except CatalogError:
+                    unreachable=True
+                    continue
                 if data is not None:
-                    import hashlib
-                    text=data.decode('utf-8-sig',errors='strict')
-                    self.sources[path]=dict(sha256=hashlib.sha256(data).hexdigest(),url=url,library=tier,
-                        notices=[line[2:].strip() for line in text.splitlines() if line.startswith('0 !LICENSE') or line.startswith('0 Author:')])
-                    self.texts[path]=text
-                    return path,text
+                    return self._accept(path,data,url,tier)
+        # library.ldraw.org unreachable or the part is not there: use the GitHub
+        # mirror of the same LDraw library (CC BY 4.0), recorded as its own source.
+        mirror=getattr(self.http,'mirror_read',None)
+        if mirror is not None:
+            for path in choices:
+                try:
+                    data=mirror(path)
+                except CatalogError:
+                    unreachable=True
+                    break
+                if data is not None:
+                    return self._accept(path,data,'mirror:'+path,'github-mirror')
+        if unreachable:
+            raise CatalogError('LDraw source unreachable and mirror has no copy - no substitute exported')
         raise CatalogSourceMissing('LDraw geometry or dependency missing - no substitute exported')
+
+    def _accept(self,path,data,url,tier):
+        import hashlib
+        text=data.decode('utf-8-sig',errors='strict')
+        meta={}
+        if tier=='github-mirror':
+            meta=dict(archive=getattr(self.http,'mirror_meta',lambda:{})())
+        self.sources[path]=dict(sha256=hashlib.sha256(data).hexdigest(),url=url,library=tier,
+            notices=[line[2:].strip() for line in text.splitlines() if line.startswith('0 !LICENSE') or line.startswith('0 Author:')],**meta)
+        self.texts[path]=text
+        return path,text
 
     def visit(self,name,transform=None,stack=(),color='16',inverted=False,texture=None):
         self.tick()
@@ -386,8 +411,17 @@ def part_mesh(http, row, tick=lambda:None):
     if any(re.fullmatch(r'[0-9]+',code) for code in fixed):
         import hashlib
         url='https://library.ldraw.org/library/official/LDConfig.ldr'
-        raw=http.get(url)
-        palette_source=dict(url=url,sha256=hashlib.sha256(raw).hexdigest())
+        try:
+            raw=http.get(url)
+            palette_source=dict(url=url,sha256=hashlib.sha256(raw).hexdigest())
+        except CatalogError:
+            # Same colour table from the GitHub mirror when library.ldraw.org is unreachable.
+            mirror=getattr(http,'mirror_read',None)
+            raw=mirror('LDConfig.ldr') if mirror is not None else None
+            if raw is None:
+                raise
+            palette_source=dict(url='mirror:LDConfig.ldr',sha256=hashlib.sha256(raw).hexdigest(),library='github-mirror',
+                archive=getattr(http,'mirror_meta',lambda:{})())
         for line in raw.decode('utf-8-sig').splitlines():
             match=re.match(r'^0\s+!COLOUR\s+.+?\s+CODE\s+([0-9]+)\s+VALUE\s+(#?[0-9a-fA-F]{6})\b(.*)',line)
             if match:

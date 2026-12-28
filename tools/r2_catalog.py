@@ -175,6 +175,94 @@ class HTTP:
         except (UnicodeError, json.JSONDecodeError):
             raise CatalogError('Invalid catalogue JSON') from None
 
+    # GitHub mirror of the LDraw library (same as lego.py's fallback). Only this
+    # exact archive URL is allowed; it is downloaded once, reduced to parts/,
+    # p/ and LDConfig.ldr, and then read locally. Nothing else is fetched from it.
+    MIRROR_URL = 'https://codeload.github.com/gkjohnson/ldraw-parts-library/tar.gz/refs/heads/master'
+    MIRROR_MAX_BYTES = 400 * 1024 * 1024
+    MIRROR_MEMBER_MAX = 8 * 1024 * 1024
+
+    def _mirror_zip(self):
+        return self.root / 'ldraw-mirror' / 'ldraw-mirror.zip'
+
+    def _mirror_build(self):
+        import tarfile, zipfile, tempfile
+        if getattr(self, '_mirror_error', None):
+            raise CatalogError(self._mirror_error)
+        target = self._mirror_zip()
+        target.parent.mkdir(parents=True, exist_ok=True)
+        fd, archive = tempfile.mkstemp(prefix='.ldraw-tgz-', dir=target.parent)
+        digest = hashlib.sha256()
+        try:
+            with os.fdopen(fd, 'wb') as stream:
+                req = urllib.request.Request(self.MIRROR_URL, headers={'User-Agent': 'R2-Catalog/26.40'})
+                with urllib.request.build_opener(NoRedirect).open(req, timeout=900) as response:
+                    size = 0
+                    while True:
+                        self.tick()
+                        chunk = response.read(65536)
+                        if not chunk:
+                            break
+                        size += len(chunk)
+                        if size > self.MIRROR_MAX_BYTES:
+                            raise CatalogError('LDraw mirror exceeds size limit')
+                        digest.update(chunk)
+                        stream.write(chunk)
+            fd2, zipname = tempfile.mkstemp(prefix='.ldraw-zip-', dir=target.parent)
+            os.close(fd2)
+            keep = 0
+            with tarfile.open(archive, 'r:gz') as tar, zipfile.ZipFile(zipname, 'w', zipfile.ZIP_DEFLATED) as out:
+                for member in tar.getmembers():
+                    if not member.isfile() or member.size > self.MIRROR_MEMBER_MAX:
+                        continue
+                    rel = member.name.split('/', 1)[-1] if '/' in member.name else member.name
+                    if rel.startswith('complete/ldraw/parts/') or rel.startswith('complete/ldraw/p/'):
+                        name = rel[len('complete/ldraw/'):].lower()
+                    elif rel == 'complete/ldraw/LDConfig.ldr':
+                        name = 'ldconfig.ldr'
+                    else:
+                        continue
+                    data = tar.extractfile(member).read()
+                    out.writestr(name, data)
+                    keep += 1
+            if keep == 0:
+                raise CatalogError('LDraw mirror contained no parts')
+            os.replace(zipname, target)
+            meta = dict(archive_sha256=digest.hexdigest(), url=self.MIRROR_URL, files=keep)
+            atomic(target.parent / 'ldraw-mirror.json', json.dumps(meta, sort_keys=True).encode())
+        except CatalogError as exc:
+            self._mirror_error = str(exc)
+            raise
+        except (OSError, urllib.error.URLError, tarfile.TarError, zipfile.BadZipFile, ValueError):
+            self._mirror_error = 'LDraw mirror unavailable - no substitute exported'
+            raise CatalogError(self._mirror_error) from None
+        finally:
+            with contextlib.suppress(OSError):
+                os.remove(archive)
+            with contextlib.suppress(OSError, UnboundLocalError):
+                os.remove(zipname)
+
+    def mirror_read(self, name):
+        """Return bytes of a mirrored LDraw file (lower-case name) or None if absent."""
+        import zipfile
+        name = name.lower()
+        if name != 'ldconfig.ldr' and not name.startswith(('parts/', 'p/')):
+            return None
+        zpath = self._mirror_zip()
+        if not zpath.is_file():
+            self._mirror_build()
+        with zipfile.ZipFile(zpath) as archive:
+            try:
+                return archive.read(name)
+            except KeyError:
+                return None
+
+    def mirror_meta(self):
+        try:
+            return json.loads((self._mirror_zip().parent / 'ldraw-mirror.json').read_text(encoding='utf-8'))
+        except (OSError, ValueError):
+            return {}
+
 
 class Store:
     def __init__(self, root=None):
