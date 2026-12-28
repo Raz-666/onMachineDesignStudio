@@ -85,6 +85,7 @@ jobs:
           python3 tools/test_r2_real_ground_truth.py
           python3 tools/test_gcode_features.py
           python3 tools/test_lego.py
+          python3 tools/test_bricks_ldraw_mirror.py
           python3 tools/r232_preset_audit.py
           python3 tools/test_image_selection_block.py
           R2_TEST_ENGINE=active python3 tools/test_image_pick_next.py
