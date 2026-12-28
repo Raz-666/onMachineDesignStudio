@@ -180,3 +180,12 @@ Wiederherstellen: `git show 32194e11:<pfad> > <ziel>` (Historie behält die Date
 
 - `releases/klipper-e3-r2d2-UPDATE-R2-2026-12-26.112.zip` | 22425908 | `dd95fca0ec0465b985172bff4b39593a488973ca0b34ee7add219b9b5bc67ee7`
 - `releases/klipper-e3-r2d2-UPDATE-R2-2026-12-27.113.zip` | 27738024 | `3c2261d1a5c582510f7625b0a4c8315a6ae31f555ce9eea47a4f3f1eee43958f`
+
+## Nachtrag 27.12.2026 (nach .115)
+
+Neuestes Release bleibt im Repo: `R2-2026-12-27.115`. Das Zwischenstand-ZIP `R2-2026-12-27.114` wird entfernt (wie .112/.113).
+Wiederherstellen: `git show 32194e11`-Nachfolger, konkret `git show f1004017:releases/klipper-e3-r2d2-UPDATE-R2-2026-12-27.114.zip > <ziel>`.
+
+## Entfernt im Nachtrag nach .115 (Pfad | Bytes | SHA-256)
+
+- `releases/klipper-e3-r2d2-UPDATE-R2-2026-12-27.114.zip` | 27739254 | `4f0140089958063ba1cbf2293e3ed365aa95db07c4ee18a712aa98584a6c73dd`
