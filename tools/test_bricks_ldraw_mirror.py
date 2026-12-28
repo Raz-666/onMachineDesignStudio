@@ -10,7 +10,6 @@ import tempfile
 import unittest
 from pathlib import Path
 
-import r2_catalog
 from r2_catalog import CatalogError, CatalogSourceMissing, HTTP
 from lego_rebrickable_ldraw_catalog import LDraw
 
