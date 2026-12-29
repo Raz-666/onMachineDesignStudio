@@ -183,7 +183,8 @@ def komplett_path(rel):
     name = parts[-1]
     if name.endswith(('.zip', '.zip.sha256')):
         return False
-    if any(fnmatch.fnmatch(name, pat) for pat in ('*.log', '.env', '.env.*', '*catalog-secrets*.json', 'R2-DOCTOR-*')):
+    # Testprotokolle (*.log in analyse/testprotokolle) gehoeren zum Komplettpaket.
+    if any(fnmatch.fnmatch(name, pat) for pat in ('.env', '.env.*', '*catalog-secrets*.json', 'R2-DOCTOR-*')):
         return False
     return not name.endswith(('.r2bak', '.r2tmp'))
 
