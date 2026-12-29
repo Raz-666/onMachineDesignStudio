@@ -207,3 +207,12 @@ Wiederherstellen: `git show a61c05c9:releases/klipper-e3-r2d2-UPDATE-R2-2026-12-
 ## Entfernt im Nachtrag nach .117 (Pfad | Bytes | SHA-256)
 
 - `releases/klipper-e3-r2d2-UPDATE-R2-2026-12-27.116.zip` | 28940644 | `711f427f84e2bf11c5c0a3480159b85fceb427557ced8dd247ad5e02dc436383`
+
+## Nachtrag 27.12.2026 (nach .118 Komplettpaket)
+
+Neuestes Release bleibt im Repo: `R2-2026-12-27.118` (Komplettpaket, `--komplett`). Das Zwischenstand-ZIP `R2-2026-12-27.117` wird entfernt.
+Wiederherstellen: `git show 48891d29:releases/klipper-e3-r2d2-UPDATE-R2-2026-12-27.117.zip > <ziel>`.
+
+## Entfernt im Nachtrag nach .118 (Pfad | Bytes | SHA-256)
+
+- `releases/klipper-e3-r2d2-UPDATE-R2-2026-12-27.117.zip` | 28944157 | `c2e5b7f7a2eb906b7a76d19d565c8351e313078cae39ddb6ea0adfb2cfec88bf`
