@@ -170,7 +170,25 @@ def product_path(rel):
     return not any(fnmatch.fnmatch(name, pat) for pat in EXCLUDE_FILES) and not name.endswith(('.r2bak','.r2tmp'))
 
 
-def build_zip(version,ref='HEAD',output_dir=None):
+def komplett_path(rel):
+    """Komplett-Paket (--komplett): ALLES aus dem Projekt ausser Git-Daten,
+    alten Release-ZIPs (kein ZIP im ZIP), Sicherungen und Laufzeit-Logs.
+    Die Rebrickable-Inventar-CSV bleibt drin (lego.py braucht sie fuer alle Sets).
+    """
+    parts = Path(rel).parts
+    if not parts or parts[0] in ('.git', 'releases', 'backups'):
+        return False
+    if rel == 'reference-models/thall72/inventory_parts.csv.zip':
+        return True
+    name = parts[-1]
+    if name.endswith(('.zip', '.zip.sha256')):
+        return False
+    if any(fnmatch.fnmatch(name, pat) for pat in ('*.log', '.env', '.env.*', '*catalog-secrets*.json', 'R2-DOCTOR-*')):
+        return False
+    return not name.endswith(('.r2bak', '.r2tmp'))
+
+
+def build_zip(version,ref='HEAD',output_dir=None,komplett=False):
     """All product files from git archive, never working-tree or diff bytes."""
     revision=subprocess.check_output(['git','rev-parse','--verify',ref+'^{commit}'],cwd=REPO,text=True).strip()
     expected='R2-'+version
@@ -222,7 +240,7 @@ def build_zip(version,ref='HEAD',output_dir=None):
     modes={}
     for entry in filter(None,entries):
         header,rel=entry.split('\t',1)
-        if product_path(rel):modes[rel]=int(header.split()[0],8)
+        if (komplett_path(rel) if komplett else product_path(rel)):modes[rel]=int(header.split()[0],8)
     selected=set(modes)
     if not selected:raise ValueError('No product files in committed reference')
     # Product packages retain legacy root PDF paths for installed users, while
@@ -380,12 +398,13 @@ def main():
     parser.add_argument('--prepare',action='store_true',help='Update version stamps only; commit and rebuild PDFs before packaging')
     parser.add_argument('--ref',default='HEAD',help='Committed source; use origin/main after the approved green merge')
     parser.add_argument('--output-dir')
+    parser.add_argument('--komplett',action='store_true',help='Komplettes Paket: alles aus dem Projekt ausser Git-Daten, alten Release-ZIPs und Sicherungen')
     args=parser.parse_args()
     if not re.fullmatch(r'\d{4}-\d{2}-\d{2}\.\d+[a-z]*',args.version):parser.error('Invalid version format')
     if args.prepare:
         return 0 if bump_version(args.version) else 1
     if not run_gates():return 1
-    path=build_zip(args.version,args.ref,args.output_dir)
+    path=build_zip(args.version,args.ref,args.output_dir,komplett=args.komplett)
     return 0 if validate_zip(path) else 1
 
 
