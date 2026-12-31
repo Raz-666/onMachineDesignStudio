@@ -191,7 +191,7 @@ def komplett_path(rel):
 
 ENDANWENDER_ROOT_KEEP = {'COMPATIBILITY.md', 'INSTALL.md', 'ISHAPER.md', 'LICENSE', 'MANUAL.md',
                          'README.md', 'VORSCHAU.md', 'setup.sh', 'update.sh', 'printer.cfg.example'}
-ENDANWENDER_DEV_TOOLS = {'run_release_checks.sh', 'run_review_checks.sh', 'repair_git.sh', 'r223_fixture.jpg', 'r2_menu_test.sh'}
+ENDANWENDER_DEV_TOOLS = {'run_release_checks.sh', 'run_review_checks.sh', 'repair_git.sh', 'r223_fixture.jpg', 'r2_menu_test.sh', 'r197_gen_sweep.py'}
 ENDANWENDER_ROOT_DIRS = {'macros', 'menus', 'web', 'slicer', 'tools', 'docs', 'docs/handbuecher'}
 
 
@@ -261,7 +261,7 @@ def endanwender_path(rel, closure):
                     and not name.startswith('test_') and not name.endswith('_test.py')
                     and 'testfixtures' not in parts)
         if name.endswith('.py'):
-            return rel in closure
+            return rel in closure and name not in ENDANWENDER_DEV_TOOLS
         return (not name.endswith(('.md', '.txt')) and 'golden' not in name and '_test' not in name
                 and name not in ENDANWENDER_DEV_TOOLS)
     return True
