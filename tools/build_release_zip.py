@@ -192,7 +192,7 @@ def komplett_path(rel):
 ENDANWENDER_ROOT_KEEP = {'COMPATIBILITY.md', 'INSTALL.md', 'ISHAPER.md', 'LICENSE', 'MANUAL.md',
                          'README.md', 'VORSCHAU.md', 'setup.sh', 'update.sh', 'printer.cfg.example'}
 ENDANWENDER_DEV_TOOLS = {'run_release_checks.sh', 'run_review_checks.sh', 'repair_git.sh', 'r223_fixture.jpg', 'r2_menu_test.sh', 'r197_gen_sweep.py'}
-ENDANWENDER_ROOT_DIRS = {'macros', 'menus', 'web', 'slicer', 'tools', 'docs', 'docs/handbuecher'}
+ENDANWENDER_ROOT_DIRS = {'macros', 'menus', 'web', 'slicer', 'tools', 'docs', 'reference-models'}
 
 
 def endanwender_closure(revision):
