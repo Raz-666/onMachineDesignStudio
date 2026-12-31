@@ -192,7 +192,9 @@ def komplett_path(rel):
 ENDANWENDER_ROOT_KEEP = {'COMPATIBILITY.md', 'INSTALL.md', 'ISHAPER.md', 'LICENSE', 'MANUAL.md',
                          'README.md', 'VORSCHAU.md', 'setup.sh', 'update.sh', 'printer.cfg.example'}
 ENDANWENDER_DEV_TOOLS = {'run_release_checks.sh', 'run_review_checks.sh', 'repair_git.sh', 'r223_fixture.jpg', 'r2_menu_test.sh', 'r197_gen_sweep.py'}
-ENDANWENDER_ROOT_DIRS = {'macros', 'menus', 'web', 'slicer', 'tools', 'docs', 'reference-models'}
+ENDANWENDER_ROOT_DIRS = {'macros', 'menus', 'web', 'slicer', 'tools', 'docs', 'reference-models', 'docs-notes'}
+# Einzige Entwicklernotiz, die der Drucker zur Laufzeit liest (Herkunftsnachweis Botanicals).
+ENDANWENDER_RUNTIME_NOTES = {'docs-notes/imported-26.34/botanicals_modul.original.py.txt'}
 
 
 def endanwender_closure(revision):
@@ -252,6 +254,8 @@ def endanwender_path(rel, closure):
         return False
     if len(parts) == 1:
         return name in ENDANWENDER_ROOT_KEEP
+    if parts[0] == 'docs-notes':
+        return rel in ENDANWENDER_RUNTIME_NOTES
     if parts[0] == 'reference-models':
         # Rebrickable-Tabellen als CSV (lego.py: Suche/Liste offline). Das grosse
         # Teile-Inventar (inventory_parts.csv.zip, 14 MB) bleibt beim Download.
