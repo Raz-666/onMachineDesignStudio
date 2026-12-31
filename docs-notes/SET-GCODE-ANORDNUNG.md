@@ -1,48 +1,39 @@
 # Set -> Platten -> G-Code (tools/r2_set_gcode.py)
 
-Eingang: `lego/stl/<set>/` aus `tools/lego.py` (Teile bereits passend skaliert).
-Ausgang: je Platte eine Datei `Set-<set>_Platte<n>of<m>.gcode` im gcodes-Ordner.
-Nichts wird gestartet, nichts wird geheizt (Start-Makro des Druckers).
+Eingang: Ordner `lego/stl/<set>/` mit `teileliste.csv` und den STL-Teilen (erzeugt von `lego.py`).
+Ausgang: je Platte eine Datei `Set-<set>_Platte<n>of<m>.gcode`.
+Kein Heizen, kein Homing, kein Start: das Start-Makro des Druckers übernimmt das.
 
-## Vorgehen je Teileart
-1. Originalnetz, strenger Schnitt (vorhandener Bricks-Schnitt).
-2. Originalnetz, Schnitt nach Parität (orientierungsunabhängig).
-3. Reparatur mit pymeshfix, dann 1. und 2.
-Ein Teil gilt nur als druckbar, wenn **jede** Lage zwischen Unter- und Oberkante
-einen geschlossenen Schnitt hat. Lücken oder leere Ergebnisse werden abgelehnt.
+## Teile vorbereiten (je Teileart, in dieser Reihenfolge)
+1. Originalnetz, strenger Schnitt.
+2. Originalnetz, Schnitt nach Parität.
+3. Originalnetz, volumetrischer Schnitt über die Winding-Zahl (`section_winding`).
+4. Reparatur mit pymeshfix, dann 1.–3.
+Eine Teileart gilt nur als druckbar, wenn jede Lage einen geschlossenen Schnitt hat.
+
+Die Winding-Stufe ist gegen den exakten Schnitt geprüft: 63 Vergleichslagen, Median-
+Verhältnis 1,00, Abweichung 0,95–1,03.
 
 ## Anordnung
-- Packen auf die Platte (r2_plate_layout), Drehung 0/90 Grad, lange dünne Teile
-  diagonal ±45 Grad. Parallele diagonale Teile werden als Band gepackt.
-- Leerfahrten laufen sicher oberhalb des höchsten Teils der Platte.
+- Packen auf der Platte, Drehung 0/90 Grad, lange dünne Teile diagonal ±45 Grad.
+- Leerfahrten laufen sicher oberhalb des höchsten Teils.
 
-## Nachweis (Sandbox, Set 10280-1 Blumenstrauß, 756 Teile)
-- 534 Teile auf 11 Platten gedruckt, alle Bewegungen innerhalb 6..214 mm (220-mm-Bett).
-- 9 Teilearten (222 Stück) NICHT gedruckt, namentlich in der Konsolenausgabe:
-  24855, 30367c, 32062, 32607, 3941, 42195, 59443, 96874, 98100.
-  Grund: offene oder zerstückelte LDraw-Netze. Reparatur liefert dafür keine
-  geschlossenen Konturen (teils kollabiert das Teil zu einem Sliver).
-- Korrektur zu einer früheren Angabe: Die frühere Zahl "16 Teilearten / 133 Stück"
-  war zu günstig. Einige Teile liefen ohne Fehler durch, erzeugten aber keine Lage
-  und wären still weggefallen. Das prüft die Vorprüfung jetzt.
-- Selbsttest: tools/test_r2_set_gcode.py (Würfel, Bettgrenzen, Leerfahrten, Filament).
+## Sicherheitsprüfung im Code
+- Jedes angeforderte Teil muss platziert oder als "NICHT GEDRUCKT" gemeldet sein.
+  Sonst bricht der Lauf mit Fehler ab (keine stille Lücke).
+- Behoben: Beim Verteilen auf Platten galten nicht platzierte Teile als erledigt.
 
-## Offen
-- Die 9 Teilearten brauchen eine volumetrische Rekonstruktion (z. B. Winding-Zahl
-  auf einem Raster), die noch nicht gebaut ist.
-- Platten sind noch nicht optimal belegt (mehrere Platten mit wenigen Teilen).
-- Anbindung an Menü, Warteschlange und Dienst fehlt.
-- pymeshfix muss auf dem Drucker installiert sein; ohne es fällt das Werkzeug auf
-  Schritt 1 und 2 zurück und meldet den Rest.
-- Lauf auf einem echten Drucker ist nicht erfolgt.
+## Nachweis (Set 10280-1, Blumenstrauß, 756 Teile, 68 Teilearten)
+- Düse 0,4 mm: 756 Teile auf 14 Platten, 0 nicht gedruckt, 0 Heizbefehle.
+  Bewegungen X 6,2–213,8 / Y 6,2–213,0 / Z 0,2–53,2 mm (220-mm-Bett).
+- Düse 0,6 mm: 756 Teile auf 14 Platten, 0 nicht gedruckt.
+- Laufzeit auf PC: ca. 4 Minuten. Auf dem Raspberry Pi Zero 2 W ist sie nicht gemessen.
+- Selbsttest: tools/test_r2_set_gcode.py grün.
 
-## Stand Winding-Zahl (letzter Lauf)
-- Neue Stufe 3 (`section_winding`): volumetrische Lagen aus der generalisierten
-  Winding-Zahl auf einem 0,2-mm-Raster. Bei 24855 stimmt die Flaeche mit dem exakten
-  Schnitt ueberein (8,80 gegen 8,87 mm2). Damit werden die bisher offenen Teile
-  (z. B. 32062, 32607, 42195, 15362) grundsaetzlich schliessbar.
-- **Nicht produktionsreif:** Ein vollstaendiger Lauf fuer Set 10280-1 brauchte
-  ueber eine Stunde, ohne fertige Platte. Auf dem Raspberry Pi Zero 2 W waere das
-  unbrauchbar. Vor dem Einsatz am Drucker muss die Rechnung entweder vorab auf einem
-  PC erfolgen (G-Code wird dann auf den Drucker kopiert) oder deutlich schneller werden.
-- Ergebnis des vollstaendigen Laufs ist deshalb noch nicht bestaetigt.
+## Noch offen
+- Laufzeit auf dem Drucker messen; ggf. Rechnung auf PC auslagern und G-Code kopieren.
+- Anbindung an Menü, Warteschlange und Dienst.
+- Lauf mit echtem Drucker.
+- Datenquellen in der Sandbox: Rebrickable-CSVs aus reference-models/thall72,
+  LDraw-Teile aus dem gkjohnson-Spiegel (CC BY 4.0). library.ldraw.org und
+  cdn.rebrickable.com sind hier nicht erreichbar.

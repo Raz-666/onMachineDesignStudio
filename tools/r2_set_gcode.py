@@ -113,47 +113,57 @@ def section_evenodd(tris, z):
 
 
 def section_winding(tris, z, res=0.2):
-    """Volumetric cross-section from the generalized winding number. Works on
-    open or inconsistently oriented LDraw shells that the exact sections refuse.
-    Raster of res mm; boundary is accurate to about one raster cell."""
+    """Volumetric cross-section from the generalized winding number, computed
+    per raster row from the plane's cut segments. Works on open or inconsistently
+    oriented LDraw shells that the exact sections refuse. Accuracy about one
+    raster cell (res mm). Returns an empty Polygon if nothing is inside."""
     import numpy as np
     from shapely.geometry import box, Polygon
     from shapely.ops import unary_union
-    A = np.array([t[0] for t in tris], float)
-    B = np.array([t[1] for t in tris], float)
-    C = np.array([t[2] for t in tris], float)
+    T = np.asarray(tris, float)
+    d = T[:, :, 2] - z
+    keep = (d.min(1) <= 0) & (d.max(1) > 0)
+    T = T[keep]; d = d[keep]
     x0, y0, _, x1, y1, _ = bbox(tris)
     xs = np.arange(x0 + res / 2, x1, res)
     ys = np.arange(y0 + res / 2, y1, res)
-    if len(xs) == 0 or len(ys) == 0:
+    if len(T) == 0 or len(xs) == 0 or len(ys) == 0:
         return Polygon()
-    X, Y = np.meshgrid(xs, ys)
-    P = np.stack([X.ravel(), Y.ravel(), np.full(X.size, z)], 1)
-    W = np.zeros(len(P))
-    for i in range(0, len(P), 2048):
-        p = P[i:i + 2048][:, None, :]
-        a = A[None] - p
-        b = B[None] - p
-        c = C[None] - p
-        la = np.linalg.norm(a, axis=-1)
-        lb = np.linalg.norm(b, axis=-1)
-        lc = np.linalg.norm(c, axis=-1)
-        num = np.einsum('ntk,ntk->nt', a, np.cross(b, c))
-        den = (la * lb * lc + np.einsum('ntk,ntk->nt', a, b) * lc
-               + np.einsum('ntk,ntk->nt', a, c) * lb + np.einsum('ntk,ntk->nt', b, c) * la)
-        W[i:i + len(p)] = (2 * np.arctan2(num, den)).sum(1) / (4 * np.pi)
-    inside = np.abs(W.reshape(len(ys), len(xs))) > 0.5
+    # Edge crossings: exactly two per triangle that straddles the plane.
+    pts = np.zeros((len(T), 3, 2))
+    msk = np.zeros((len(T), 3), bool)
+    for k, (i, j) in enumerate(((0, 1), (1, 2), (2, 0))):
+        c = (d[:, i] > 0) != (d[:, j] > 0)
+        t = np.where(c, d[:, i] / np.where(c, d[:, i] - d[:, j], 1.0), 0.0)
+        pts[:, k] = T[:, i, :2] + t[:, None] * (T[:, j, :2] - T[:, i, :2])
+        msk[:, k] = c
+    two = msk.sum(1) == 2
+    seg = pts[two][msk[two]].reshape(-1, 2, 2)
+    P, Q = seg[:, 0], seg[:, 1]
+    n = np.cross(T[two, 1] - T[two, 0], T[two, 2] - T[two, 0])
+    w = np.sign(n[:, 0])
+    ymin = np.minimum(P[:, 1], Q[:, 1]); ymax = np.maximum(P[:, 1], Q[:, 1])
     boxes = []
-    n = len(xs)
-    for j in range(len(ys)):
-        row = inside[j]
-        i = 0
-        while i < n:
-            if row[i]:
+    for y in ys:
+        m = (ymin <= y) & (y < ymax)
+        if not m.any():
+            continue
+        Pm, Qm = P[m], Q[m]
+        t = (y - Pm[:, 1]) / (Qm[:, 1] - Pm[:, 1])
+        xc = Pm[:, 0] + t * (Qm[:, 0] - Pm[:, 0])
+        order = np.argsort(xc)
+        xc = xc[order]; wc = w[m][order]
+        # Winding at x = sum of crossing weights strictly to the right of x.
+        suffix = np.concatenate([np.cumsum(wc[::-1])[::-1], [0.0]])
+        W = suffix[np.searchsorted(xc, xs, side='right')]
+        inside = np.abs(W) > 0.5
+        i = 0; nx = len(xs)
+        while i < nx:
+            if inside[i]:
                 k = i
-                while k < n and row[k]:
+                while k < nx and inside[k]:
                     k += 1
-                boxes.append(box(xs[i] - res / 2, ys[j] - res / 2, xs[k - 1] + res / 2, ys[j] + res / 2))
+                boxes.append(box(xs[i] - res / 2, y - res / 2, xs[k - 1] + res / 2, y + res / 2))
                 i = k
             else:
                 i += 1
@@ -365,13 +375,14 @@ def plan_plates(parts, bed):
                 k, group, gw, gh = group_copies(oriented, deg, remaining, bed)
                 x0, y0, z0, x1, y1, z1 = bbox(group)
                 instances.append(dict(name='%s (x%d)' % (name, k), tris=group, mode=mode,
-                                      bb=(x0, y0, z0, x1, y1, z1), w=gw, h=gh))
+                                      bb=(x0, y0, z0, x1, y1, z1), w=gw, h=gh, copies=k,
+                                      part=name))
                 remaining -= k
         else:
             x0, y0, z0, x1, y1, z1 = bbox(oriented)
             for i in range(count):
                 instances.append(dict(name=name, tris=oriented, mode=mode, bb=(x0, y0, z0, x1, y1, z1),
-                                      w=w, h=h))
+                                      w=w, h=h, copies=1, part=name))
     # try to fit everything; split into plates when the bed is full
     plates, rest = [], list(range(len(instances)))
     while rest:
@@ -385,6 +396,7 @@ def plan_plates(parts, bed):
                     raise
                 sub = sub[:-1]
         plate = []
+        placed_idx = [sub[p['index']] for p in placed]
         for p in placed:
             inst = instances[sub[p['index']]]
             x0, y0, z0, x1, y1, z1 = inst['bb']
@@ -396,10 +408,27 @@ def plan_plates(parts, bed):
                 moved = place(rot, rx0, ry0, z0, dx, dy)
             else:
                 moved = place(inst['tris'], x0, y0, z0, dx, dy)
-            plate.append(dict(name=inst['name'], tris=moved, z=z1 - z0, mode=inst['mode']))
+            plate.append(dict(name=inst['name'], tris=moved, z=z1 - z0, mode=inst['mode'],
+                              part=inst['part'], copies=inst['copies']))
         plates.append(plate)
-        done = set(sub)
+        # Only items that were actually placed are done; the rest stays queued.
+        done = set(placed_idx)
+        if not done:
+            raise RuntimeError('Packen hat kein Teil auf der Platte platziert')
         rest = [i for i in rest if i not in done]
+    # Hard check: every requested piece is on a plate or reported as skipped.
+    expected, got, lost = {}, {}, {}
+    for name, count, _ in parts:
+        expected[name] = count
+    for plate in plates:
+        for item in plate:
+            got[item['part']] = got.get(item['part'], 0) + item['copies']
+    for name, count in skipped:
+        lost[name] = lost.get(name, 0) + count
+    for name, count in expected.items():
+        if got.get(name, 0) + lost.get(name, 0) != count:
+            raise RuntimeError('Teilezahl stimmt nicht: %s erwartet %d, platziert %d, gemeldet %d'
+                               % (name, count, got.get(name, 0), lost.get(name, 0)))
     return plates, skipped
 
 
@@ -461,7 +490,7 @@ def build(set_dir, out_dir, set_name, bed=(0, 0, 220, 220), layer_h=0.2, nozzle=
         tmp = path.with_suffix('.gcode.tmp')
         tmp.write_text('\n'.join(body) + '\n')
         os.replace(tmp, path)
-        files.append((path, len(plate)))
+        files.append((path, sum(item['copies'] for item in plate)))
     return files, skipped
 
 
