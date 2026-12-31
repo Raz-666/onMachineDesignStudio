@@ -189,7 +189,85 @@ def komplett_path(rel):
     return not name.endswith(('.r2bak', '.r2tmp'))
 
 
-def build_zip(version,ref='HEAD',output_dir=None,komplett=False):
+ENDANWENDER_ROOT_KEEP = {'COMPATIBILITY.md', 'INSTALL.md', 'ISHAPER.md', 'LICENSE', 'MANUAL.md',
+                         'README.md', 'VORSCHAU.md', 'setup.sh', 'update.sh', 'printer.cfg.example'}
+ENDANWENDER_DEV_TOOLS = {'run_release_checks.sh', 'run_review_checks.sh', 'repair_git.sh', 'r223_fixture.jpg', 'r2_menu_test.sh'}
+ENDANWENDER_ROOT_DIRS = {'macros', 'menus', 'web', 'slicer', 'tools', 'docs', 'docs/handbuecher'}
+
+
+def endanwender_closure(revision):
+    """Python modules of tools/ that the printer really runs: everything named in
+    macros/, web/, menus/, setup.sh, update.sh, printer.cfg.example, plus the
+    static import closure of those. Test, golden and developer scripts stay out."""
+    import ast
+    names = {}
+    for entry in subprocess.check_output(['git', 'ls-tree', '-r', '--name-only', revision],
+                                         cwd=REPO, text=True).split('\n'):
+        if entry.startswith('tools/') and entry.endswith('.py') and entry.count('/') == 1:
+            names[os.path.basename(entry)[:-3]] = entry
+    def src(path):
+        return subprocess.check_output(['git', 'show', revision + ':' + path], cwd=REPO).decode('utf-8', 'replace')
+    todo = []
+    runtime_sources = []
+    for entry in subprocess.check_output(['git', 'ls-tree', '-r', '--name-only', revision],
+                                         cwd=REPO, text=True).split('\n'):
+        if entry.startswith(('macros/', 'web/', 'menus/')) or entry in ('setup.sh', 'update.sh', 'printer.cfg.example'):
+            runtime_sources.append(src(entry))
+    for text in runtime_sources:
+        for m in re.finditer(r'([A-Za-z0-9_]+)\.py', text):
+            if m.group(1) in names:
+                todo.append(m.group(1))
+    for n in ('r2_postproc', 'lego'):
+        if n in names:
+            todo.append(n)
+    seen = set()
+    while todo:
+        n = todo.pop()
+        if n in seen or n not in names:
+            continue
+        seen.add(n)
+        text = src(names[n])
+        try:
+            tree = ast.parse(text)
+        except SyntaxError:
+            continue
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                todo.extend(a.name.split('.')[0] for a in node.names)
+            elif isinstance(node, ast.ImportFrom) and node.module and node.level == 0:
+                todo.append(node.module.split('.')[0])
+        for m in re.finditer(r'([A-Za-z0-9_]+)\.py', text):
+            if m.group(1) in names:
+                todo.append(m.group(1))
+    return {names[n] for n in seen}
+
+
+def endanwender_path(rel, closure):
+    """Endanwender-Paket: nur was der Drucker laeuft und was der Nutzer liest."""
+    if not product_path(rel):
+        return False
+    parts = Path(rel).parts
+    name = parts[-1]
+    if parts[0] not in ENDANWENDER_ROOT_DIRS and not (len(parts) == 1 and name in ENDANWENDER_ROOT_KEEP):
+        return False
+    if len(parts) == 1:
+        return name in ENDANWENDER_ROOT_KEEP
+    if parts[0] == 'docs':
+        # Nur die Handbuecher (werden als Wurzel-PDFs ausgeliefert), keine Entwicklerberichte.
+        return len(parts) == 3 and parts[1] == 'handbuecher' and name.lower().endswith('.pdf')
+    if parts[0] == 'tools':
+        if len(parts) > 2:
+            return ('fixtures' not in parts and 'golden' not in name and not name.endswith('.md')
+                    and not name.startswith('test_') and not name.endswith('_test.py')
+                    and 'testfixtures' not in parts)
+        if name.endswith('.py'):
+            return rel in closure
+        return (not name.endswith(('.md', '.txt')) and 'golden' not in name and '_test' not in name
+                and name not in ENDANWENDER_DEV_TOOLS)
+    return True
+
+
+def build_zip(version,ref='HEAD',output_dir=None,komplett=False,endanwender=False):
     """All product files from git archive, never working-tree or diff bytes."""
     revision=subprocess.check_output(['git','rev-parse','--verify',ref+'^{commit}'],cwd=REPO,text=True).strip()
     expected='R2-'+version
@@ -233,15 +311,20 @@ def build_zip(version,ref='HEAD',output_dir=None,komplett=False):
     check_committed_budget(REPO,revision)
     root=Path(REPO if output_dir is None else output_dir)
     root.mkdir(parents=True,exist_ok=True)
-    destination=root/('klipper-e3-r2d2-UPDATE-R2-%s.zip'%version)
+    destination=root/(('klipper-e3-r2d2-ENDANWENDER-R2-%s.zip' if endanwender else 'klipper-e3-r2d2-UPDATE-R2-%s.zip')%version)
     sidecar=destination.with_name(destination.name+'.sha256')
     if destination.exists() or sidecar.exists():
         raise FileExistsError('Never overwrite an existing release ZIP/checksum: '+str(destination))
     entries=subprocess.check_output(['git','ls-tree','-r','-z',revision],cwd=REPO).decode().split('\0')
     modes={}
+    closure=endanwender_closure(revision) if endanwender else set()
     for entry in filter(None,entries):
         header,rel=entry.split('\t',1)
-        if (komplett_path(rel) if komplett else product_path(rel)):modes[rel]=int(header.split()[0],8)
+        if endanwender:
+            keep=endanwender_path(rel,closure)
+        else:
+            keep=komplett_path(rel) if komplett else product_path(rel)
+        if keep:modes[rel]=int(header.split()[0],8)
     selected=set(modes)
     if not selected:raise ValueError('No product files in committed reference')
     # Product packages retain legacy root PDF paths for installed users, while
@@ -338,11 +421,18 @@ def build_zip(version,ref='HEAD',output_dir=None,komplett=False):
                     with archive.extractfile(entry) as stream:
                         if rel in pdf_aliases:
                             with tempfile.TemporaryFile() as copy:
-                                with zf.open(info, 'w') as target:
+                                if not endanwender:
+                                    with zf.open(info, 'w') as target:
+                                        while True:
+                                            chunk = stream.read(1024*1024)
+                                            if not chunk: break
+                                            target.write(chunk); copy.write(chunk)
+                                else:
+                                    # Endanwender: Handbuch nur einmal, als Wurzel-PDF.
                                     while True:
                                         chunk = stream.read(1024*1024)
                                         if not chunk: break
-                                        target.write(chunk); copy.write(chunk)
+                                        copy.write(chunk)
                                 copy.seek(0)
                                 alias = zipfile.ZipInfo(PREFIX+pdf_aliases[rel], (1980,1,1,0,0,0))
                                 alias.compress_type=zipfile.ZIP_DEFLATED; alias.external_attr=modes[rel]<<16
@@ -400,12 +490,13 @@ def main():
     parser.add_argument('--ref',default='HEAD',help='Committed source; use origin/main after the approved green merge')
     parser.add_argument('--output-dir')
     parser.add_argument('--komplett',action='store_true',help='Komplettes Paket: alles aus dem Projekt ausser Git-Daten, alten Release-ZIPs und Sicherungen')
+    parser.add_argument('--endanwender',action='store_true',help='Endanwender-Paket: nur Drucker-Laufzeit und Handbuecher (klein)')
     args=parser.parse_args()
     if not re.fullmatch(r'\d{4}-\d{2}-\d{2}\.\d+[a-z]*',args.version):parser.error('Invalid version format')
     if args.prepare:
         return 0 if bump_version(args.version) else 1
     if not run_gates():return 1
-    path=build_zip(args.version,args.ref,args.output_dir,komplett=args.komplett)
+    path=build_zip(args.version,args.ref,args.output_dir,komplett=args.komplett,endanwender=args.endanwender)
     return 0 if validate_zip(path) else 1
 
 
