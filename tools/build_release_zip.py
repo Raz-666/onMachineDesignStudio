@@ -246,6 +246,8 @@ def endanwender_closure(revision):
 
 def endanwender_path(rel, closure):
     """Endanwender-Paket: nur was der Drucker laeuft und was der Nutzer liest."""
+    if rel in ENDANWENDER_RUNTIME_NOTES:
+        return True
     if not product_path(rel):
         return False
     parts = Path(rel).parts
@@ -254,8 +256,6 @@ def endanwender_path(rel, closure):
         return False
     if len(parts) == 1:
         return name in ENDANWENDER_ROOT_KEEP
-    if parts[0] == 'docs-notes':
-        return rel in ENDANWENDER_RUNTIME_NOTES
     if parts[0] == 'reference-models':
         # Rebrickable-Tabellen als CSV (lego.py: Suche/Liste offline). Das grosse
         # Teile-Inventar (inventory_parts.csv.zip, 14 MB) bleibt beim Download.
