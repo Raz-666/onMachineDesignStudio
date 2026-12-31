@@ -351,6 +351,13 @@ if command -v python3 >/dev/null 2>&1; then
         warn "Shapely missing from watcher Python: Blocks PRINT and part geometry cannot run yet"
         info "   Debian/Raspberry Pi OS: sudo apt install python3-shapely"
     fi
+    # Part-set G-code (tools/r2_set_gcode.py) uses NumPy for its volumetric slice fallback.
+    if /usr/bin/python3 -c 'import numpy' >/dev/null 2>&1; then
+        ok "NumPy available to watcher Python (set G-code fallback slicing)"
+    else
+        warn "NumPy missing from watcher Python: set G-code fallback slicing cannot run"
+        info "   Debian/Raspberry Pi OS: sudo apt install python3-numpy"
+    fi
 else
     warn "python3 missing!  sudo apt install python3"
 fi

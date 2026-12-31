@@ -117,7 +117,10 @@ def section_winding(tris, z, res=0.2):
     per raster row from the plane's cut segments. Works on open or inconsistently
     oriented LDraw shells that the exact sections refuse. Accuracy about one
     raster cell (res mm). Returns an empty Polygon if nothing is inside."""
-    import numpy as np
+    try:
+        import numpy as np
+    except ImportError:
+        raise RuntimeError('NumPy fehlt: sudo apt install python3-numpy')
     from shapely.geometry import box, Polygon
     from shapely.ops import unary_union
     T = np.asarray(tris, float)
