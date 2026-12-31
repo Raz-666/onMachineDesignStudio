@@ -37,3 +37,21 @@ Verhältnis 1,00, Abweichung 0,95–1,03.
 - Datenquellen in der Sandbox: Rebrickable-CSVs aus reference-models/thall72,
   LDraw-Teile aus dem gkjohnson-Spiegel (CC BY 4.0). library.ldraw.org und
   cdn.rebrickable.com sind hier nicht erreichbar.
+
+## Anbindung an das Gesamtsystem (Stand)
+- Fertig: `tools/r2_set_plates.py` (Adapter, nur Watcher-Seite). Prueft Set-Nummer
+  (nur Ziffern, optional `-n`), Bett, Duese, Schicht und Hoehe; liefert Platten und
+  die namentlich genannten uebersprungenen Teile. Selbsttest `tools/test_r2_set_plates.py`
+  in der CI.
+- Offen, in dieser Reihenfolge:
+  1. Neue Auftragsart `setplan` in `tools/r2_queue_intake.py`. Achtung: dieser Code
+     laeuft in Klippy und darf weder shapely noch numpy laden. Nur Eingabe pruefen
+     und den Auftrag durable speichern.
+  2. Worker-Seite: Auftrag ruft `build_set_plates` auf und schreibt in den gcodes-Ordner.
+  3. Makro `SET_GCODE SET=<n>` in `macros/19_bricks.cfg`, mit zweifacher Bestaetigung
+     wie bei den anderen Bricks-Auftraegen.
+  4. Menueeintrag in `menus/lcd_menues.cfg`, Warteschlangenstatus mit Ursache,
+     Rueckkehr ins Display-Menue nach dem Start.
+  5. Messung der Laufzeit auf dem Raspberry Pi Zero 2 W.
+- Die Schritte 1 bis 4 brauchen einen Test mit dem Klipper-Testrig und sollten
+  nicht ungetestet in die Live-Konfiguration.
