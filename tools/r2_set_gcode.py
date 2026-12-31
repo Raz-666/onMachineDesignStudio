@@ -77,15 +77,59 @@ def place(tris, x0, y0, z0, dx, dy):
     return [tuple((p[0] - x0 + dx, p[1] - y0 + dy, p[2] - z0) for p in t) for t in tris]
 
 
-def slice_part(tris, layer_h, nozzle, line_w):
+def section_evenodd(tris, z):
+    """Cross-section by even-odd nesting. Works when face orientation is mixed,
+    which the strict section() rejects. Needs a closed (repaired) mesh."""
+    from shapely.geometry import LineString, Polygon, MultiPolygon
+    from shapely.ops import unary_union, polygonize
+    zz = z + 1e-7
+    segs = []
+    for tri in tris:
+        pts = []
+        for p, q in ((tri[0], tri[1]), (tri[1], tri[2]), (tri[2], tri[0])):
+            if (p[2] - zz) * (q[2] - zz) < 0:
+                t = (zz - p[2]) / (q[2] - p[2])
+                pts.append((p[0] + t * (q[0] - p[0]), p[1] + t * (q[1] - p[1])))
+        if len(pts) == 2 and pts[0] != pts[1]:
+            segs.append(LineString(pts))
+    if not segs:
+        return Polygon()
+    faces = sorted(polygonize(unary_union(segs)), key=lambda g: -g.area)
+    if not faces:
+        return Polygon()
+    depth = []
+    for f in faces:
+        rp = f.representative_point()
+        depth.append(sum(1 for g in faces if g.area > f.area and g.contains(rp)))
+    solids = []
+    for f, d in zip(faces, depth):
+        if d % 2:
+            continue
+        holes = [g for g, e in zip(faces, depth) if e == d + 1 and g.area < f.area and f.contains(g)]
+        solids.append(f.difference(unary_union(holes)) if holes else f)
+    if not solids:
+        return Polygon()
+    return unary_union(solids)
+
+
+def slice_part(tris, layer_h, nozzle, line_w, mode='strict'):
     """Yield (z, [paths]) per layer. paths = closed rings (perimeters) + hatch."""
     from r2_bricks_gcode import section, hatch, geometry_api
+    from r2_catalog import CatalogError
     Polygon, LineString, MultiPolygon, box, union = geometry_api()
     _, _, zmin, _, _, zmax = bbox(tris)
     z = layer_h / 2.0
     step = layer_h
     while z < zmax:
-        geom = section(tris, z)
+        if mode == 'evenodd':
+            geom = section_evenodd(tris, z)
+        else:
+            try:
+                geom = section(tris, z)
+            except CatalogError:
+                # strict section refuses groups over its edge budget or open
+                # contours; even-odd gives the same geometry for closed meshes
+                geom = section_evenodd(tris, z)
         if not geom.is_empty:
             polys = [geom] if geom.geom_type == 'Polygon' else list(getattr(geom, 'geoms', []))
             paths = []
@@ -172,23 +216,62 @@ def group_copies(oriented, deg, count, bed):
 
 
 def prepare_part(tris):
-    """Return sliceable triangles, repaired if needed, or None (named in report)."""
+    """(triangles, mode) or None. mode: 'strict' | 'evenodd'. Tries the exact
+    section first, then a pymeshfix-repaired copy, then the even-odd section."""
     from r2_catalog import CatalogError
-    from r2_bricks_mesh_seams import repair
-    try:
-        for _ in slice_part(tris, 0.2, 0.4, 0.42):   # every layer must close
-            pass
-        return tris
-    except CatalogError:
-        pass
-    try:
-        fixed = repair(tris, lambda: None)
-        mesh = fixed[0] if isinstance(fixed, tuple) else fixed
-        for _ in slice_part(mesh, 0.2, 0.4, 0.42):
-            pass
-        return mesh
-    except CatalogError:
+    def sliceable(t, mode):
+        """True only if every layer between the part's bottom and top has a
+        closed cross-section. A missing layer would be a silent hole."""
+        try:
+            zs = [z for z, _ in slice_part(t, 0.2, 0.4, 0.42, mode)]
+        except (CatalogError, ValueError):
+            return False
+        if not zs:
+            return False
+        return all(abs((b - a) - 0.2) < 1e-6 for a, b in zip(zs, zs[1:]))
+    # The original mesh first: pymeshfix can collapse small parts to a sliver.
+    if sliceable(tris, 'strict'):
+        return tris, 'strict'
+    if sliceable(tris, 'evenodd'):
+        return tris, 'evenodd'
+    repaired = repair_closed(tris)
+    if repaired is None:
         return None
+    if sliceable(repaired, 'strict'):
+        return repaired, 'strict'
+    if sliceable(repaired, 'evenodd'):
+        return repaired, 'evenodd'
+    return None
+
+
+def repair_closed(tris):
+    """Close a broken LDraw shell with pymeshfix. None if unavailable or empty."""
+    try:
+        import numpy as np
+        import pymeshfix
+    except ImportError:
+        return None
+    verts, index, faces = {}, [], []
+    for t in tris:
+        ids = []
+        for p in t:
+            k = tuple(round(c, 5) for c in p)
+            if k not in verts:
+                verts[k] = len(verts)
+            ids.append(verts[k])
+        if len(set(ids)) == 3:
+            faces.append(ids)
+    if not faces:
+        return None
+    V = np.array(list(verts.keys()), float)
+    F = np.array(faces, int)
+    try:
+        Vf, Ff = pymeshfix.clean_from_arrays(V, F)
+    except Exception:
+        return None
+    if len(Ff) == 0:
+        return None
+    return [tuple(tuple(float(c) for c in Vf[i]) for i in f) for f in Ff]
 
 
 def plan_plates(parts, bed):
@@ -196,23 +279,24 @@ def plan_plates(parts, bed):
     instances = []
     skipped = []
     for name, count, tris in parts:
-        ready = prepare_part(tris)
-        if ready is None:
+        prepared = prepare_part(tris)
+        if prepared is None:
             skipped.append((name, count))
             continue
+        ready, mode = prepared
         oriented, w, h, deg = orient_for_bed(ready, bed)
         if deg:
             remaining = count
             while remaining > 0:
                 k, group, gw, gh = group_copies(oriented, deg, remaining, bed)
                 x0, y0, z0, x1, y1, z1 = bbox(group)
-                instances.append(dict(name='%s (x%d)' % (name, k), tris=group,
+                instances.append(dict(name='%s (x%d)' % (name, k), tris=group, mode=mode,
                                       bb=(x0, y0, z0, x1, y1, z1), w=gw, h=gh))
                 remaining -= k
         else:
             x0, y0, z0, x1, y1, z1 = bbox(oriented)
             for i in range(count):
-                instances.append(dict(name=name, tris=oriented, bb=(x0, y0, z0, x1, y1, z1),
+                instances.append(dict(name=name, tris=oriented, mode=mode, bb=(x0, y0, z0, x1, y1, z1),
                                       w=w, h=h))
     # try to fit everything; split into plates when the bed is full
     plates, rest = [], list(range(len(instances)))
@@ -238,7 +322,7 @@ def plan_plates(parts, bed):
                 moved = place(rot, rx0, ry0, z0, dx, dy)
             else:
                 moved = place(inst['tris'], x0, y0, z0, dx, dy)
-            plate.append(dict(name=inst['name'], tris=moved, z=z1 - z0))
+            plate.append(dict(name=inst['name'], tris=moved, z=z1 - z0, mode=inst['mode']))
         plates.append(plate)
         done = set(sub)
         rest = [i for i in rest if i not in done]
@@ -264,7 +348,7 @@ def gcode_for_plate(plate, layer_h, nozzle, bed, title):
     e = 0.0
     for part_no, part in enumerate(plate, 1):
         lines.append('; Teil %d: %s' % (part_no, part['name']))
-        for z, paths in slice_part(part['tris'], layer_h, nozzle, line_w):
+        for z, paths in slice_part(part['tris'], layer_h, nozzle, line_w, part.get('mode', 'strict')):
             layer_z = z + layer_h / 2.0
             for path in paths:
                 if len(path) < 2:
