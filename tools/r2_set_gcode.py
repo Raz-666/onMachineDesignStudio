@@ -112,6 +112,76 @@ def section_evenodd(tris, z):
     return unary_union(solids)
 
 
+def section_winding(tris, z, res=0.2):
+    """Volumetric cross-section from the generalized winding number. Works on
+    open or inconsistently oriented LDraw shells that the exact sections refuse.
+    Raster of res mm; boundary is accurate to about one raster cell."""
+    import numpy as np
+    from shapely.geometry import box, Polygon
+    from shapely.ops import unary_union
+    A = np.array([t[0] for t in tris], float)
+    B = np.array([t[1] for t in tris], float)
+    C = np.array([t[2] for t in tris], float)
+    x0, y0, _, x1, y1, _ = bbox(tris)
+    xs = np.arange(x0 + res / 2, x1, res)
+    ys = np.arange(y0 + res / 2, y1, res)
+    if len(xs) == 0 or len(ys) == 0:
+        return Polygon()
+    X, Y = np.meshgrid(xs, ys)
+    P = np.stack([X.ravel(), Y.ravel(), np.full(X.size, z)], 1)
+    W = np.zeros(len(P))
+    for i in range(0, len(P), 2048):
+        p = P[i:i + 2048][:, None, :]
+        a = A[None] - p
+        b = B[None] - p
+        c = C[None] - p
+        la = np.linalg.norm(a, axis=-1)
+        lb = np.linalg.norm(b, axis=-1)
+        lc = np.linalg.norm(c, axis=-1)
+        num = np.einsum('ntk,ntk->nt', a, np.cross(b, c))
+        den = (la * lb * lc + np.einsum('ntk,ntk->nt', a, b) * lc
+               + np.einsum('ntk,ntk->nt', a, c) * lb + np.einsum('ntk,ntk->nt', b, c) * la)
+        W[i:i + len(p)] = (2 * np.arctan2(num, den)).sum(1) / (4 * np.pi)
+    inside = np.abs(W.reshape(len(ys), len(xs))) > 0.5
+    boxes = []
+    n = len(xs)
+    for j in range(len(ys)):
+        row = inside[j]
+        i = 0
+        while i < n:
+            if row[i]:
+                k = i
+                while k < n and row[k]:
+                    k += 1
+                boxes.append(box(xs[i] - res / 2, ys[j] - res / 2, xs[k - 1] + res / 2, ys[j] + res / 2))
+                i = k
+            else:
+                i += 1
+    if not boxes:
+        return Polygon()
+    return unary_union(boxes).buffer(0.01, join_style=2).buffer(-0.01, join_style=2)
+
+
+_LAYER_CACHE = {}
+
+
+def slice_cached(tris, layer_h, nozzle, line_w, mode):
+    """Layers of one part shape, cached by shape. Translation-invariant: the
+    shape is normalized to its lower-left corner, so identical parts placed at
+    different positions reuse the same work. Returns [(z, paths)] in absolute
+    coordinates."""
+    import hashlib
+    x0 = min(p[0] for t in tris for p in t)
+    y0 = min(p[1] for t in tris for p in t)
+    norm = [tuple((p[0] - x0, p[1] - y0, p[2]) for p in t) for t in tris]
+    digest = hashlib.sha1(repr([tuple(round(c, 4) for p in t for c in p) for t in norm]).encode()).hexdigest()
+    key = (digest, mode, round(layer_h, 4), round(nozzle, 4))
+    if key not in _LAYER_CACHE:
+        _LAYER_CACHE[key] = list(slice_part(norm, layer_h, nozzle, line_w, mode))
+    return [(z, [[(x + x0, y + y0) for x, y in path] for path in paths])
+            for z, paths in _LAYER_CACHE[key]]
+
+
 def slice_part(tris, layer_h, nozzle, line_w, mode='strict'):
     """Yield (z, [paths]) per layer. paths = closed rings (perimeters) + hatch."""
     from r2_bricks_gcode import section, hatch, geometry_api
@@ -121,7 +191,9 @@ def slice_part(tris, layer_h, nozzle, line_w, mode='strict'):
     z = layer_h / 2.0
     step = layer_h
     while z < zmax:
-        if mode == 'evenodd':
+        if mode == 'winding':
+            geom = section_winding(tris, z)
+        elif mode == 'evenodd':
             geom = section_evenodd(tris, z)
         else:
             try:
@@ -223,7 +295,7 @@ def prepare_part(tris):
         """True only if every layer between the part's bottom and top has a
         closed cross-section. A missing layer would be a silent hole."""
         try:
-            zs = [z for z, _ in slice_part(t, 0.2, 0.4, 0.42, mode)]
+            zs = [z for z, _ in slice_cached(t, 0.2, 0.4, 0.42, mode)]
         except (CatalogError, ValueError):
             return False
         if not zs:
@@ -234,6 +306,8 @@ def prepare_part(tris):
         return tris, 'strict'
     if sliceable(tris, 'evenodd'):
         return tris, 'evenodd'
+    if sliceable(tris, 'winding'):
+        return tris, 'winding'
     repaired = repair_closed(tris)
     if repaired is None:
         return None
@@ -348,7 +422,7 @@ def gcode_for_plate(plate, layer_h, nozzle, bed, title):
     e = 0.0
     for part_no, part in enumerate(plate, 1):
         lines.append('; Teil %d: %s' % (part_no, part['name']))
-        for z, paths in slice_part(part['tris'], layer_h, nozzle, line_w, part.get('mode', 'strict')):
+        for z, paths in slice_cached(part['tris'], layer_h, nozzle, line_w, part.get('mode', 'strict')):
             layer_z = z + layer_h / 2.0
             for path in paths:
                 if len(path) < 2:

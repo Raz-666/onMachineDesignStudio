@@ -35,3 +35,14 @@ einen geschlossenen Schnitt hat. Lücken oder leere Ergebnisse werden abgelehnt.
 - pymeshfix muss auf dem Drucker installiert sein; ohne es fällt das Werkzeug auf
   Schritt 1 und 2 zurück und meldet den Rest.
 - Lauf auf einem echten Drucker ist nicht erfolgt.
+
+## Stand Winding-Zahl (letzter Lauf)
+- Neue Stufe 3 (`section_winding`): volumetrische Lagen aus der generalisierten
+  Winding-Zahl auf einem 0,2-mm-Raster. Bei 24855 stimmt die Flaeche mit dem exakten
+  Schnitt ueberein (8,80 gegen 8,87 mm2). Damit werden die bisher offenen Teile
+  (z. B. 32062, 32607, 42195, 15362) grundsaetzlich schliessbar.
+- **Nicht produktionsreif:** Ein vollstaendiger Lauf fuer Set 10280-1 brauchte
+  ueber eine Stunde, ohne fertige Platte. Auf dem Raspberry Pi Zero 2 W waere das
+  unbrauchbar. Vor dem Einsatz am Drucker muss die Rechnung entweder vorab auf einem
+  PC erfolgen (G-Code wird dann auf den Drucker kopiert) oder deutlich schneller werden.
+- Ergebnis des vollstaendigen Laufs ist deshalb noch nicht bestaetigt.
