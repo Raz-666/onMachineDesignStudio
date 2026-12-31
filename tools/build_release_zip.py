@@ -252,6 +252,10 @@ def endanwender_path(rel, closure):
         return False
     if len(parts) == 1:
         return name in ENDANWENDER_ROOT_KEEP
+    if parts[0] == 'reference-models':
+        # Rebrickable-Tabellen als CSV (lego.py: Suche/Liste offline). Das grosse
+        # Teile-Inventar (inventory_parts.csv.zip, 14 MB) bleibt beim Download.
+        return len(parts) == 3 and parts[1] == 'thall72' and name.endswith('.csv')
     if parts[0] == 'docs':
         # Nur die Handbuecher (werden als Wurzel-PDFs ausgeliefert), keine Entwicklerberichte.
         return len(parts) == 3 and parts[1] == 'handbuecher' and name.lower().endswith('.pdf')
