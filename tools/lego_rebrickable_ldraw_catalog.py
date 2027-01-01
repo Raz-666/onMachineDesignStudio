@@ -33,6 +33,23 @@ def pages(http, endpoint, params=None, force=False):
     raise CatalogError('Catalogue page safety limit reached - no partial refresh published')
 
 
+# Zeitnahme = Uhren und Armbanduhren (Rebrickable-Thema "Clocks and Watches").
+# Exact name match: "Overwatch" and "Time Cruisers" are different themes.
+TIMING_THEME_NAME = 'clocks and watches'
+
+
+def timing_theme_ids(themes):
+    """Theme ids of the timing (clocks and watches) theme plus its children."""
+    ids = {int(t['id']) for t in themes
+           if str(t.get('name', '')).strip().lower() == TIMING_THEME_NAME}
+    changed = True
+    while changed:
+        children = {int(t['id']) for t in themes if t.get('parent_id') in ids} - ids
+        changed = bool(children)
+        ids |= children
+    return ids
+
+
 def refresh(store, http, force=False):
     # SQLite transaction + bounded page responses. Old snapshot survives errors.
     with store.db:
@@ -44,12 +61,15 @@ def refresh(store, http, force=False):
             children = {int(t['id']) for t in themes if t.get('parent_id') in botanical_ids}
             changed = bool(children-botanical_ids)
             botanical_ids |= children
+        timing_ids = timing_theme_ids(themes)
         for kind, endpoint, key in [('colors','colors/','id'),('parts','parts/','part_num'),('sets','sets/','set_num')]:
             for row in pages(http, endpoint, {'page_size':1000}, force):
                 ident = str(row[key])
                 store.put('bricks',kind,ident,row['name'],row)
                 if kind == 'sets' and (ident in BOTANICALS_SETS or row.get('theme_id') in botanical_ids):
                     store.put('bricks','botanicals',ident,row['name'],row)
+                if kind == 'sets' and row.get('theme_id') in timing_ids:
+                    store.put('bricks','timing',ident,row['name'],row)
         store.db.execute("INSERT OR REPLACE INTO meta VALUES ('bricks_updated',datetime('now'))")
 
 
