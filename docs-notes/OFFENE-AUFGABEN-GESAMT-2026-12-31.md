@@ -16,6 +16,8 @@ Erledigt und im Repo (Commits bis f436739):
   zweiter Druck startet und verlässt das Menü; Statuszeilen per M117.
 - Zeitnahme-Kategorie „Zeitnahme (Uhren-Sets)“ (Thema „Clocks and Watches“, 231 Sets).
 - Leere Liste nennt den Grund („Liste leer: Quelle laden“).
+- Giftbox „Build blank“: wie Set-Platten – erster Druck „AGAIN = start“, zweiter Druck
+  startet, Menü wird verlassen, Statuszeile. Test `test_giftbox_integration.py` (73) grün.
 
 Offen:
 1. Fortschritt der laufenden Erstellung in der Statuszeile (Warteschlangenstatus
@@ -23,11 +25,10 @@ Offen:
 2. Bricks-Ordnerstruktur verschlanken. Nicht umgesetzt.
 3. Passung 0,2 mm: nicht belegt, bleibt Annahme (`tools/r2_set_plates.py`).
 4. Zeitnahme-Bedeutung: gewählt als Uhren/Armbanduhren. Bitte bestätigen oder korrigieren.
-5. Giftbox-Menü „neu“ (früherer Auftrag): im Code nicht als umgesetzt belegt; Prüfung offen.
-6. Display-Sichtprüfung am Drucker (Doppelklick, Statuszeilen, Menüaustritt): nur per Code
+5. Display-Sichtprüfung am Drucker (Doppelklick, Statuszeilen, Menüaustritt): nur per Code
    und Attrappe geprüft, nicht am Gerät.
-7. Laufzeit auf Raspberry Pi Zero 2 W: nicht gemessen (PC ca. 4–6 min).
-8. Zeitnahme-Liste: erst nach „Quelle laden“ gefüllt; online nicht geprüft
+6. Laufzeit auf Raspberry Pi Zero 2 W: nicht gemessen (PC ca. 4–6 min).
+7. Zeitnahme-Liste: erst nach „Quelle laden“ gefüllt; online nicht geprüft
    (Sandbox ohne Zugang zur Rebrickable-API).
 
 ## B. Master-Liste `docs-notes/MASTER-TODO.md` (24 offene Kästchen)

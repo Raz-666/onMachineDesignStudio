@@ -18111,8 +18111,9 @@ tests.append(('R160 LCD: 66 rows confirm including OPT_KEEP_CURRENT by DOUBLE PR
     'console stays single-shot (R224: +Mirror +Rope/Basket/Chess presets; '
     'R240: +the 6 profile actions +queue stop; R259: +Toolchain; R267: '
     '+the 10 stencil image slots; R270: +the mold build; R273: +the '
-    'blank mold build; R287/26.29: +Range Create)',
-    len([r for r in _rows160 if not r.startswith(('LABEL_CLEAR_ALL', 'SYS_SAVE_CONFIG', 'CLEAR_DIALOG_RECOVERY'))]) == 66
+    'blank mold build; R287/26.29: +Range Create; Giftbox blank: double press)',
+    len([r for r in _rows160 if not r.startswith(('LABEL_CLEAR_ALL', 'SYS_SAVE_CONFIG', 'CLEAR_DIALOG_RECOVERY'))]) == 67
+    and 'GIFTBOX_CREATE CONFIRM=1' in _rows160
     and 'OPT_KEEP_CURRENT CONFIRM=1' in _rows160
     and 'FLOW_PRINT_CREATE CONFIRM=1' in _lcd160 and 'FLOW_SD_START CONFIRM=1' in _lcd160
     and 'FLOW_PLAN_CREATE CONFIRM=1' in _lcd160
