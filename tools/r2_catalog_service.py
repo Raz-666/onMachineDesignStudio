@@ -65,6 +65,11 @@ def push_ui(store,domain,kind,page,query,push):
           "SET_GCODE_VARIABLE MACRO=_CATALOG_UI VARIABLE=%s_snapshot VALUE='\"%s\"'" % (domain,btoken),
           'SET_GCODE_VARIABLE MACRO=_CATALOG_UI VARIABLE=%s_count VALUE=%d' % (domain,sum(r['quantity'] for r in basket)),
           'M117 Catalog %s: %d' % (domain,data['total'])]
+    if domain == 'bricks' and kind != 'basket' and not data['total']:
+        # An empty list must say why (no unexplained '0 von 0'): the catalogue
+        # source has not been loaded yet. The fix is the Quelle-laden entry.
+        cmds.append('M117 Liste leer: Quelle laden')
+        cmds.append('RESPOND MSG="Bricks %s: keine Eintraege. Menue Katalog, Quelle laden ausfuehren, dann Liste erneut oeffnen."' % kind)
     if domain == 'rc' and kind == 'colors' and not data['total']:
         cmds.append('RESPOND MSG="RC source has no colour entries; no colours have been invented."')
     push('\n'.join(cmds))

@@ -53,6 +53,7 @@ def main():
     menu = read('menus/lcd_menues.cfg')
     assert '[menu __main __gen __bricks __online __timing]' in menu
     assert re.search(r'KIND=timing', menu)
+    assert 'M117 Liste leer: Quelle laden' in svc, 'leere Liste ohne Grund'
     print('test_timing_sets: OK (%d Sets)' % len(timing_sets))
 
 
