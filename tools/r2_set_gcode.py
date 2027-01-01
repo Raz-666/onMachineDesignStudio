@@ -475,9 +475,16 @@ def gcode_for_plate(plate, layer_h, nozzle, bed, title):
 
 def build(set_dir, out_dir, set_name, bed=(0, 0, 220, 220), layer_h=0.2, nozzle=0.4,
           max_z=100.0):
+    return build_parts(read_parts(set_dir), out_dir, set_name, bed, layer_h, nozzle, max_z)
+
+
+def build_parts(parts, out_dir, set_name, bed=(0, 0, 220, 220), layer_h=0.2, nozzle=0.4,
+                max_z=100.0):
+    """parts = [(name, count, triangles)]. Shared by the folder and catalogue paths."""
     if layer_h < 0.08 or layer_h > nozzle * 0.8:
         raise ValueError('Layerhoehe passt nicht zur Duese')
-    parts = read_parts(set_dir)
+    if not parts:
+        raise ValueError('Keine Teile fuer das Set')
     for name, count, tris in parts:
         _, _, _, _, _, z1 = bbox(tris)
         if z1 > max_z:

@@ -39,19 +39,27 @@ Verhältnis 1,00, Abweichung 0,95–1,03.
   cdn.rebrickable.com sind hier nicht erreichbar.
 
 ## Anbindung an das Gesamtsystem (Stand)
-- Fertig: `tools/r2_set_plates.py` (Adapter, nur Watcher-Seite). Prueft Set-Nummer
-  (nur Ziffern, optional `-n`), Bett, Duese, Schicht und Hoehe; liefert Platten und
-  die namentlich genannten uebersprungenen Teile. Selbsttest `tools/test_r2_set_plates.py`
-  in der CI.
-- Offen, in dieser Reihenfolge:
-  1. Neue Auftragsart `setplan` in `tools/r2_queue_intake.py`. Achtung: dieser Code
-     laeuft in Klippy und darf weder shapely noch numpy laden. Nur Eingabe pruefen
-     und den Auftrag durable speichern.
-  2. Worker-Seite: Auftrag ruft `build_set_plates` auf und schreibt in den gcodes-Ordner.
-  3. Makro `SET_GCODE SET=<n>` in `macros/19_bricks.cfg`, mit zweifacher Bestaetigung
-     wie bei den anderen Bricks-Auftraegen.
-  4. Menueeintrag in `menus/lcd_menues.cfg`, Warteschlangenstatus mit Ursache,
-     Rueckkehr ins Display-Menue nach dem Start.
-  5. Messung der Laufzeit auf dem Raspberry Pi Zero 2 W.
-- Die Schritte 1 bis 4 brauchen einen Test mit dem Klipper-Testrig und sollten
-  nicht ungetestet in die Live-Konfiguration.
+Teile kommen jetzt direkt aus dem Katalog (Set-Inventar ueber `lego.inventory`,
+Geometrie ueber `lego.part_mesh`). Es braucht keinen Export-Ordner mehr.
+
+- `tools/r2_set_plates.py`: Eingabe pruefen, Teile holen, Passung 0,2 mm je Achse
+  (Mitte bleibt), Platten bauen. Ersatzteile werden ausgelassen. Teile ohne
+  Geometrie werden namentlich gemeldet. Selbsttest `test_r2_set_plates.py`.
+- `tools/r2_queue_intake.py`: neue Aktion `set` im Auftrag `catalogplan`. Nur die
+  Form der Set-Nummer wird in Klippy geprueft (ohne shapely/numpy), Anzahl muss 1 sein.
+- `tools/r2_postproc.py`: Worker-Zweig `set` schreibt die Platten in den Bricks-Ordner
+  und meldet die nicht gedruckten Teile. Ausgabe wird dauerhaft quittiert wie bei `empty`.
+- `macros/19_bricks.cfg`: Makro `SET_GCODE SET=10280-1 CONFIRM=1` (zweimal bestaetigen).
+  Validiert die Nummer, stellt den Auftrag in die Queue, startet keinen Druck.
+- Selbsttest Eingang: `test_set_queue_intake.py` (in der CI).
+
+Noch offen:
+1. Menueeintrag im Display. Dafuer braucht es eine Set-Auswahl am Display (aus dem
+   Katalog), das ist Teil der Menue-Neugestaltung.
+2. Worker-Zweig ist nur per Code-Pruefung und ueber die Adapter-Tests abgedeckt,
+   nicht als ganze Kette im Klipper-Testrig.
+3. Online-Lauf: api.rebrickable.com ist in der Sandbox nicht erreichbar. Der
+   Inventar-Abruf ist dort nicht pruefbar.
+4. Farben: ein Set wird einfarbig gedruckt; Farbwechsel pro Platte ist nicht umgesetzt.
+5. Laufzeit auf dem Raspberry Pi Zero 2 W ist nicht gemessen.
+6. Echter Druck am Drucker ist nicht erfolgt.

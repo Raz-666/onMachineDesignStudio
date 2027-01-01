@@ -36000,7 +36000,7 @@ def watch(directory, interval=5.0, once=False):
                            'colorpic','stencil','toolchain','mold','range','scale','twist','mirror',
                            'cake','texture','optimized','obj')
             job_id=getattr(_JOB_REPORT_CONTEXT,'durable_id',None)
-            output_job=job_id if kind in receipt_kinds or (kind=='catalogplan' and payload.get('action')=='empty') else None
+            output_job=job_id if kind in receipt_kinds or (kind=='catalogplan' and payload.get('action') in ('empty','set')) else None
             tree_kind=('blocks' if kind=='blocks' else 'botanicals' if kind=='botanicals' and payload.get('values',{}).get('botanical_export_mode')!='PARTS' else None)
             tree_job=job_id if tree_kind else None
             def _register_optimized_profile(output):
@@ -36239,6 +36239,27 @@ def watch(directory, interval=5.0, once=False):
                         if (_gen_file_safe_path(candidate) and not candidate.startswith('/') and
                                 all(part not in ('','.','..') for part in candidate.split('/'))):
                             _job_report('_SELECT_FILE FILE="%s"'%candidate)
+                    return outputs
+                if action == 'set':
+                    # Set G-code: parts from the catalogue (inventory + LDraw geometry).
+                    # Only watcher-side code runs here; nothing is started or heated.
+                    from r2_set_plates import build_set_plates
+                    from r2_output_names import b_suffix
+                    import tempfile
+                    output_dir=_gensub(directory,'bricks')
+                    store=Store()
+                    try:
+                        http=HTTP(store.root,tick=_job_tick,stale_on_error=True)
+                        with tempfile.TemporaryDirectory(prefix='.r2-set-',dir=output_dir) as private:
+                            files,skipped=build_set_plates(store,http,private,payload['set'],payload['settings'],tick=_job_tick)
+                            pairs=[(str(path),os.path.join(output_dir,os.path.basename(str(path)))) for path,_ in files]
+                            outputs=_publish_final(pairs,collision=lambda p:os.path.join(output_dir,b_suffix(os.path.basename(p))),tick=_job_tick)
+                    finally:store.close()
+                    if skipped:
+                        names=' '.join('%s %dx'%(re.sub(r'[^0-9A-Za-z-]','',str(n))[:12],int(c)) for n,c in skipped)[:180]
+                        _job_report('RESPOND MSG="Set: %d Platten. NICHT GEDRUCKT: %s. Kein Autostart."'%(len(outputs),names))
+                    else:
+                        _job_report('RESPOND MSG="Set: %d Platten bereit. Kein Autostart."'%len(outputs))
                     return outputs
                 if action == 'minifig':
                     rows=minifig_rows()
