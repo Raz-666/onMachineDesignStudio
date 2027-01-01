@@ -71,6 +71,17 @@ def main():
         assert ys and min(ys) >= 0 and max(ys) <= 220, 'Y ausserhalb des Bettes'
         assert last_e > 0, 'kein Filament'
         assert 'M104' not in text and 'M140' not in text and 'G28' not in text, 'Heizung/Homing darf nicht drin sein'
+    # Regression: a part that sits entirely below z = 0 (LDraw space) must still
+    # be sliced. Before the base shift it had zero layers and was skipped.
+    box = [(0, 0, -5.0), (10, 0, -5.0), (10, 8, -5.0), (0, 8, -5.0),
+           (0, 0, -3.0), (10, 0, -3.0), (10, 8, -3.0), (0, 8, -3.0)]
+    faces = [(0, 2, 1), (0, 3, 2), (4, 5, 6), (4, 6, 7), (0, 1, 5), (0, 5, 4),
+             (1, 2, 6), (1, 6, 5), (2, 3, 7), (2, 7, 6), (3, 0, 4), (3, 4, 7)]
+    tris = [tuple(box[i] for i in f) for f in faces]
+    prepared = sg.prepare_part(tris)
+    assert prepared is not None, 'Teil unter z=0 wird als nicht schneidbar abgelehnt'
+    ptris, _mode = prepared
+    assert min(p[2] for t in ptris for p in t) == 0.0, 'Grundflaeche nicht auf z=0'
     print('test_r2_set_gcode: OK')
 
 

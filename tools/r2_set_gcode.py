@@ -304,6 +304,12 @@ def prepare_part(tris):
     """(triangles, mode) or None. mode: 'strict' | 'evenodd'. Tries the exact
     section first, then a pymeshfix-repaired copy, then the even-odd section."""
     from r2_catalog import CatalogError
+    # Slicing starts at z = layer/2 and runs up. Parts that sit below z = 0 in
+    # LDraw space would yield no layers and look unsliceable (or, partly below,
+    # skip their lower layers silently). Put the base on z = 0 first - the same
+    # shift place() applies to every part before G-code is written.
+    zfloor = min(p[2] for t in tris for p in t)
+    tris = [tuple((p[0], p[1], p[2] - zfloor) for p in t) for t in tris]
     def sliceable(t, mode):
         """True only if every layer between the part's bottom and top has a
         closed cross-section. A missing layer would be a silent hole."""

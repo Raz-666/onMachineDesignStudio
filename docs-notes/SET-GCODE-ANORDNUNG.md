@@ -24,19 +24,26 @@ Verhältnis 1,00, Abweichung 0,95–1,03.
 - Behoben: Beim Verteilen auf Platten galten nicht platzierte Teile als erledigt.
 
 ## Nachweis (Set 10280-1, Blumenstrauß, 756 Teile, 68 Teilearten)
-- Düse 0,4 mm: 756 Teile auf 14 Platten, 0 nicht gedruckt, 0 Heizbefehle.
-  Bewegungen X 6,2–213,8 / Y 6,2–213,0 / Z 0,2–53,2 mm (220-mm-Bett).
-- Düse 0,6 mm: 756 Teile auf 14 Platten, 0 nicht gedruckt.
-- Laufzeit auf PC: ca. 4 Minuten. Auf dem Raspberry Pi Zero 2 W ist sie nicht gemessen.
-- Selbsttest: tools/test_r2_set_gcode.py grün.
+Gemessen am 2026-12-31 im Repo-Stand mit dem Fix unten, Datenquelle lokal
+nachgebaut (Rebrickable-CSVs aus reference-models/thall72, LDraw-Spiegel):
+- Inventar: 765 Stueck in der Liste, davon 9 Ersatzteile. 756 = Teile ohne
+  Ersatzteile (Inventar-Version 2). Die Zahl 756 ist damit belegt.
+- Duese 0,4 mm, Layer 0,2 mm: 756 von 756 Teilen auf 14 Platten, 0 ausgelassen,
+  0 Heizbefehle (M104/M140/G28/M109/M190).
+- Duese 0,6 mm, Layer 0,3 mm: 756 von 756 Teilen auf 14 Platten, 0 ausgelassen,
+  0 Heizbefehle. Bewegungen X 6,3-213,6 mm, Z max 53,0 mm.
+- Laufzeit auf PC: ca. 4-6 Minuten (Rechnung mit Winding-Pruefung). Auf dem
+  Raspberry Pi Zero 2 W ist sie nicht gemessen.
+- Selbsttests: test_r2_set_gcode.py (inkl. Regressionstest Teil unter z=0),
+  test_r2_set_plates.py, test_set_queue_intake.py: gruen.
 
-## Noch offen
-- Laufzeit auf dem Drucker messen; ggf. Rechnung auf PC auslagern und G-Code kopieren.
-- Anbindung an Menü, Warteschlange und Dienst.
-- Lauf mit echtem Drucker.
-- Datenquellen in der Sandbox: Rebrickable-CSVs aus reference-models/thall72,
-  LDraw-Teile aus dem gkjohnson-Spiegel (CC BY 4.0). library.ldraw.org und
-  cdn.rebrickable.com sind hier nicht erreichbar.
+Behobene Ursachen der frueheren Verluste:
+- Beim Verteilen auf Platten galten nicht platzierte Teile als erledigt.
+- Teile, deren Geometrie unter z=0 lag, hatten keine Schichten und wurden als
+  nicht schneidbar abgelehnt (6 Arten, 51 Stueck). Jetzt wird vor dem Schneiden
+  auf z=0 verschoben, wie es place() ohnehin tut.
+- Die frueher gemeldeten 130 fehlenden Teile waren Folge des ersten Fehlers,
+  nicht der Ersatzteile (diese sind nur 9 Stueck).
 
 ## Anbindung an das Gesamtsystem (Stand)
 Teile kommen jetzt direkt aus dem Katalog (Set-Inventar ueber `lego.inventory`,
@@ -54,8 +61,8 @@ Geometrie ueber `lego.part_mesh`). Es braucht keinen Export-Ordner mehr.
 - Selbsttest Eingang: `test_set_queue_intake.py` (in der CI).
 
 Noch offen:
-1. Menueeintrag im Display. Dafuer braucht es eine Set-Auswahl am Display (aus dem
-   Katalog), das ist Teil der Menue-Neugestaltung.
+1. Menueeintrag im Display: umgesetzt als Punkt "Set-Platten (Katalog)" im Bricks-
+   Katalog. Doppelklick-Verhalten und Statusmeldungen im Display noch nicht geprueft.
 2. Worker-Zweig ist nur per Code-Pruefung und ueber die Adapter-Tests abgedeckt,
    nicht als ganze Kette im Klipper-Testrig.
 3. Online-Lauf: api.rebrickable.com ist in der Sandbox nicht erreichbar. Der
