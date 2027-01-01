@@ -13,6 +13,8 @@ markieren, bevor sie einzeln abgeglichen sind.
 Warnungen:** [Agentenübergabe 18.12.](AGENTEN-UEBERGABE-2026-12-18.md).
 [Prompt zum Kopieren](PROMPT-NAECHSTER-AGENT.md).
 
+**Gesamtabgleich offener Punkte (31.12.2026):** [OFFENE-AUFGABEN-GESAMT-2026-12-31.md](OFFENE-AUFGABEN-GESAMT-2026-12-31.md).
+
 ## Stand 26.12.2026 (aktuell, zuerst lesen)
 
 - Aktuelles Testpaket: `releases/klipper-e3-r2d2-UPDATE-R2-2026-12-26.112.zip`, SHA-256 `dd95fca0ec0465b985172bff4b39593a488973ca0b34ee7add219b9b5bc67ee7`, 22,4 MB, 381 Einträge, gebaut aus Commit `bbd6727` (Gates PASSED, R199 0 FAIL).
