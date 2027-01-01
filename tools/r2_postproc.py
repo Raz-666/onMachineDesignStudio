@@ -36247,6 +36247,8 @@ def watch(directory, interval=5.0, once=False):
                     from r2_output_names import b_suffix
                     import tempfile
                     output_dir=_gensub(directory,'bricks')
+                    # Display status line while the job runs (the RESPOND below is not on the LCD).
+                    _job_report('M117 Set %s: Teile werden geholt' % re.sub(r'[^0-9-]','',str(payload['set']))[:12])
                     store=Store()
                     try:
                         http=HTTP(store.root,tick=_job_tick,stale_on_error=True)
@@ -36257,9 +36259,9 @@ def watch(directory, interval=5.0, once=False):
                     finally:store.close()
                     if skipped:
                         names=' '.join('%s %dx'%(re.sub(r'[^0-9A-Za-z-]','',str(n))[:12],int(c)) for n,c in skipped)[:180]
-                        _job_report('RESPOND MSG="Set: %d Platten. NICHT GEDRUCKT: %s. Kein Autostart."'%(len(outputs),names))
+                        _job_report('RESPOND MSG="Set: %d Platten. NICHT GEDRUCKT: %s. Kein Autostart."\nM117 Set: %d Platten, Teile fehlen'%(len(outputs),names,len(outputs)))
                     else:
-                        _job_report('RESPOND MSG="Set: %d Platten bereit. Kein Autostart."'%len(outputs))
+                        _job_report('RESPOND MSG="Set: %d Platten bereit. Kein Autostart."\nM117 Set: %d Platten bereit'%(len(outputs),len(outputs)))
                     return outputs
                 if action == 'minifig':
                     rows=minifig_rows()

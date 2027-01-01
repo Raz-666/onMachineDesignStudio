@@ -50,5 +50,20 @@ class SetQueueIntake(unittest.TestCase):
                         intake.persist(str(root), 'catalogplan', self.values(number, count), 'b' * 32)
 
 
+class SetDisplayStatusTests(unittest.TestCase):
+    """The set worker reports start and result on the LCD status line (M117)."""
+
+    def test_worker_sends_status_line_start_and_result(self):
+        text = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'r2_postproc.py'),
+                    encoding='utf-8').read()
+        start = text.index("if action == 'set':")
+        block = text[start:start + 3500]
+        self.assertIn("M117 Set %s: Teile werden geholt", block)
+        self.assertIn('M117 Set: %d Platten bereit', block)
+        self.assertIn('M117 Set: %d Platten, Teile fehlen', block)
+        # The M117 line must be a separate command, not inside the RESPOND text.
+        self.assertIn('Kein Autostart."\\nM117 Set: %d Platten bereit', block)
+
+
 if __name__ == '__main__':
     unittest.main()
