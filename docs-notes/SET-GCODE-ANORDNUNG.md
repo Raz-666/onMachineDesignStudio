@@ -61,8 +61,11 @@ Geometrie ueber `lego.part_mesh`). Es braucht keinen Export-Ordner mehr.
 - Selbsttest Eingang: `test_set_queue_intake.py` (in der CI).
 
 Noch offen:
-1. Menueeintrag im Display: umgesetzt als Punkt "Set-Platten (Katalog)" im Bricks-
-   Katalog. Doppelklick-Verhalten und Statusmeldungen im Display noch nicht geprueft.
+1. Display-Ablauf (umgesetzt): Punkt "Set-Platten (Katalog)" im Bricks-Katalog.
+   Erster Druck auf ein Set zeigt "> NOCHMAL = Start" und eine Statuszeile.
+   Zweiter Druck innerhalb 10 s startet die Erstellung, das Menue wird verlassen
+   (menu.exit), die Statuszeile zeigt "Platten werden erstellt". Jinja-Bedingungen
+   geprueft, Renderer 2090/2090. Noch nicht auf dem Drucker-Display gesehen.
 2. Worker-Zweig ist nur per Code-Pruefung und ueber die Adapter-Tests abgedeckt,
    nicht als ganze Kette im Klipper-Testrig.
 3. Online-Lauf: api.rebrickable.com ist in der Sandbox nicht erreichbar. Der
