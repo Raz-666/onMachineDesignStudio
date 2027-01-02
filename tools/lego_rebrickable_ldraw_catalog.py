@@ -38,6 +38,29 @@ def pages(http, endpoint, params=None, force=False):
 TIMING_THEME_NAME = 'clocks and watches'
 
 
+# Formel 1 = Themen "Formula 1 Series 1/2" plus Sets, deren Name "Formula 1" enthaelt
+# (z. B. McLaren Formula 1 Team 2022, Formula 1 Racer). "Fire Formula" zaehlt nicht.
+FORMULA1_THEME_NAMES = {'formula 1 series 1', 'formula 1 series 2'}
+FORMULA1_NAME_MARK = 'formula 1'
+
+
+def formula1_set(row, theme_ids):
+    """True for a set row that belongs to the Formel 1 catalogue."""
+    return (int(row.get('theme_id') or -1) in theme_ids
+            or FORMULA1_NAME_MARK in str(row.get('name', '')).lower())
+
+
+def formula1_theme_ids(themes):
+    ids = {int(t['id']) for t in themes
+           if str(t.get('name', '')).strip().lower() in FORMULA1_THEME_NAMES}
+    changed = True
+    while changed:
+        children = {int(t['id']) for t in themes if t.get('parent_id') in ids} - ids
+        changed = bool(children)
+        ids |= children
+    return ids
+
+
 def timing_theme_ids(themes):
     """Theme ids of the timing (clocks and watches) theme plus its children."""
     ids = {int(t['id']) for t in themes
@@ -62,6 +85,7 @@ def refresh(store, http, force=False):
             changed = bool(children-botanical_ids)
             botanical_ids |= children
         timing_ids = timing_theme_ids(themes)
+        formula1_ids = formula1_theme_ids(themes)
         for kind, endpoint, key in [('colors','colors/','id'),('parts','parts/','part_num'),('sets','sets/','set_num')]:
             for row in pages(http, endpoint, {'page_size':1000}, force):
                 ident = str(row[key])
@@ -70,6 +94,8 @@ def refresh(store, http, force=False):
                     store.put('bricks','botanicals',ident,row['name'],row)
                 if kind == 'sets' and row.get('theme_id') in timing_ids:
                     store.put('bricks','timing',ident,row['name'],row)
+                if kind == 'sets' and formula1_set(row, formula1_ids):
+                    store.put('bricks','formula1',ident,row['name'],row)
         store.db.execute("INSERT OR REPLACE INTO meta VALUES ('bricks_updated',datetime('now'))")
 
 

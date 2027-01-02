@@ -85,7 +85,7 @@ def run_action(values,directory,push,tick=lambda:None,store=None,http=None,submi
     kind=str(values.get('catalog_kind','parts'))
     successful=False;plate_status=None;failure_status=None
     try:
-        if domain not in ('bricks','rc') or kind not in ('parts','sets','botanicals','timing','colors','basket'):
+        if domain not in ('bricks','rc') or kind not in ('parts','sets','botanicals','timing','formula1','colors','basket'):
             raise CatalogError('Invalid catalogue domain/view')
         page=max(0,int(values.get('catalog_page',0)))
         query=str(values.get('catalog_query',''))[:100]
@@ -116,7 +116,7 @@ def run_action(values,directory,push,tick=lambda:None,store=None,http=None,submi
                 successful=True
                 return []
             if action=='set':
-                if domain=='bricks' and view['kind'] in ('sets','botanicals','timing'):
+                if domain=='bricks' and view['kind'] in ('sets','botanicals','timing','formula1'):
                     outcome=lego.add_set(store,http,selected['id'],count)
                     if outcome.get('inventory_unknown'):
                         push('RESPOND MSG="Bricks: Set ausgewaehlt, Stueckliste unbekannt. Keine Teilezahlen geraten; Leerauftrag moeglich."')

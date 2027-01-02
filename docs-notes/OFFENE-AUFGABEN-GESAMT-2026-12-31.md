@@ -27,6 +27,8 @@ Erledigt und im Repo:
   Alte Ausgaben bleiben lesbar; beide Formen zugleich werden als mehrdeutig abgelehnt.
   Test `test_bricks_flat_layout.py`, in der CI.
 - Zeitnahme-Kategorie „Zeitnahme (Uhren-Sets)“ (Thema „Clocks and Watches“, 231 Sets, `9df9d24`).
+- Formel 1 (Sets): neue Katalogkategorie „Formel 1 (Sets)“, 44 Sets (Themen Formula 1 Series 1/2
+  plus Sets mit „Formula 1“ im Namen). Test `tools/test_formula1_sets.py`.
 - Leere Liste nennt den Grund („Liste leer: Quelle laden“, `f436739`).
 - Giftbox „Build blank“: wie Set-Platten – erster Druck „AGAIN = start“, zweiter Druck
   startet, Menü wird verlassen, Statuszeile (`daefd1a`). `test_giftbox_integration.py` grün.
@@ -72,10 +74,12 @@ und eingefrorenen Prüfwerte des älteren Stands sind überholt und wurden nicht
 
 ## D. Botanicals und Originalsets
 
-Nicht alle Original-Botanicals sind freigegeben (A38-02). Montagefreigabe nicht gegeben.
-Die Botanicals-Warteschlange (`tools/test_botanicals_queue.py`) ist grün. Ob die Auswahl am Gerät
-ohne Zusatzschritt läuft, ist nicht am Drucker geprüft. Die Freigabefrage bleibt offen.
-Quelle: `docs-notes/AKTUELLE-AUFGABEN.md`.
+Freigabe durch den Nutzer am 02.01.2027: alle Original-Botanicals. Katalog: 46 Sets konfiguriert,
+41 mit gespeicherter Teileliste. Ohne Teileliste (10371-1, 11515-1, 11516-1, 11519-1, 11522-1):
+Online-Abruf nötig, bis dahin als fehlend gemeldet.
+Die Botanicals-Warteschlange (`tools/test_botanicals_queue.py`) ist grün. Ob ein ganzer Originalsatz
+am Gerät vollständig druckt, ist nicht geprüft. Teile ohne geprüfte Geometrie bleiben im Bericht als fehlend.
+Quelle: `docs-notes/AKTUELLE-AUFGABEN.md` (A38-02).
 
 ## E. Bricks
 
@@ -100,12 +104,14 @@ Quelle: `docs-notes/AKTUELLE-AUFGABEN.md`.
 - Versionsstempel im Projekt: `R2-2026-12-27.118`. Das Testpaket-Kennzeichen `.111` ist
   historisch.
 
-## G. Entscheidungen, die noch beim Nutzer liegen
+## G. Entscheidungen
 
-1. Zeitnahme-Bedeutung bestätigen (Abschnitt A, Punkt 3).
-2. Passung 0,2 mm bestätigen oder durch einen belegten Wert ersetzen (A, Punkt 2).
-3. Freigabe für PDF-Neubau der Handbücher: die Projekt-PDFs sind die des Servers
-   (`.118`); ob ein Neubau nötig ist, ist nicht entschieden.
+1. Passung 0,2 mm: bestätigen oder durch einen belegten Wert ersetzen (Abschnitt A, Punkt 2). Offen.
+2. Zeitnahme (Uhren-Sets): Der Nutzer hat das Thema nicht als Kernanforderung bestätigt. Die Kategorie bleibt
+   unverändert im Katalog; sie wird nicht weiter ausgebaut, bis der Nutzer etwas dazu sagt.
+3. Botanicals: Freigabe aller Original-Botanicals durch den Nutzer am 02.01.2027 (erledigt, siehe Abschnitt D).
+4. Formel 1: neue Katalogkategorie „Formel 1 (Sets)“, 44 Sets (siehe Abschnitt A).
+5. Handbücher: werden mit dem nächsten Release neu gebaut, Stempel folgt dem Release.
 
 ## Methode dieses Abgleichs
 

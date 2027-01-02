@@ -17544,6 +17544,8 @@ _ADDED135 += ['__main __gen __bricks __online __jobs __empty', '__main __endq __
 _ADDED135 += ['__main __gen __bricks __online __setplates']
 # Zeitnahme (Uhren-Sets) list entry: KIND=timing, covered by test_timing_sets.py.
 _ADDED135 += ['__main __gen __bricks __online __timing']
+# Formel 1 (Sets) list entry: KIND=formula1, covered by test_formula1_sets.py.
+_ADDED135 += ['__main __gen __bricks __online __formula1']
 # Experimental Range 3D COIN controls are intentional additions, not a
 # claim that the resulting cavity or physical coin passage is validated.
 _ADDED135 += ['__main __preprint __mods __rng __coin3d'] + [

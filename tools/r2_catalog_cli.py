@@ -97,7 +97,7 @@ def main():
     subs=parser.add_subparsers(dest='command',required=True)
     p=subs.add_parser('setup');p.add_argument('--check',action='store_true')
     p=subs.add_parser('browse');p.add_argument('--domain',choices=['bricks','rc'],default='bricks')
-    p.add_argument('--kind',choices=['parts','sets','botanicals','timing','colors'],default='parts')
+    p.add_argument('--kind',choices=['parts','sets','botanicals','timing','formula1','colors'],default='parts')
     p.add_argument('--query',default='');p.add_argument('--page',type=int,default=0)
     p=subs.add_parser('refresh');p.add_argument('--domain',choices=['bricks','rc'],required=True)
     p.add_argument('--force',action='store_true')

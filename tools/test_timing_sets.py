@@ -42,13 +42,13 @@ def main():
     assert "store.put('bricks','timing'" in src and 'timing_theme_ids(themes)' in src
 
     svc = read('tools/r2_catalog_service.py')
-    assert "'sets','botanicals','timing','colors','basket'" in svc
-    assert "view['kind'] in ('sets','botanicals','timing')" in svc
-    assert "choices=['parts','sets','botanicals','timing','colors']" in read('tools/r2_catalog_cli.py')
+    assert "'timing','formula1','colors','basket'" in svc
+    assert "view['kind'] in ('sets','botanicals','timing','formula1')" in svc
+    assert "'timing','formula1'" in read('tools/r2_catalog_cli.py')
 
     mac = read('macros/19_bricks.cfg')
-    assert "kind not in ('parts','sets','botanicals','timing','colors','basket')" in mac
-    assert "ui.kind in ('sets','botanicals','timing')" in mac
+    assert "kind not in ('parts','sets','botanicals','timing','formula1','colors','basket')" in mac
+    assert "ui.kind in ('sets','botanicals','timing','formula1')" in mac
 
     menu = read('menus/lcd_menues.cfg')
     assert '[menu __main __gen __bricks __online __timing]' in menu

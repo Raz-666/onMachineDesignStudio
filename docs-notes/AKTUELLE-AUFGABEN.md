@@ -908,7 +908,7 @@ Vollstaendige Herkunft/Abnahmekriterien:
 | ID | Stand | Verbleibender Abschluss |
 |---|---|---|
 | A38-01 | T/O | Jede Briefing-/Masterkonzeptforderung mit Code/Test/Grenze/Entscheidung; keine geerbten E-Flags. |
-| A38-02 | T/O/R/F | ALLE Original-Botanicals; Lily-Softwarepaket ist keine allgemeine Montagefreigabe. |
+| A38-02 | T/O/R/F | ALLE Original-Botanicals; Lily-Softwarepaket ist keine allgemeine Montagefreigabe. Nutzerfreigabe 02.01.2027: alle Original-Botanicals freigegeben. 46 Sets konfiguriert, 41 mit gespeicherter Teileliste; 10371-1, 11515-1, 11516-1, 11519-1, 11522-1 ohne (Online-Abruf nötig). |
 | A38-03 | T/O/R/F | Original-Clips/Gelenke/Finnen/Supportkontakte und reale Entfernung, keine Ersatzteile. |
 | A38-04 | T/O | Scale/Twist/Mirror: private Ausgabe, No-Clobber und Revisionspruefung; Originalarchiv: kooperativer Prozesslock und Identitaetspruefung nach Sperrwartezeit, Mehrprozess-Tests. Fremdwriter, gepinnte Verzeichniszugriffe, uebrige Writer und Crash/Restore bleiben offen. [Details](ARCHIV-SPERRE-WIP.md). |
 | A38-05 | T/O/F | PIC-Wechsel/Unterordner/Namen, grosse/defekte Decoderinputs, Ausgabe/Fehlerzustellung. |
