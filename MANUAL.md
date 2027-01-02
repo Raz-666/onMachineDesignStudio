@@ -303,7 +303,7 @@ For the staged ZIP update use `update.sh --safe` (or the standalone `tools/r2_sa
 
 **.107h evidence:** New detected shutdowns produce a raw `crash_archive/mcu-….log` and a comment-only `mcu-….log.gcode` download copy. Do not select either diagnostic file as a print job; a `.gcode` extension permits UI selection and external start actions. Creation depends on the watcher, write access and disk space. Generated LCD entries are rechecked after a Klipper restart when idle; this is not a fix for missing files in Mainsail.
 
-**Version:** this manual describes the current release, `R2-2026-12-27.118`. Current-release notes supersede historical filename/UI
+**Version:** this manual describes the current release, `R2-2027-01-02.119`. Current-release notes supersede historical filename/UI
 
 > **26.67 Smooth SD:** separate FIFO-Dateierstellung und bestaetigter SD-Start,
 > langsame Haftbasis mit 2mm Brim, Messlinien auf L2, echte Pause/Abbruch/Z/Fan.
@@ -5388,6 +5388,8 @@ geometry. Edge/corner-only contacts can need mesh repair. No source G-code alter
 | **BRICK_INFO** |  | settings + geometry summary |
 | **BRICK_SHOW** |  | list the queue |
 | **CATALOG_ACTION** | DOMAIN=bricks, ACTION=page, KIND=parts, PAGE=0, SLOT=-1, COUNT=1, COLOR=0, QUERY, TOKEN, FORCE=0, CONFIRM=0 | Source catalogue/parts-list via global queue, OBJ/BOM or quantity 3MF plates, no print start |
+| **CATALOG_SLOT** | SLOT=0 | One row of the catalogue list. In set-plate mode it starts SET_GCODE, otherwise the previous action |
+| **SET_GCODE** | SET=10280-1, CONFIRM=1 | LEGO set as G-code plates from the catalogue. Confirm twice (CONFIRM=1). No print start |
 | **CATALOG_GCODE** | CONFIRM=0 | Original-Bricks direkt als G-Code in die FIFO, LCD bestaetigt zweimal |
 | **CATALOG_MISSING** | ACTION='show', KEY=ui.progress_key/default('', ITEM='Teil', SLOT=0 | Fehlteile am Display durchblaettern |
 | **CATALOG_PAGE_APPLY** | KIND='', KEY='', REV=-1, ROWS="[]", OFFSET=0, TOTAL=0 | Geladene Teilelistenseite nur dem zugehoerigen Auftrag zuordnen |

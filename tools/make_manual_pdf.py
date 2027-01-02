@@ -3196,8 +3196,11 @@ chapter('R','Current release: offline corrections',
     'The separate Bricks > Botanicals Sets menu leads to loading the source-set search, not assembly instructions. '
     'Available catalogue parts are queued as separate plate jobs; missing parts, quantities and reasons '
     'are listed in the batch README and manifest. A report is retained even if no part can be created. '
-    'The catalogue is an unverified draft, not a confirmed original set inventory. '
+    'Freigabe: the user released all original Botanicals on 2027-01-02. The catalogue lists 46 sets; 41 have a stored '
+    'parts list, and for 5 sets (10371-1, 11515-1, 11516-1, 11519-1, 11522-1) it is missing until an online fetch; '
+    'missing parts are reported as missing in the batch README. '
     'Teilebericht and R2 Eigenentwurf remain separate options. No print starts automatically.'),
+  P('Bricks > Online > Formel 1 (Sets) lists 44 sets: the themes Formula 1 Series 1 and 2 plus every set with "Formula 1" in its name. Sets are queued like the other catalogues; the list is filled after Quelle laden.'),
   P('Tools > Blocks offers STL model or direct print. STL voxelizes deposited toolpaths with strict modal state. '
     '1..8 mm per axis, 0.1-mm grid. Excludes tagged auxiliary structures, refuses unknown state/arcs. '
     'Model only: inspect/repair, re-slice, regenerate supports. No original support G-code replayed.'),

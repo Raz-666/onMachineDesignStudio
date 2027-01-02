@@ -53,7 +53,7 @@ class GiftboxTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as data:
             root=Path(data)/'gcodes';root.mkdir();rig,queue=IntakeTests().rig(root)
             rig.cmd('GIFTBOX_PRESET N=2');rig.cmd('GIFTBOX_DIM AXIS=depth VALUE=22')
-            rig.cmd('GIFTBOX_CREATE');rig.cmd('GIFTBOX_CREATE')
+            for _ in range(2):rig.cmd('GIFTBOX_CREATE');rig.cmd('GIFTBOX_CREATE CONFIRM=1')
             reqs=[queue.pending.get_nowait() for _ in range(2)]
             self.assertEqual('depth,width,height',reqs[0][2]['giftbox_priority'])
             for req in reqs:intake.persist(*req)
@@ -127,7 +127,7 @@ class GiftboxAdjustmentTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as data:
             root=Path(data)/'gcodes';root.mkdir();rig,q=IntakeTests().rig(root)
             v=rig.p['save_variables']['variables'];v.update(giftbox_variant='BOXLOCK',giftbox_fold_width=2,giftbox_clearance=1.3)
-            rig.cmd('GIFTBOX_CREATE');req=q.pending.get_nowait();v.update(giftbox_fold_width=0,giftbox_clearance=0)
+            rig.cmd('GIFTBOX_CREATE');rig.cmd('GIFTBOX_CREATE CONFIRM=1');req=q.pending.get_nowait();v.update(giftbox_fold_width=0,giftbox_clearance=0)
             intake.persist(*req);db=DurableQueue(data);jid,kind,snap=db.queued()[0]
             payload=pp._intake_payload('giftbox',snap,str(root));self.assertEqual((2,1.3),(payload['args']['fold_width'],payload['args']['clearance']))
             db.upgrade_intake(jid,'giftbox',payload);db.close();db=DurableQueue(data);self.addCleanup(db.close)

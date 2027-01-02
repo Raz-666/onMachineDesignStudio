@@ -1,3 +1,7 @@
+> **Stand-Hinweis:** Dieses Dokument ist die allgemeine Agenda und nicht der Arbeitsstand. Den
+> aktuellen Abgleich offener Punkte (einschließlich Set-Platten, Warteschlange, Bricks-Ordner)
+> findest du in `docs-notes/OFFENE-AUFGABEN-GESAMT-2026-12-31.md`.
+
 # R2-D2 — Systemgrenzen, Agenda & Klipper-Anpassungsbedarf
 
 **Stand:** R2-2026-11-26.14 (nach CALIBRATE_BELT-Neubau, Audit-P1-02).

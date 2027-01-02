@@ -1,3 +1,11 @@
+> **Aktueller Stand (Abgleich nach Runde 31):** Maßgeblich ist
+> `docs-notes/OFFENE-AUFGABEN-GESAMT-2026-12-31.md`. Arbeitsbranch
+> `arena/12796a75-onmachinedesignstudio`, Stand `3aa3a28`. Neu seit diesem Einstieg:
+> Set-Statusmeldungen im Display, Warteschlange mit Ursache und Fortschritt, schlankere
+> Bricks-Ordnerstruktur für Teilepläne (alte Ausgaben bleiben lesbar). Offen: Sichtprüfung am
+> Drucker, Laufzeit Pi Zero 2 W, Passung 0,2 mm, Bestätigung der Zeitnahme-Bedeutung,
+> `test_publication_fifo` (17 Fehler, nicht untersucht). Der Abschnitt unten ist Verlauf vom 12.12.
+
 # Einstieg für den nächsten Agenten — 12.12.2026
 
 ## Richtige Arbeitsgrundlage

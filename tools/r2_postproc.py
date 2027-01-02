@@ -94,7 +94,7 @@ def _core_stamp():
 # disk are newer than itself - a daemon that silently survived an update
 # restart keeps generating with OLD code (field log .123: lithophane V2
 # 'still an empty plate' while the fix had shipped releases earlier).
-POSTPROC_RELEASE = 'R2-2026-12-27.118'
+POSTPROC_RELEASE = 'R2-2027-01-02.119'
 POSTPROC_BUILD = 'R285v'
 VAR_PATH = None    # set by watch(): save_variables file (plotter + range requests)
 # v1 (up to .41) injected LAYER_MARK + a SHORT _FILE_INFO - but no APPLY_TYPE
@@ -10915,6 +10915,11 @@ def _catalog_history_tick(journal, state, history, now=None):
     return True
 
 
+def _genq_clean(text):
+    """One LCD-safe queue label: ASCII, at most 20 characters (the 12864 shows ~20)."""
+    return re.sub(r'[^A-Za-z0-9 .:/+-]', '_', str(text))[:20]
+
+
 def _genq_push():
     """Publish count and a bounded volatile view of the actual FIFO."""
     _genbusy_selfheal()
@@ -10923,8 +10928,25 @@ def _genq_push():
         invalid_ready = max(0,int(_JOB_STATE.get('durable_invalid_ready',0)))
         finishing = len(_JOB_STATE.get('durable_finalization_pending',{}))
         n = len(_JOB_STATE['queue']) + waiting_retry + finishing + invalid_ready
-        labels = [re.sub(r'[^A-Za-z0-9 .:/+-]', '_', str(item[0]))[:36]
-                  for item in _JOB_STATE['queue'][:8]]
+        labels = []
+        run = _JOB_STATE.get('run_name')
+        running = bool(_JOB_STATE.get('busy') and run)
+        if running:
+            prog = _JOB_STATE.get('progress_text')
+            prog = prog[1] if prog and prog[0] == run else ''
+            labels.append(_genq_clean(('Laeuft %s %s' % (run[:7], prog)).rstrip()))
+        wait = _JOB_STATE.get('wait_text')
+        for index, item in enumerate(_JOB_STATE['queue'][:8]):
+            name = _genq_clean(item[0])
+            if index == 0 and running:
+                labels.append(_genq_clean('%s: Job laeuft' % name[:6]))
+            elif index == 0 and wait and wait[0] == item[0]:
+                labels.append(_genq_clean('%s: %s' % (name[:6], wait[1])))
+            elif index == 0:
+                labels.append(_genq_clean('%s: startet' % name[:8]))
+            else:
+                labels.append(_genq_clean('%d. %s wartet' % (index + 1, name[:9])))
+        labels = labels[:8]
         unplanned, unknown = _JOB_STATE.get('durable_unfed_parts',(0,0))
         if unplanned or unknown:
             # These are parts awaiting planning, not yet known plate jobs.
@@ -11526,16 +11548,18 @@ def _strict_plate_output_dirs(root, scan_cap=4000):
                 if re.fullmatch(r'Platte-[0-9]{5,}', entry.name) and entry.is_dir(follow_symlinks=False):
                     plates.append((entry.stat(follow_symlinks=False).st_mtime_ns, entry.path))
         for _, plate in sorted(plates, reverse=True)[:24]:
-            bricks = os.path.join(plate, 'Bricks')
-            if os.path.islink(bricks) or not os.path.isdir(bricks):
-                continue
-            with os.scandir(bricks) as entries:
-                for entry in entries:
-                    count += 1
-                    if count > scan_cap:
-                        raise ValueError('strict output index scan limit exceeded')
-                    if re.fullmatch(r'OriginalGcode-V[0-9]+', entry.name) and entry.is_dir(follow_symlinks=False):
-                        found.append(entry.path)
+            # R30: flat layout first (Platte-N/OriginalGcode-Vnnnn); the older nested
+            # Platte-N/Bricks/OriginalGcode-Vnnnn stays listed for existing outputs.
+            for bricks in (plate, os.path.join(plate, 'Bricks')):
+                if os.path.islink(bricks) or not os.path.isdir(bricks):
+                    continue
+                with os.scandir(bricks) as entries:
+                    for entry in entries:
+                        count += 1
+                        if count > scan_cap:
+                            raise ValueError('strict output index scan limit exceeded')
+                        if re.fullmatch(r'OriginalGcode-V[0-9]+', entry.name) and entry.is_dir(follow_symlinks=False):
+                            found.append(entry.path)
     return found
 
 
@@ -11688,7 +11712,7 @@ def _is_new_gen_path(rel):
     if rel.lower().endswith(('.stl.gcode', '.obj.gcode')):
         return False
     # Exact catalogue layouts, including independently generated strict jobs.
-    if re.fullmatch(r'(?:Bricks/(?:OriginalGcode-V[0-9]+|Teileplan-[0-9a-f]{32}/Platte-[0-9]{5,}/Bricks/OriginalGcode-V[0-9]+)/V[0-9]+_Bricks_C[0-9]+_P[0-9]+|BricksPractical/(?:Praxis-V[0-9]+|Batch-[0-9a-f]{32})/Plate-[0-9]+-Color-[0-9]+B*)\.gcode', rel):
+    if re.fullmatch(r'(?:Bricks/(?:OriginalGcode-V[0-9]+|Teileplan-[0-9a-f]{32}/Platte-[0-9]{5,}/(?:Bricks/)?OriginalGcode-V[0-9]+)/V[0-9]+_Bricks_C[0-9]+_P[0-9]+|BricksPractical/(?:Praxis-V[0-9]+|Batch-[0-9a-f]{32})/Plate-[0-9]+-Color-[0-9]+B*)\.gcode', rel):
         return True
     if rel.count('/') != 1:
         return False
@@ -34920,6 +34944,12 @@ def watch(directory, interval=5.0, once=False):
                 # R232 planner (~37MB measured peak) - litho + colorpic
                 # keep 110 (never re-measured).
                 _waited = time.monotonic() - (t_wait or t_spawn)
+                _short162 = ('Drucker' if _worker_busy else
+                             'nach Zug' if _settling else
+                             'RAM %d/%d' % (_ram162, ram_min))
+                with _JOB_STATE['lock']:
+                    _JOB_STATE['wait_text'] = (name, _short162)
+                _genq_push()
                 # R188: 10s instead of 90 - the user must KNOW the job is
                 # parked (field report: 'did it start? did it not?')
                 # R223: repeats every 120s and names the actual way out.
@@ -34955,6 +34985,9 @@ def watch(directory, interval=5.0, once=False):
                 if not _aux_wait:
                     _JOB_STATE['queue'].pop(0)
                     _JOB_STATE['busy'] = True
+                    _JOB_STATE['run_name'] = name
+                    _JOB_STATE['wait_text'] = None
+                    _JOB_STATE['progress_text'] = None
                     _JOB_YIELD['on'] = True
                     _n236 = len(_JOB_STATE['queue'])
             if _aux_wait:
@@ -36000,7 +36033,7 @@ def watch(directory, interval=5.0, once=False):
                            'colorpic','stencil','toolchain','mold','range','scale','twist','mirror',
                            'cake','texture','optimized','obj')
             job_id=getattr(_JOB_REPORT_CONTEXT,'durable_id',None)
-            output_job=job_id if kind in receipt_kinds or (kind=='catalogplan' and payload.get('action')=='empty') else None
+            output_job=job_id if kind in receipt_kinds or (kind=='catalogplan' and payload.get('action') in ('empty','set')) else None
             tree_kind=('blocks' if kind=='blocks' else 'botanicals' if kind=='botanicals' and payload.get('values',{}).get('botanical_export_mode')!='PARTS' else None)
             tree_job=job_id if tree_kind else None
             def _register_optimized_profile(output):
@@ -36240,6 +36273,29 @@ def watch(directory, interval=5.0, once=False):
                                 all(part not in ('','.','..') for part in candidate.split('/'))):
                             _job_report('_SELECT_FILE FILE="%s"'%candidate)
                     return outputs
+                if action == 'set':
+                    # Set G-code: parts from the catalogue (inventory + LDraw geometry).
+                    # Only watcher-side code runs here; nothing is started or heated.
+                    from r2_set_plates import build_set_plates
+                    from r2_output_names import b_suffix
+                    import tempfile
+                    output_dir=_gensub(directory,'bricks')
+                    # Display status line while the job runs (the RESPOND below is not on the LCD).
+                    _job_report('M117 Set %s holen' % re.sub(r'[^0-9-]','',str(payload['set']))[:9])
+                    store=Store()
+                    try:
+                        http=HTTP(store.root,tick=_job_tick,stale_on_error=True)
+                        with tempfile.TemporaryDirectory(prefix='.r2-set-',dir=output_dir) as private:
+                            files,skipped=build_set_plates(store,http,private,payload['set'],payload['settings'],tick=_job_tick)
+                            pairs=[(str(path),os.path.join(output_dir,os.path.basename(str(path)))) for path,_ in files]
+                            outputs=_publish_final(pairs,collision=lambda p:os.path.join(output_dir,b_suffix(os.path.basename(p))),tick=_job_tick)
+                    finally:store.close()
+                    if skipped:
+                        names=' '.join('%s %dx'%(re.sub(r'[^0-9A-Za-z-]','',str(n))[:12],int(c)) for n,c in skipped)[:180]
+                        _job_report('RESPOND MSG="Set: %d Platten. NICHT GEDRUCKT: %s. Kein Autostart."\nM117 %d Pl. Teile fehlen'%(len(outputs),names,len(outputs)))
+                    else:
+                        _job_report('RESPOND MSG="Set: %d Platten bereit. Kein Autostart."\nM117 %d Platten bereit'%(len(outputs),len(outputs)))
+                    return outputs
                 if action == 'minifig':
                     rows=minifig_rows()
                     bundle=payload.get('minifig_bundle')
@@ -36340,7 +36396,7 @@ def watch(directory, interval=5.0, once=False):
                         build_root=owned_root(directory,payload)
                         if recovered is None:
                             recovered=recover(directory,payload,tick=_job_tick)
-                    outputs=recovered if recovered is not None else strict_build(frozen,[payload['row']],build_root,tick=_job_tick,**payload['settings'])
+                    outputs=recovered if recovered is not None else strict_build(frozen,[payload['row']],build_root,tick=_job_tick,flat_output=bool(payload.get('owned_output')),**payload['settings'])
                 except Exception as exc:
                     # A cancellation, disk error or slicing failure is not proof
                     # that a catalogue part is missing. Keep the actual failure
@@ -36369,6 +36425,8 @@ def watch(directory, interval=5.0, once=False):
                     progress=payload.get('progress_parent') or dict(folder='Bricks',plan=plan)
                     ready,total=mark_catalog_plate(directory,progress,payload.get('job_id') or entry['job_id'],1)
                     _job_report('CATALOG_PROGRESS KEY=%s READY=%d TOTAL=%d'%(progress['plan'],ready,total))
+                    _JOB_STATE['progress_text'] = (_JOB_STATE.get('run_name'), '%d/%d' % (ready, total))
+                    _genq_push()
                 except (OSError,ValueError,TypeError,KeyError) as error:
                     print('[Bricks] Fortschritt nicht gespeichert: %r'%error,flush=True)
                     _JOB_STATE['catalog_progress_restored']=False
@@ -36438,6 +36496,8 @@ def watch(directory, interval=5.0, once=False):
                         else:
                             ready,total=mark_catalog_plate(directory,progress,payload['job_id'],len(payload['instances']),outputs=outputs)
                         _job_report('CATALOG_PROGRESS KEY=%s READY=%d TOTAL=%d'%(progress['plan'],ready,total))
+                        _JOB_STATE['progress_text'] = (_JOB_STATE.get('run_name'), '%d/%d' % (ready, total))
+                        _genq_push()
                     except (OSError,ValueError,TypeError,KeyError) as error:
                         _JOB_STATE['catalog_progress_restored']=False
                         # Keep the receipt and retry the report automatically;

@@ -589,8 +589,13 @@ def build_pdf(out_pdf):
         st += H1('Botanicals und Bricks: Teilauftraege')
         st += P('Am Display Pflanze, Haltung und Menge waehlen und Teile erzeugen zweimal bestaetigen. '
                 'Verfuegbare Teile werden als Plattenjobs vorbereitet. Fehlende Teile mit Nummer, Menge '
-                'und Grund stehen im Ergebnisbericht. Der Botanicals-Katalog ist ein nicht verifizierter '
-                'Entwurf und keine bestaetigte Original-Setliste. Kein automatischer Druckstart.')
+                'und Grund stehen im Ergebnisbericht. '
+                'Freigabe: Der Nutzer hat am 02.01.2027 alle Original-Botanicals freigegeben. Die Katalogliste umfasst 46 Sets; 41 haben eine gespeicherte Teileliste, bei 5 Sets (10371-1, 11515-1, 11516-1, 11519-1, 11522-1) fehlt sie bis zum Online-Abruf und wird im Bericht als fehlend gemeldet. '
+                'Kein automatischer Druckstart.')
+        st += H1('Katalog: Formel 1 (Sets)')
+        st += P('Bricks > Online > Formel 1 (Sets) zeigt 44 Sets: die Themen Formula 1 Series 1 und 2 '
+                'sowie Sets mit Formula 1 im Namen. Auswahl wie bei den anderen Katalogen: Set in die '
+                'Warteschlange legen, Teile werden zu Platten verarbeitet.')
         st += H1('26.65: Exakte Schnitte disjunkter Maskenkomponenten')
         st += P('Vorhandene disjunkte Polygonkomponenten werden konservativ raeumlich abgefragt und exakt '
                 'paarweise geschnitten. Unveraenderte native Paar- und Gesamtbudgets, begrenzte exakte '

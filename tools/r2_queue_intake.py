@@ -583,12 +583,17 @@ def _persist_catalog_preparation_record(root, values, request_id, bundle=None):
     """Persist a preparation, never claim its remote geometry is frozen yet."""
     if not re.fullmatch(r'[0-9a-f]{32}', request_id):raise ValueError('invalid request id')
     action=str(values.get('action',''))
-    if action not in ('practical','minifig','gcode','empty'):raise ValueError('unsupported catalog preparation')
+    if action not in ('practical','minifig','gcode','empty','set'):raise ValueError('unsupported catalog preparation')
     settings=json.loads(values['settings'])
     if not isinstance(settings,dict):raise ValueError('invalid catalog settings')
     count=int(values.get('count',1))
     if not 1<=count<=24:raise ValueError('invalid minifig count')
     rows=[]
+    set_number=None
+    if action=='set':
+        # Only the format is checked here; the watcher resolves the catalogue.
+        set_number=str(values.get('set',''))
+        if count!=1 or not re.fullmatch(r'[0-9]{3,6}(-[0-9]{1,2})?',set_number):raise ValueError('invalid set number')
     if action in ('practical','gcode','empty'):
         token=str(values.get('snapshot',''))
         if not re.fullmatch(r'[0-9a-f]{64}',token):raise ValueError('catalog snapshot missing')
@@ -609,6 +614,7 @@ def _persist_catalog_preparation_record(root, values, request_id, bundle=None):
     ram_mb=int(values.get('ram_mb',256))
     if not 160<=ram_mb<=1000:raise ValueError('invalid practical RAM preference')
     body={'schema':1,'data':{'action':action,'settings':settings,'count':count,'rows':rows,'ram_mb':ram_mb}}
+    if set_number is not None:body['data']['set']=set_number
     if bundle is not None:body['data']['minifig_bundle']=bundle
     text=json.dumps(body,ensure_ascii=True,sort_keys=True,allow_nan=False)
     if len(text.encode())>MAX_PAYLOAD and action in ('practical','gcode'):
@@ -1570,6 +1576,7 @@ class QueueIntake:
             settings=variables.get('catalog_gcode_request')
             if not isinstance(settings,dict):raise gcmd.error('Praxis settings missing')
             values={'action':gcmd.get('ACTION','').lower(), 'snapshot':gcmd.get('SNAPSHOT',''),
+                    'set':gcmd.get('SET',''),
                     'count':gcmd.get_int('COUNT',1,minval=1,maxval=24),
                     'settings':json.dumps(settings,ensure_ascii=True,sort_keys=True,allow_nan=False),
                     'ram_mb':max(160,min(1000,int(variables.get('catalog_gcode_ram',256))))}
@@ -1892,7 +1899,8 @@ class QueueIntake:
                         def prepared(eventtime, action=values.get('action')):
                             try:self.gcode.run_script('SET_GCODE_VARIABLE MACRO=_CATALOG_UI VARIABLE=pending VALUE=False')
                             except Exception:logging.exception('could not clear catalog pending')
-                            message=('[queue] Minifig preparation saved with frozen imported source' if action == 'minifig' else
+                            message=('[queue] Set-Platten gespeichert - Start wartet auf sicheren Leerlauf' if action == 'set' else
+                                     '[queue] Minifig preparation saved with frozen imported source' if action == 'minifig' else
                                      '[queue] Bricks preparation saved; remote source is not frozen until plate jobs are accepted')
                             self.gcode.respond_info(message)
                         self.reactor.register_async_callback(prepared)

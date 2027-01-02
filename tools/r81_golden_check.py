@@ -16,6 +16,9 @@ tools/gcode_features.py statt aus dem Geometrie-Klassifikator (Messung: 64,5 % g
 31,5 % Zugtreffer auf dem echten Korpus). Alle getaggten Fälle bleiben byte-identisch;
 nur pr03/pr08 wurden neu eingefroren. Die Stempel-Zeile ist unverändert.
 RE-FREEZE HISTORY (R2-2026-12-26.112): stamp-only. Proof: with the .111 stamp string restored in a copy, all 23 cases matched the previous references byte-for-byte; the .112 re-freeze changes only the stamp lines.
+RE-FREEZE HISTORY (R2-2027-01-02.119): stamp-only. Proof: with the .118 stamp restored
+in a copy, all 23 cases matched the previous references byte-for-byte (rc=0). Only mr01-mr13
+md5s changed; pr01-pr10 unchanged. Summaries unchanged.
 RE-FREEZE HISTORY (R2-2026-12-26.111): stamp-only. Verified for all 23 cases
 against the .110 engine (origin/main 3f98496): every differing line is a stamp
 line (R2-GEN, generated-by, R2-META signature); summaries unchanged.
@@ -827,19 +830,19 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 # replaced-floor M82 transition and window alignment. The dedicated held
 # workflow regression checks the first/last E values and retained window.
 # All 10 process references remain unchanged. See AKTUELLE-AUFGABEN.md.
-REF_MD5 = {'mr01': '05d8a3be746a1d6b62ea2835c23bb7b6',
- 'mr02': '402fd41d924e96bd571c29e472f8d5fb',
- 'mr03': '6e5e2c2040f2562b3fb461d3c66adb29',
- 'mr04': 'b1b768e5f5022e791acef079685aef9f',
- 'mr05': 'da925b070b93dadb8317d433149a14db',
- 'mr06': '2f2537824d41b5f7ddc1865beb3c811f',
- 'mr07': 'fffa9384a8238d132b5664ba6956cdf2',
- 'mr08': '06404c2ec9858d64b74ac58b35a8506c',
- 'mr09': 'acdfe36f356331df72e66064378c5d85',
- 'mr10': '08e69f9042bb48fac6eb6bf5355e3844',
- 'mr11': 'b28b0f5ce98f29af4ac6628883101f5f',
- 'mr12': '15c2d9ffffdc4ef83543be0deaafd598',
- 'mr13': '66ba64703685e2beacad4ed6b25d7206',
+REF_MD5 = {'mr01': '227c29228804eae98f47b567e3ec7aa6',
+ 'mr02': 'b27378309bbdcb48d7157f3bccbe1fba',
+ 'mr03': '5dbd7fb69430dff7bc2dba1e969731dc',
+ 'mr04': '62eb855fd326edddd335995b7f2a4931',
+ 'mr05': 'eee47659e28349f78779db0a53cec46c',
+ 'mr06': 'b36776802b07eb4c6a6e93b75aaeafcc',
+ 'mr07': 'ad6b834402a7127826187e472b508905',
+ 'mr08': '5298962bc169172fa9ab3ca377ea42a0',
+ 'mr09': '02d39044a375101fa70ff20c2604c6d1',
+ 'mr10': 'f71199f49f044ed4bee4f4d036bdb596',
+ 'mr11': '797d98291bbcf7f1c211c87682764a8d',
+ 'mr12': '7c6c934c736a0df10fc992916ebc9d45',
+ 'mr13': 'da2b5e66f1d5b4b9375ce931351f6d26',
  'pr01': 'aa5a6f27d5a7e6576f57eeea93af63a5',
  'pr02': '61457e9bcbd98996b6e7dc26efda23d8',
  'pr03': '9799c1f55f6ac6edf7312982063f88da',

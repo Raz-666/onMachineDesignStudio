@@ -33,7 +33,7 @@ jobs:
         # R224 (.136v field review): pillow was missing - the render suite
         # died at its first image test (ModuleNotFoundError: PIL) although
         # it passed locally
-        run: pip install jinja2 pillow pypdf reportlab "shapely>=1.8,<3"
+        run: pip install jinja2 pillow pypdf reportlab numpy "shapely>=1.8,<3"
              
 
       - name: Full source review capacity (including evidence and manifest)
@@ -43,6 +43,13 @@ jobs:
         run: |
           trap 'echo "::error title=Host contract failed::$BASH_COMMAND"' ERR
           python3 tools/test_task_consolidation.py
+          python3 tools/test_r2_set_gcode.py
+          python3 tools/test_r2_set_plates.py
+          python3 tools/test_set_queue_intake.py
+          python3 tools/test_queue_status_view.py
+          python3 tools/test_bricks_flat_layout.py
+          python3 tools/test_timing_sets.py
+          python3 tools/test_formula1_sets.py
           python3 tools/test_job_safety_and_menu_sync.py
           python3 tools/test_archive_concurrency.py
           python3 tools/test_root_file_links.py

@@ -505,8 +505,21 @@ UPD_TS="$(date +%s)"
 if sudo systemctl restart r2-postproc 2>/dev/null; then
     echo "[ok] r2-postproc restarted"
 else
-    echo "[!] could not restart r2-postproc (sudo?) - run:"
-    echo "        sudo systemctl restart r2-postproc"
+    echo "[!] could not restart r2-postproc (sudo?) - starting the watcher as this user instead"
+    # R22: the generators (Bricks, Giftbox, ...) wait in the queue until the
+    # watcher answers. Without sudo/systemd no watcher ran at all -> endless
+    # "waiting". Start it directly, detached, so the queue is worked on.
+    _R2_GCODES="${HOME}/printer_data/gcodes"
+    mkdir -p "${HOME}/printer_data/logs" 2>/dev/null
+    mkdir -p "${_R2_GCODES}" 2>/dev/null
+    if [ -f "${DIR}/tools/r2_postproc.py" ]; then
+        nohup python3 "${DIR}/tools/r2_postproc.py" --watch "${_R2_GCODES}" \
+            >>"${HOME}/printer_data/logs/r2_postproc_user.log" 2>&1 < /dev/null &
+        disown 2>/dev/null || true
+        echo "[ok] r2-postproc watcher started as user (log: printer_data/logs/r2_postproc_user.log)"
+    else
+        echo "[!] watcher script missing: ${DIR}/tools/r2_postproc.py"
+    fi
 fi
 # R166: PROVE the new daemon is the one running. The .123 field log
 # (lithophane V2 'still an empty plate') was a watcher that silently kept

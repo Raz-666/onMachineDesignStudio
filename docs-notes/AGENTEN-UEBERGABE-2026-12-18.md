@@ -1,3 +1,6 @@
+> **Historisch (18.12.2026).** Diese Übergabe beschreibt einen älteren Stand. Den aktuellen Abgleich
+> offener Punkte findest du in `docs-notes/OFFENE-AUFGABEN-GESAMT-2026-12-31.md`.
+
 # Technische und organisatorische Agentenübergabe – 18.12.2026, 03:23 UTC
 
 Diese Übergabe ist ein datierter Ausgangspunkt, keine Gewähr, dass danach nichts

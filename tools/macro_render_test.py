@@ -17539,6 +17539,13 @@ _ADDED135 += ['__main __gen __litho __set __invert', '__main __gen __cpic __set 
 # Explicit empty Bricks output and the two-press baseline escape are new
 # intentional paths, each covered by its own behavioral tests.
 _ADDED135 += ['__main __gen __bricks __online __jobs __empty', '__main __endq __keep']
+# Set-Platten entry in the Bricks catalogue: starts SET_GCODE from the list
+# (double-confirm, no print start); covered by test_set_queue_intake.py.
+_ADDED135 += ['__main __gen __bricks __online __setplates']
+# Zeitnahme (Uhren-Sets) list entry: KIND=timing, covered by test_timing_sets.py.
+_ADDED135 += ['__main __gen __bricks __online __timing']
+# Formel 1 (Sets) list entry: KIND=formula1, covered by test_formula1_sets.py.
+_ADDED135 += ['__main __gen __bricks __online __formula1']
 # Experimental Range 3D COIN controls are intentional additions, not a
 # claim that the resulting cavity or physical coin passage is validated.
 _ADDED135 += ['__main __preprint __mods __rng __coin3d'] + [
@@ -18106,8 +18113,9 @@ tests.append(('R160 LCD: 66 rows confirm including OPT_KEEP_CURRENT by DOUBLE PR
     'console stays single-shot (R224: +Mirror +Rope/Basket/Chess presets; '
     'R240: +the 6 profile actions +queue stop; R259: +Toolchain; R267: '
     '+the 10 stencil image slots; R270: +the mold build; R273: +the '
-    'blank mold build; R287/26.29: +Range Create)',
-    len([r for r in _rows160 if not r.startswith(('LABEL_CLEAR_ALL', 'SYS_SAVE_CONFIG', 'CLEAR_DIALOG_RECOVERY'))]) == 66
+    'blank mold build; R287/26.29: +Range Create; Giftbox blank: double press)',
+    len([r for r in _rows160 if not r.startswith(('LABEL_CLEAR_ALL', 'SYS_SAVE_CONFIG', 'CLEAR_DIALOG_RECOVERY'))]) == 67
+    and 'GIFTBOX_CREATE CONFIRM=1' in _rows160
     and 'OPT_KEEP_CURRENT CONFIRM=1' in _rows160
     and 'FLOW_PRINT_CREATE CONFIRM=1' in _lcd160 and 'FLOW_SD_START CONFIRM=1' in _lcd160
     and 'FLOW_PLAN_CREATE CONFIRM=1' in _lcd160

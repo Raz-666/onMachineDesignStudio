@@ -20,8 +20,13 @@ with tempfile.TemporaryDirectory() as directory:
     root=Path(directory)
     jid='a'*32
 ''' + textwrap.indent(textwrap.dedent(code), '    ')
+        # The child imports the R2 modules from this folder; make that explicit so the
+        # test also runs when invoked directly, not only with PYTHONPATH set by CI.
+        env = os.environ.copy()
+        here = os.path.dirname(os.path.abspath(__file__))
+        env['PYTHONPATH'] = here + (os.pathsep + env['PYTHONPATH'] if env.get('PYTHONPATH') else '')
         result = subprocess.run([sys.executable, '-c', program], capture_output=True,
-                                text=True, timeout=8, env=os.environ.copy())
+                                text=True, timeout=8, env=env)
         self.assertEqual(0, result.returncode, result.stderr)
 
     def test_fifo_staged_output_is_rejected_before_publication(self):
