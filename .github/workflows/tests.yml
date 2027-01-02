@@ -49,6 +49,7 @@ jobs:
           python3 tools/test_queue_status_view.py
           python3 tools/test_bricks_flat_layout.py
           python3 tools/test_timing_sets.py
+          python3 tools/test_formula1_sets.py
           python3 tools/test_job_safety_and_menu_sync.py
           python3 tools/test_archive_concurrency.py
           python3 tools/test_root_file_links.py
