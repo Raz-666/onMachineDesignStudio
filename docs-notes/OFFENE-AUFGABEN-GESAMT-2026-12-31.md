@@ -35,7 +35,8 @@ Offen:
 1. Display-Sichtprüfung am Drucker: Doppelklick, Statuszeilen, Menüaustritt und die
    Warteschlangenzeilen. Bisher nur per Code und Test geprüft. Alle neuen Display-Texte
    sind auf höchstens 20 Zeichen begrenzt (R31, Test prüft das); die Lesbarkeit am
-   12864-Display ist trotzdem nicht am Gerät geprüft.
+   12864-Display ist trotzdem nicht am Gerät geprüft. Schritt-für-Schritt-Checkliste mit den
+   erwarteten Anzeigen: `docs-notes/DISPLAY-ABNAHME-CHECKLISTE.md`.
 2. Passung 0,2 mm: Annahme, nicht belegt (`tools/r2_set_plates.py`, `FIT_MM = 0.2`,
    „wie im früheren Export“ ist nicht nachgewiesen).
 3. Zeitnahme-Bedeutung: gewählt als Uhren/Armbanduhren. Bitte bestätigen oder korrigieren.
