@@ -89,6 +89,10 @@ Quelle: `docs-notes/AKTUELLE-AUFGABEN.md`.
 - `tools/test_publication_fifo.py`: die 17 Fehler waren kein Produktfehler. Der Test startet
   einen Unterprozess, der `tools/` im Suchpfad braucht; die CI setzt das, der direkte Aufruf
   nicht. Der Test setzt den Pfad jetzt selbst (R31). Läuft grün.
+- Gesamttest (alle 197 Befehle aus `.github/workflows/tests.yml`, Stand `a45f49f`): einziger
+  Fehler war `test_release31_regressions`: Handbuch-Makroverzeichnis fehlten `SET_GCODE` und
+  `CATALOG_SLOT`. Ergänzt in `MANUAL.md` §25, `docs/handbuecher/MANUAL.pdf` neu gebaut
+  (Stempel `.118`). Danach grün. `build_review_bundle.py check` grün (5260 Dateien, 105 MB von 128 MB).
 - `tools/test_queue_next.py`: Erwartung „5 Leerungspfade“ auf 6 angepasst (R30); der
   sechste Pfad ist der R238-Stopp im Worker und nutzt den gemeinsamen Helfer.
 - Alte lokale Änderungen (Stand `.111`) sind im Projekt enthalten bzw. durch die neueren
