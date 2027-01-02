@@ -319,7 +319,9 @@ def build_zip(version,ref='HEAD',output_dir=None,komplett=False,endanwender=Fals
     check_committed_budget(REPO,revision)
     root=Path(REPO if output_dir is None else output_dir)
     root.mkdir(parents=True,exist_ok=True)
-    destination=root/(('klipper-e3-r2d2-ENDANWENDER-R2-%s.zip' if endanwender else 'klipper-e3-r2d2-UPDATE-R2-%s.zip')%version)
+    # Beide Paketarten tragen den UPDATE-Namen: update.sh erkennt nur klipper-e3-r2d2-UPDATE-R2-*.zip
+    # (Runde 22: ein Endanwender-Name wurde nicht installiert). Die Art steht im Inhalt, nicht im Namen.
+    destination=root/('klipper-e3-r2d2-UPDATE-R2-%s.zip'%version)
     sidecar=destination.with_name(destination.name+'.sha256')
     if destination.exists() or sidecar.exists():
         raise FileExistsError('Never overwrite an existing release ZIP/checksum: '+str(destination))
