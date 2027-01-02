@@ -1,6 +1,13 @@
 > Aktueller konsolidierter Status nach .96: [AKTUELLE-AUFGABEN.md](AKTUELLE-AUFGABEN.md).
 > Aeltere Staende unten sind Historie, keine erneute Offen-/Fertigmeldung.
 
+> **Stand-Hinweis (Abgleich nach Runde 31):** Offen geblieben aus dieser Liste sind vor allem
+> Punkt 5 (E1/E4, printer.cfg-Vorschläge, nur mit Test-Go), Punkte 15–18 (STL-Fertigstellung
+> zurückgestellt, Gießformen-Tool, UI-Einbindung der Web-LCD, Audio-Weg) sowie Punkt 19 (Unterordner-
+> Eingabe, in R260 beantwortet). Neu offen: Bestätigung der Zeitnahme-Bedeutung, Passung 0,2 mm,
+> Bestätigung des Versionsstempels `.118` statt `.111` und der Handbuch-PDFs. Details:
+> `docs-notes/OFFENE-AUFGABEN-GESAMT-2026-12-31.md`, Abschnitt G.
+
 # Offene Fragen an den Nutzer (Stand: 2026-11-18, aktualisiert nach D5/D3/D4-Entscheidung)
 
 Gesammelt aus der Sitzung vom 18.11.2026. Reihenfolge ≈ Auswirkung. Erst wenn hier konkret entschieden ist, sind die zugehörigen Umbauten freigegeben. Die Regeln aus `UEBERGABE.md` gelten weiter.
