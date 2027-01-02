@@ -106,7 +106,8 @@ class QueueTests(unittest.TestCase):
         watch = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == 'watch')
         calls = [n for n in ast.walk(watch) if isinstance(n, ast.Call)
                  and isinstance(n.func, ast.Name) and n.func.id == '_job_drop_pending_locked']
-        self.assertEqual(5, len(calls))
+        # R30: six clear paths (the R238 STOP in the worker is the sixth); all use the helper.
+        self.assertEqual(6, len(calls))
         self.assertFalse(any(isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute)
                              and isinstance(n.func.value, ast.Subscript)
                              and isinstance(n.func.value.value, ast.Name)

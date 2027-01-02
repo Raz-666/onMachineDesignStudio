@@ -10915,6 +10915,11 @@ def _catalog_history_tick(journal, state, history, now=None):
     return True
 
 
+def _genq_clean(text):
+    """One LCD/console-safe queue label (ASCII, at most 36 characters)."""
+    return re.sub(r'[^A-Za-z0-9 .:/+-]', '_', str(text))[:36]
+
+
 def _genq_push():
     """Publish count and a bounded volatile view of the actual FIFO."""
     _genbusy_selfheal()
@@ -10923,8 +10928,25 @@ def _genq_push():
         invalid_ready = max(0,int(_JOB_STATE.get('durable_invalid_ready',0)))
         finishing = len(_JOB_STATE.get('durable_finalization_pending',{}))
         n = len(_JOB_STATE['queue']) + waiting_retry + finishing + invalid_ready
-        labels = [re.sub(r'[^A-Za-z0-9 .:/+-]', '_', str(item[0]))[:36]
-                  for item in _JOB_STATE['queue'][:8]]
+        labels = []
+        run = _JOB_STATE.get('run_name')
+        running = bool(_JOB_STATE.get('busy') and run)
+        if running:
+            prog = _JOB_STATE.get('progress_text')
+            prog = prog[1] if prog and prog[0] == run else ''
+            labels.append(_genq_clean('Laeuft: %s %s' % (run, prog)))
+        wait = _JOB_STATE.get('wait_text')
+        for index, item in enumerate(_JOB_STATE['queue'][:8]):
+            name = _genq_clean(item[0])
+            if index == 0 and running:
+                labels.append(_genq_clean('%s: wartet auf Ende' % name))
+            elif index == 0 and wait and wait[0] == item[0]:
+                labels.append(_genq_clean('%s: %s' % (name, wait[1])))
+            elif index == 0:
+                labels.append(_genq_clean('%s: startet' % name))
+            else:
+                labels.append(_genq_clean('%d. %s wartet' % (index + 1, name)))
+        labels = labels[:8]
         unplanned, unknown = _JOB_STATE.get('durable_unfed_parts',(0,0))
         if unplanned or unknown:
             # These are parts awaiting planning, not yet known plate jobs.
@@ -34920,6 +34942,12 @@ def watch(directory, interval=5.0, once=False):
                 # R232 planner (~37MB measured peak) - litho + colorpic
                 # keep 110 (never re-measured).
                 _waited = time.monotonic() - (t_wait or t_spawn)
+                _short162 = ('Drucker druckt' if _worker_busy else
+                             'Drucker nach Bewegung' if _settling else
+                             'RAM %d/%d MB' % (_ram162, ram_min))
+                with _JOB_STATE['lock']:
+                    _JOB_STATE['wait_text'] = (name, 'wartet: ' + _short162)
+                _genq_push()
                 # R188: 10s instead of 90 - the user must KNOW the job is
                 # parked (field report: 'did it start? did it not?')
                 # R223: repeats every 120s and names the actual way out.
@@ -34955,6 +34983,9 @@ def watch(directory, interval=5.0, once=False):
                 if not _aux_wait:
                     _JOB_STATE['queue'].pop(0)
                     _JOB_STATE['busy'] = True
+                    _JOB_STATE['run_name'] = name
+                    _JOB_STATE['wait_text'] = None
+                    _JOB_STATE['progress_text'] = None
                     _JOB_YIELD['on'] = True
                     _n236 = len(_JOB_STATE['queue'])
             if _aux_wait:
@@ -36392,6 +36423,8 @@ def watch(directory, interval=5.0, once=False):
                     progress=payload.get('progress_parent') or dict(folder='Bricks',plan=plan)
                     ready,total=mark_catalog_plate(directory,progress,payload.get('job_id') or entry['job_id'],1)
                     _job_report('CATALOG_PROGRESS KEY=%s READY=%d TOTAL=%d'%(progress['plan'],ready,total))
+                    _JOB_STATE['progress_text'] = (_JOB_STATE.get('run_name'), '%d/%d Platten' % (ready, total))
+                    _genq_push()
                 except (OSError,ValueError,TypeError,KeyError) as error:
                     print('[Bricks] Fortschritt nicht gespeichert: %r'%error,flush=True)
                     _JOB_STATE['catalog_progress_restored']=False
@@ -36461,6 +36494,8 @@ def watch(directory, interval=5.0, once=False):
                         else:
                             ready,total=mark_catalog_plate(directory,progress,payload['job_id'],len(payload['instances']),outputs=outputs)
                         _job_report('CATALOG_PROGRESS KEY=%s READY=%d TOTAL=%d'%(progress['plan'],ready,total))
+                        _JOB_STATE['progress_text'] = (_JOB_STATE.get('run_name'), '%d/%d Platten' % (ready, total))
+                        _genq_push()
                     except (OSError,ValueError,TypeError,KeyError) as error:
                         _JOB_STATE['catalog_progress_restored']=False
                         # Keep the receipt and retry the report automatically;
