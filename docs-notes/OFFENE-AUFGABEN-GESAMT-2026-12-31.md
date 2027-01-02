@@ -33,8 +33,9 @@ Erledigt und im Repo:
 
 Offen:
 1. Display-Sichtprüfung am Drucker: Doppelklick, Statuszeilen, Menüaustritt und die
-   Warteschlangenzeilen. Bisher nur per Code und Test geprüft. Die Zeilen können bis zu
-   36 Zeichen lang sein; ob das auf dem 12864-Display passt, ist nicht am Gerät geprüft.
+   Warteschlangenzeilen. Bisher nur per Code und Test geprüft. Alle neuen Display-Texte
+   sind auf höchstens 20 Zeichen begrenzt (R31, Test prüft das); die Lesbarkeit am
+   12864-Display ist trotzdem nicht am Gerät geprüft.
 2. Passung 0,2 mm: Annahme, nicht belegt (`tools/r2_set_plates.py`, `FIT_MM = 0.2`,
    „wie im früheren Export“ ist nicht nachgewiesen).
 3. Zeitnahme-Bedeutung: gewählt als Uhren/Armbanduhren. Bitte bestätigen oder korrigieren.
@@ -84,8 +85,9 @@ Quelle: `docs-notes/AKTUELLE-AUFGABEN.md`.
 
 ## F. Test- und Projektzustand
 
-- `tools/test_publication_fifo.py`: 17 Fehler auf dem sauberen Stand. Das war schon vor
-  den Änderungen der Runden 30–31 so. Nicht untersucht, nicht behoben.
+- `tools/test_publication_fifo.py`: die 17 Fehler waren kein Produktfehler. Der Test startet
+  einen Unterprozess, der `tools/` im Suchpfad braucht; die CI setzt das, der direkte Aufruf
+  nicht. Der Test setzt den Pfad jetzt selbst (R31). Läuft grün.
 - `tools/test_queue_next.py`: Erwartung „5 Leerungspfade“ auf 6 angepasst (R30); der
   sechste Pfad ist der R238-Stopp im Worker und nutzt den gemeinsamen Helfer.
 - Alte lokale Änderungen (Stand `.111`) sind im Projekt enthalten bzw. durch die neueren

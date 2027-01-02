@@ -58,11 +58,15 @@ class SetDisplayStatusTests(unittest.TestCase):
                     encoding='utf-8').read()
         start = text.index("if action == 'set':")
         block = text[start:start + 3500]
-        self.assertIn("M117 Set %s: Teile werden geholt", block)
-        self.assertIn('M117 Set: %d Platten bereit', block)
-        self.assertIn('M117 Set: %d Platten, Teile fehlen', block)
+        self.assertIn("M117 Set %s holen", block)
+        self.assertIn('M117 %d Platten bereit', block)
+        self.assertIn('M117 %d Pl. Teile fehlen', block)
+        # Every LCD status line stays within the ~20 visible characters.
+        import re as _re
+        for line in _re.findall(r'M117 ([^\\\\\n\'\"]+)', block):
+            self.assertLessEqual(len(line.strip().replace('%d','1').replace('%s','10280-1')), 20, line)
         # The M117 line must be a separate command, not inside the RESPOND text.
-        self.assertIn('Kein Autostart."\\nM117 Set: %d Platten bereit', block)
+        self.assertIn('Kein Autostart."\\nM117 %d Platten bereit', block)
 
 
 if __name__ == '__main__':

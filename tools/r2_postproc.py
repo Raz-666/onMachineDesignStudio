@@ -10916,8 +10916,8 @@ def _catalog_history_tick(journal, state, history, now=None):
 
 
 def _genq_clean(text):
-    """One LCD/console-safe queue label (ASCII, at most 36 characters)."""
-    return re.sub(r'[^A-Za-z0-9 .:/+-]', '_', str(text))[:36]
+    """One LCD-safe queue label: ASCII, at most 20 characters (the 12864 shows ~20)."""
+    return re.sub(r'[^A-Za-z0-9 .:/+-]', '_', str(text))[:20]
 
 
 def _genq_push():
@@ -10934,18 +10934,18 @@ def _genq_push():
         if running:
             prog = _JOB_STATE.get('progress_text')
             prog = prog[1] if prog and prog[0] == run else ''
-            labels.append(_genq_clean('Laeuft: %s %s' % (run, prog)))
+            labels.append(_genq_clean(('Laeuft %s %s' % (run[:7], prog)).rstrip()))
         wait = _JOB_STATE.get('wait_text')
         for index, item in enumerate(_JOB_STATE['queue'][:8]):
             name = _genq_clean(item[0])
             if index == 0 and running:
-                labels.append(_genq_clean('%s: wartet auf Ende' % name))
+                labels.append(_genq_clean('%s: Job laeuft' % name[:6]))
             elif index == 0 and wait and wait[0] == item[0]:
-                labels.append(_genq_clean('%s: %s' % (name, wait[1])))
+                labels.append(_genq_clean('%s: %s' % (name[:6], wait[1])))
             elif index == 0:
-                labels.append(_genq_clean('%s: startet' % name))
+                labels.append(_genq_clean('%s: startet' % name[:8]))
             else:
-                labels.append(_genq_clean('%d. %s wartet' % (index + 1, name)))
+                labels.append(_genq_clean('%d. %s wartet' % (index + 1, name[:9])))
         labels = labels[:8]
         unplanned, unknown = _JOB_STATE.get('durable_unfed_parts',(0,0))
         if unplanned or unknown:
@@ -34944,11 +34944,11 @@ def watch(directory, interval=5.0, once=False):
                 # R232 planner (~37MB measured peak) - litho + colorpic
                 # keep 110 (never re-measured).
                 _waited = time.monotonic() - (t_wait or t_spawn)
-                _short162 = ('Drucker druckt' if _worker_busy else
-                             'Drucker nach Bewegung' if _settling else
-                             'RAM %d/%d MB' % (_ram162, ram_min))
+                _short162 = ('Drucker' if _worker_busy else
+                             'nach Zug' if _settling else
+                             'RAM %d/%d' % (_ram162, ram_min))
                 with _JOB_STATE['lock']:
-                    _JOB_STATE['wait_text'] = (name, 'wartet: ' + _short162)
+                    _JOB_STATE['wait_text'] = (name, _short162)
                 _genq_push()
                 # R188: 10s instead of 90 - the user must KNOW the job is
                 # parked (field report: 'did it start? did it not?')
@@ -36281,7 +36281,7 @@ def watch(directory, interval=5.0, once=False):
                     import tempfile
                     output_dir=_gensub(directory,'bricks')
                     # Display status line while the job runs (the RESPOND below is not on the LCD).
-                    _job_report('M117 Set %s: Teile werden geholt' % re.sub(r'[^0-9-]','',str(payload['set']))[:12])
+                    _job_report('M117 Set %s holen' % re.sub(r'[^0-9-]','',str(payload['set']))[:9])
                     store=Store()
                     try:
                         http=HTTP(store.root,tick=_job_tick,stale_on_error=True)
@@ -36292,9 +36292,9 @@ def watch(directory, interval=5.0, once=False):
                     finally:store.close()
                     if skipped:
                         names=' '.join('%s %dx'%(re.sub(r'[^0-9A-Za-z-]','',str(n))[:12],int(c)) for n,c in skipped)[:180]
-                        _job_report('RESPOND MSG="Set: %d Platten. NICHT GEDRUCKT: %s. Kein Autostart."\nM117 Set: %d Platten, Teile fehlen'%(len(outputs),names,len(outputs)))
+                        _job_report('RESPOND MSG="Set: %d Platten. NICHT GEDRUCKT: %s. Kein Autostart."\nM117 %d Pl. Teile fehlen'%(len(outputs),names,len(outputs)))
                     else:
-                        _job_report('RESPOND MSG="Set: %d Platten bereit. Kein Autostart."\nM117 Set: %d Platten bereit'%(len(outputs),len(outputs)))
+                        _job_report('RESPOND MSG="Set: %d Platten bereit. Kein Autostart."\nM117 %d Platten bereit'%(len(outputs),len(outputs)))
                     return outputs
                 if action == 'minifig':
                     rows=minifig_rows()
@@ -36425,7 +36425,7 @@ def watch(directory, interval=5.0, once=False):
                     progress=payload.get('progress_parent') or dict(folder='Bricks',plan=plan)
                     ready,total=mark_catalog_plate(directory,progress,payload.get('job_id') or entry['job_id'],1)
                     _job_report('CATALOG_PROGRESS KEY=%s READY=%d TOTAL=%d'%(progress['plan'],ready,total))
-                    _JOB_STATE['progress_text'] = (_JOB_STATE.get('run_name'), '%d/%d Platten' % (ready, total))
+                    _JOB_STATE['progress_text'] = (_JOB_STATE.get('run_name'), '%d/%d' % (ready, total))
                     _genq_push()
                 except (OSError,ValueError,TypeError,KeyError) as error:
                     print('[Bricks] Fortschritt nicht gespeichert: %r'%error,flush=True)
@@ -36496,7 +36496,7 @@ def watch(directory, interval=5.0, once=False):
                         else:
                             ready,total=mark_catalog_plate(directory,progress,payload['job_id'],len(payload['instances']),outputs=outputs)
                         _job_report('CATALOG_PROGRESS KEY=%s READY=%d TOTAL=%d'%(progress['plan'],ready,total))
-                        _JOB_STATE['progress_text'] = (_JOB_STATE.get('run_name'), '%d/%d Platten' % (ready, total))
+                        _JOB_STATE['progress_text'] = (_JOB_STATE.get('run_name'), '%d/%d' % (ready, total))
                         _genq_push()
                     except (OSError,ValueError,TypeError,KeyError) as error:
                         _JOB_STATE['catalog_progress_restored']=False

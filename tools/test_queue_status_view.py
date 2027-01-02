@@ -49,33 +49,34 @@ class QueueStatusView(unittest.TestCase):
 
     def test_waiting_head_names_the_reason_and_queue_place(self):
         self.state['queue'] = [item('Bricks'), item('Set')]
-        self.state['wait_text'] = ('Bricks', 'wartet: Drucker druckt')
+        self.state['wait_text'] = ('Bricks', 'Drucker')
         pp._genq_push()
         rows = self.rows()
-        self.assertEqual(rows[0], 'Bricks: wartet: Drucker druckt')
+        self.assertEqual(rows[0], 'Bricks: Drucker')
         self.assertEqual(rows[1], '2. Set wartet')
         self.assertEqual(rows[2], '--')
 
     def test_running_job_shows_progress_and_head_waits_for_it(self):
         self.state['busy'] = True
         self.state['run_name'] = 'Bricks'
-        self.state['progress_text'] = ('Bricks', '3/14 Platten')
+        self.state['progress_text'] = ('Bricks', '3/14')
         self.state['queue'] = [item('Set')]
         pp._genq_push()
         rows = self.rows()
-        self.assertEqual(rows[0], 'Laeuft: Bricks 3/14 Platten')
-        self.assertEqual(rows[1], 'Set: wartet auf Ende')
+        self.assertEqual(rows[0], 'Laeuft Bricks 3/14')
+        self.assertEqual(rows[1], 'Set: Job laeuft')
 
     def test_stale_reason_or_progress_of_other_job_is_not_shown(self):
         self.state['busy'] = True
         self.state['run_name'] = 'Bricks'
-        self.state['progress_text'] = ('Set', '9/9 Platten')
-        self.state['wait_text'] = ('Alt', 'wartet: RAM 10/60 MB')
+        self.state['progress_text'] = ('Set', '9/9')
+        self.state['wait_text'] = ('Alt', 'RAM 10/60')
         self.state['queue'] = [item('Set')]
         pp._genq_push()
         rows = self.rows()
-        self.assertEqual(rows[0], 'Laeuft: Bricks ')
+        self.assertEqual(rows[0], 'Laeuft Bricks')
         self.assertNotIn('9/9', ' '.join(rows))
+        self.assertTrue(all(len(r) <= 20 for r in rows), rows)
         self.assertNotIn('RAM', ' '.join(rows))
 
     def test_idle_empty_queue_shows_dashes(self):
