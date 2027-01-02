@@ -1,7 +1,9 @@
 # Endanwender-Paket R2-2027-01-02.119
 
-Datei: `releases/klipper-e3-r2d2-UPDATE-R2-2027-01-02.119.zip` (Quelle origin/main nach dem Merge von PR #96).
-Baubefehl: `python3 tools/build_release_zip.py 2027-01-02.119 --ref origin/main --endanwender --output-dir releases`
+Datei: `releases/freigaben/klipper-e3-r2d2-UPDATE-R2-2027-01-02.119.zip` (+ `.sha256`).
+Quelle: origin/main `0ac62729` (Merge PR #97). Neubau aus diesem Stand ist byteidentisch, SHA-256 `da4e7d04e9950d0f5b08b48d8659f11b91bcf929d631f9f1409aaa4fa8a7187c`.
+Nicht in diesem Paket: die Stop@Layer-Obergrenze (`c799da5`), sie kommt in die nächste Version.
+Baubefehl: `python3 tools/build_release_zip.py 2027-01-02.119 --ref origin/main --endanwender --output-dir releases/freigaben`
 
 ## Inhalt dieses Releases
 
