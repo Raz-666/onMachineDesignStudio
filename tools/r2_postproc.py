@@ -11548,16 +11548,18 @@ def _strict_plate_output_dirs(root, scan_cap=4000):
                 if re.fullmatch(r'Platte-[0-9]{5,}', entry.name) and entry.is_dir(follow_symlinks=False):
                     plates.append((entry.stat(follow_symlinks=False).st_mtime_ns, entry.path))
         for _, plate in sorted(plates, reverse=True)[:24]:
-            bricks = os.path.join(plate, 'Bricks')
-            if os.path.islink(bricks) or not os.path.isdir(bricks):
-                continue
-            with os.scandir(bricks) as entries:
-                for entry in entries:
-                    count += 1
-                    if count > scan_cap:
-                        raise ValueError('strict output index scan limit exceeded')
-                    if re.fullmatch(r'OriginalGcode-V[0-9]+', entry.name) and entry.is_dir(follow_symlinks=False):
-                        found.append(entry.path)
+            # R30: flat layout first (Platte-N/OriginalGcode-Vnnnn); the older nested
+            # Platte-N/Bricks/OriginalGcode-Vnnnn stays listed for existing outputs.
+            for bricks in (plate, os.path.join(plate, 'Bricks')):
+                if os.path.islink(bricks) or not os.path.isdir(bricks):
+                    continue
+                with os.scandir(bricks) as entries:
+                    for entry in entries:
+                        count += 1
+                        if count > scan_cap:
+                            raise ValueError('strict output index scan limit exceeded')
+                        if re.fullmatch(r'OriginalGcode-V[0-9]+', entry.name) and entry.is_dir(follow_symlinks=False):
+                            found.append(entry.path)
     return found
 
 
@@ -11710,7 +11712,7 @@ def _is_new_gen_path(rel):
     if rel.lower().endswith(('.stl.gcode', '.obj.gcode')):
         return False
     # Exact catalogue layouts, including independently generated strict jobs.
-    if re.fullmatch(r'(?:Bricks/(?:OriginalGcode-V[0-9]+|Teileplan-[0-9a-f]{32}/Platte-[0-9]{5,}/Bricks/OriginalGcode-V[0-9]+)/V[0-9]+_Bricks_C[0-9]+_P[0-9]+|BricksPractical/(?:Praxis-V[0-9]+|Batch-[0-9a-f]{32})/Plate-[0-9]+-Color-[0-9]+B*)\.gcode', rel):
+    if re.fullmatch(r'(?:Bricks/(?:OriginalGcode-V[0-9]+|Teileplan-[0-9a-f]{32}/Platte-[0-9]{5,}/(?:Bricks/)?OriginalGcode-V[0-9]+)/V[0-9]+_Bricks_C[0-9]+_P[0-9]+|BricksPractical/(?:Praxis-V[0-9]+|Batch-[0-9a-f]{32})/Plate-[0-9]+-Color-[0-9]+B*)\.gcode', rel):
         return True
     if rel.count('/') != 1:
         return False
@@ -36394,7 +36396,7 @@ def watch(directory, interval=5.0, once=False):
                         build_root=owned_root(directory,payload)
                         if recovered is None:
                             recovered=recover(directory,payload,tick=_job_tick)
-                    outputs=recovered if recovered is not None else strict_build(frozen,[payload['row']],build_root,tick=_job_tick,**payload['settings'])
+                    outputs=recovered if recovered is not None else strict_build(frozen,[payload['row']],build_root,tick=_job_tick,flat_output=bool(payload.get('owned_output')),**payload['settings'])
                 except Exception as exc:
                     # A cancellation, disk error or slicing failure is not proof
                     # that a catalogue part is missing. Keep the actual failure

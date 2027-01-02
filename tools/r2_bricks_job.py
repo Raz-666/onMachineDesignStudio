@@ -144,7 +144,7 @@ def reconcile(rows,plates):
                 requested_rows=len(rows),generated_rows=len(per_row),exact=True)
 
 
-def _build_complete(http,basket,output,batch_builder,settings,tick=lambda:None,missing_parts=None,original_basket=None,failed_parts=None):
+def _build_complete(http,basket,output,batch_builder,settings,tick=lambda:None,missing_parts=None,original_basket=None,failed_parts=None,flat_output=False):
     from r2_bricks_gcode import MAX_INSTANCES,file_sha256
     if not isinstance(basket,(list,tuple)) or not basket:
         raise CatalogError('Bricks: leere/ungueltige Teileliste')
@@ -164,7 +164,9 @@ def _build_complete(http,basket,output,batch_builder,settings,tick=lambda:None,m
         raise CatalogError('Bricks: Teileliste ueber 100000 Exemplaren')
     request=dict(parts=deepcopy(original_basket if original_basket is not None else rows),settings=deepcopy(settings));request_hash=digest(request)
     missing_parts=list(missing_parts or []);failed_parts=list(failed_parts or [])
-    parent=Path(output)/'Bricks';parent.mkdir(parents=True,exist_ok=True)
+    # R30: a strict plate folder is already the plate itself; flat_output writes its
+    # OriginalGcode-V folder directly there instead of a second Bricks level.
+    parent=Path(output) if flat_output else Path(output)/'Bricks';parent.mkdir(parents=True,exist_ok=True)
     target=Path(tempfile.mkdtemp(prefix='.original-gcode-',dir=parent))
     work=target/'.batches';work.mkdir()
     plates=[];failures=[];receipts={};source_versions={};row_versions={};blocked=set()
@@ -370,7 +372,7 @@ def write_empty_gcode(path, settings, *, explicit_empty=False):
     atomic(Path(path), body.encode('ascii'))
 
 
-def _publish_missing_only_job(output, original, settings, missing_parts, tick):
+def _publish_missing_only_job(output, original, settings, missing_parts, tick, flat_output=False):
     """Publish a manual, explicitly empty job; never fabricate part geometry.
 
     PRINT_START owns the normal configured purge sequence. No second purge is
@@ -381,7 +383,7 @@ def _publish_missing_only_job(output, original, settings, missing_parts, tick):
     checked_settings = dict(orientation='ORIGINAL', support_mode='OFF', color_mode='OFF')
     checked_settings.update(settings)
     validate_settings(**checked_settings)
-    parent = Path(output) / 'Bricks'
+    parent = Path(output) if flat_output else Path(output) / 'Bricks'
     parent.mkdir(parents=True, exist_ok=True)
     target = Path(tempfile.mkdtemp(prefix='.original-gcode-', dir=parent))
     try:
@@ -425,7 +427,7 @@ def _publish_missing_only_job(output, original, settings, missing_parts, tick):
             shutil.rmtree(target)
 
 
-def build(http,basket,output,batch_builder,settings,tick=lambda:None,allow_partial=True):
+def build(http,basket,output,batch_builder,settings,tick=lambda:None,allow_partial=True,flat_output=False):
     """Produce every usable row; list omitted rows explicitly, never invent parts."""
     original=deepcopy(basket);settings=deepcopy(settings)
     remaining=[(i,deepcopy(row)) for i,row in enumerate(original)]
@@ -434,7 +436,7 @@ def build(http,basket,output,batch_builder,settings,tick=lambda:None,allow_parti
         tick()
         try:
             return _build_complete(http,[row for _,row in remaining],output,batch_builder,settings,tick,
-                                   missing_parts=missing,original_basket=original,failed_parts=failed)
+                                   missing_parts=missing,original_basket=original,failed_parts=failed,flat_output=flat_output)
         except BricksJobError as exc:
             if not allow_partial:raise
             with open(exc.report,encoding='utf8') as stream:failure=json.load(stream)
@@ -458,7 +460,7 @@ def build(http,basket,output,batch_builder,settings,tick=lambda:None,allow_parti
                 # standard start/purge/end; never turn unsafe geometry or
                 # failed validation into an apparently successful print.
                 if missing and not failed:
-                    return _publish_missing_only_job(output, original, settings, missing, tick)
+                    return _publish_missing_only_job(output, original, settings, missing, tick, flat_output=flat_output)
                 raise
             remaining=next_rows
     raise CatalogError('Bricks: kein Teil konnte erzeugt werden')

@@ -30,9 +30,20 @@ def recover(root, payload, tick=lambda:None):
     regenerated. Private incomplete build directories do not count as output.
     """
     owned=owned_root(root,payload)
-    base=os.path.join(owned,'Bricks')
-    if not os.path.lexists(base):return None
-    if os.path.islink(base) or not os.path.isdir(base):raise ValueError('unsafe strict output root')
+    # R30: the flat layout (owned/OriginalGcode-Vnnnn) is read first; the older nested
+    # layout (owned/Bricks/OriginalGcode-Vnnnn) is still recovered so an interrupted
+    # job from before this change is neither lost nor generated twice.
+    choices=[]
+    for base in (owned,os.path.join(owned,'Bricks')):
+        if not os.path.lexists(base):continue
+        if os.path.islink(base) or not os.path.isdir(base):raise ValueError('unsafe strict output root')
+        choices+=_scan_strict_bases(base)
+    if not choices:return None
+    if len(choices)!=1:raise ValueError('ambiguous strict plate outputs')
+    return _read_strict_receipt(choices[0],root,payload,tick)
+
+
+def _scan_strict_bases(base):
     choices=[]
     for entry in os.scandir(base):
         # These are exclusively private staging directories in this one job's
@@ -45,9 +56,11 @@ def recover(root, payload, tick=lambda:None):
             if entry.is_symlink() or not entry.is_dir(follow_symlinks=False):
                 raise ValueError('unsafe strict output')
             choices.append(entry.path)
-    if not choices:return None
-    if len(choices)!=1:raise ValueError('ambiguous strict plate outputs')
-    folder=choices[0]; manifest=os.path.join(folder,'manifest.json')
+    return choices
+
+
+def _read_strict_receipt(folder, root, payload, tick):
+    manifest=os.path.join(folder,'manifest.json')
     try:
         fd=os.open(manifest,os.O_RDONLY|getattr(os,'O_NOFOLLOW',0)|getattr(os,'O_NONBLOCK',0))
     except OSError as exc:
