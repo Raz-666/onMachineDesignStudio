@@ -14,7 +14,10 @@ watcher.lock
 tools/pp_engine_fail.json
 
 # release artifacts (built locally, checksums published in the release report)
-releases/
+# Ausnahme: freigegebene Release-Artefakte liegen versioniert in releases/freigaben/
+# (siehe releases/freigaben/README.md). Alles andere unter releases/ bleibt ignoriert.
+releases/*
+!releases/freigaben/
 uploads_ref/
 testkandidaten/
 .venv/
